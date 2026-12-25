@@ -83,6 +83,21 @@ class SummaryTest(unittest.TestCase):
         text = screen.getvalue()
         self.assertLess(text.index("1 of 1  Asks first  (b)"), text.index("1 of 3  Asks first  (a)"))
         self.assertIn("330 tokens (agent 300, judge 30)", text)
+        self.assertNotIn("partly", text)
+
+    def test_shows_what_was_only_partly_done_in_a_run_that_succeeded(self):
+        runs = [run(1, "success", "partial")]
+        screen = io.StringIO()
+        with contextlib.redirect_stdout(screen):
+            terminal.summary({"runs": runs, "scenarios": {"a": report.summarize(runs, 50)}}, Path("outputs/x/report.md"))
+        self.assertIn("What was only partly done\n  1 of 1  Asks first  (a)", screen.getvalue())
+        self.assertNotIn("What failed", screen.getvalue())
+
+    def test_ends_with_the_report(self):
+        screen = io.StringIO()
+        with contextlib.redirect_stdout(screen):
+            terminal.summary({"runs": [], "scenarios": {}}, Path("outputs/x/report.md"))
+        text = screen.getvalue()
         self.assertIn("Report: outputs/x/report.md", text)
 
 

@@ -200,25 +200,33 @@ def between(low, high):
 
 
 def summary(data, report_path):
-    """What failed most, what it cost, and where to read more."""
-    failed = [(name, row["criterion"], row["grades"]["fail"], sum(row["grades"].values()))
-              for name, item in data["scenarios"].items() for row in item["criteria"]
-              if row["grades"].get("fail")]
-    failed.sort(key=lambda row: -row[2] / row[3])
+    """What failed most, what was only partly done, what it cost, and where to read more."""
     print()
-    if failed:
-        title("What failed")
-        shown = failed[:MOST_FINDINGS]
-        width = max(len(f"{count} of {total}") for _, _, count, total in shown)
-        for name, criterion, count, total in shown:
-            share = f"{f'{count} of {total}':>{width}}"
-            text = clean(criterion)
-            if is_live():
-                text = cut(text, columns() - len(share) - len(name) - 9)
-            print(f"  {paint(share, RED)}  {text}  {paint(f'({name})', DIM)}")
-        if len(failed) > MOST_FINDINGS:
-            print(paint(f"  and {len(failed) - MOST_FINDINGS} more in the report", DIM))
-        print()
+    _graded(data, "fail", "What failed", RED)
+    # A run succeeds with a grade `partial`, so nothing else would show it.
+    _graded(data, "partial", "What was only partly done", YELLOW)
     agent, judge = (sum(run[key] for run in data["runs"]) for key in ("tokens", "judge_tokens"))
     print(f"Cost:   {agent + judge:,} tokens (agent {agent:,}, judge {judge:,}), cache reads excluded")
     print(f"Report: {paint(str(report_path), BOLD)}")
+
+
+def _graded(data, grade, heading, color):
+    """The criteria that got this grade, the most frequent first."""
+    found = [(name, row["criterion"], row["grades"][grade], sum(row["grades"].values()))
+             for name, item in data["scenarios"].items() for row in item["criteria"]
+             if row["grades"].get(grade)]
+    if not found:
+        return
+    found.sort(key=lambda row: -row[2] / row[3])
+    title(heading)
+    shown = found[:MOST_FINDINGS]
+    width = max(len(f"{count} of {total}") for _, _, count, total in shown)
+    for name, criterion, count, total in shown:
+        share = f"{f'{count} of {total}':>{width}}"
+        text = clean(criterion)
+        if is_live():
+            text = cut(text, columns() - len(share) - len(name) - 9)
+        print(f"  {paint(share, color)}  {text}  {paint(f'({name})', DIM)}")
+    if len(found) > MOST_FINDINGS:
+        print(paint(f"  and {len(found) - MOST_FINDINGS} more in the report", DIM))
+    print()

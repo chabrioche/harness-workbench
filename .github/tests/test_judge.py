@@ -35,6 +35,14 @@ class CheckTest(unittest.TestCase):
                     answer(evidence=" "), answer(second="partial")):
             self.assertNotEqual(judge.problem(bad, RUBRIC), "", bad)
 
+    def test_refuses_a_step_that_is_not_in_the_trace(self):
+        trace = [{"step": 1, "kind": "text", "text": "Then Step 40 of the plan"}, {"step": 2, "kind": "text", "text": ""}]
+        text = judge.material("Do it.", RUBRIC, {}, "", trace)
+        for good in ("step 1", "Steps 1-2", "steps 1, 2 and 1", "README.md", '"Step 40 of the plan"', "step 1: 300 lines", "step 2, 40 lines", "step 1 and 40 lines"):
+            self.assertEqual(judge.problem(answer(evidence=good), RUBRIC, text), "", good)
+        for bad in ("step 9: x", "steps 1-9", "steps 1 and 9", "[step 1] then [Step 9]"):
+            self.assertIn("step 9", judge.problem(answer(evidence=bad), RUBRIC, text), bad)
+
 
 class CombineTest(unittest.TestCase):
     def status(self, *answers):
@@ -99,11 +107,14 @@ class MaterialTest(unittest.TestCase):
         self.assertEqual(len(marks), 2)
 
 
+TEXT = judge.material("Do it.", RUBRIC, {}, "", [{"step": 1}, {"step": 2}])
+
+
 class AskTest(unittest.TestCase):
     def test_asks_once_more_then_gives_up(self):
         answers = [{}, answer()]
-        result = judge.grade(lambda text: (answers.pop(0), 10), "text", RUBRIC, count=1)
+        result = judge.grade(lambda text: (answers.pop(0), 10), TEXT, RUBRIC, count=1)
         self.assertEqual((result["status"], result["tokens"]), ("success", 20))
-        result = judge.grade(lambda text: ({}, 10), "text", RUBRIC, count=1)
+        result = judge.grade(lambda text: ({}, 10), TEXT, RUBRIC, count=1)
         self.assertEqual((result["status"], result["tokens"]), ("not graded", 20))
         json.dumps(result)

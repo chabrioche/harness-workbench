@@ -17,7 +17,9 @@ from pathlib import Path
 
 from . import UserError
 from .judge import SCHEMA
-from .shared import JUDGE_SECONDS, copy_files, described, environment, field, header, read_skills, set_model, stop
+from .shared import (
+    JUDGE_SECONDS, REFUSED, REFUSED_COMMAND, accepted, copy_files, described, environment, field, header,
+    read_skills, set_model, stop)
 
 NAME = "Claude Code"
 HARNESS_FILES = ("CLAUDE.md", "AGENTS.md", ".claude")
@@ -204,6 +206,21 @@ def same_model(assigned, used):
 # The agent
 
 
+def name_notes(trace):
+    """Names the notes to the user in a trace.
+
+    Claude Code hides the private thinking: its blocks are empty. A block of thinking with a text is
+    the summary of a note. That of the main agent is for the user, who does not see those of the
+    subagents. Older traces use one name for both.
+    """
+    return [{**step, "kind": _note(step["agent"])} if step["kind"] in ("note", "thinking") else step
+            for step in trace]
+
+
+def _note(agent):
+    return "note" if agent == "main" else "thinking"
+
+
 def run_agent(project, prompt, commands, main_model, agent_models, seconds, wrap, hidden, record,
               token_limit=None, answers=()):
     """Runs the agent once in the project, and gives each step to `record`.
@@ -219,6 +236,8 @@ def run_agent(project, prompt, commands, main_model, agent_models, seconds, wrap
         "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
         # Without it, the work of a subagent called by another subagent is not in the output.
         "--forward-subagent-text",
+        # Without it, nothing says how much each message wrote.
+        "--include-partial-messages",
         "--setting-sources", "project",
         "--permission-mode", "acceptEdits", "--permission-prompt-tool", "stdio",
         "--strict-mcp-config", "--no-session-persistence",
@@ -228,7 +247,7 @@ def run_agent(project, prompt, commands, main_model, agent_models, seconds, wrap
     if commands:
         command += ["--allowedTools"]
         command += [rule for text in commands for rule in (f"Bash({text})", f"Bash({text}:*)")]
-    session = _Session(main_model, agent_models, record, token_limit, answers)
+    session = _Session(main_model, agent_models, record, token_limit, answers, commands, project)
     with tempfile.TemporaryFile("w+") as errors:
         started = time.monotonic()
         process = subprocess.Popen(
@@ -251,6 +270,7 @@ def run_agent(project, prompt, commands, main_model, agent_models, seconds, wrap
         "answers_given": session.answered,
         "seconds": round(time.monotonic() - started),
         "tool_version": session.version,
+        "messages": [message for message in session.written.values() if "output_tokens" in message],
         "models": {name: sorted(models) for name, models in session.models.items()},
         **session.usage(),
     }
@@ -259,7 +279,8 @@ def run_agent(project, prompt, commands, main_model, agent_models, seconds, wrap
 class _Session:
     """Follows the messages of one session."""
 
-    def __init__(self, main_model, agent_models, record, token_limit=None, answers=()):
+    def __init__(self, main_model, agent_models, record, token_limit=None, answers=(), commands=(), project=""):
+        self.commands, self.project = commands, project
         self.answers, self.answered = list(answers), 0
         self.token_limit = token_limit
         self.main_model, self.agent_models, self.record = main_model, agent_models, record
@@ -270,6 +291,7 @@ class _Session:
         self.models = {}
         self.total = {"tokens": 0, "cache_reads": 0}
         self.messages = {}
+        self.written, self.current = {}, {}
 
     def follow(self, process, deadline):
         lines = queue.Queue()
@@ -332,13 +354,37 @@ class _Session:
             if event.get("is_error") and not self.asked:
                 detail = event.get("result") or "; ".join(event.get("errors") or []) or event.get("subtype")
                 self.problem = f"Claude Code returned an error: {detail}"
+        elif kind == "stream_event":
+            self.measure(event)
         elif kind in ("assistant", "user") and not self.asked:
+            first = self.steps + 1
             self.message(event)
+            if event["type"] == "assistant" and self.steps >= first:
+                written = self.written.setdefault(event["message"].get("id"), {"steps": []})
+                written["agent"] = self.agent(event)
+                written["steps"] += range(first, self.steps + 1)
+
+    def measure(self, event):
+        """Keeps what each message wrote.
+
+        A note only holds a summary. Its full length counts in the output, and not in the thinking.
+        """
+        part, source = event.get("event") or {}, event.get("parent_tool_use_id")
+        if part.get("type") == "message_start":
+            self.current[source] = part["message"].get("id")
+        elif part.get("type") == "message_delta" and (known := self.written.get(self.current.get(source))):
+            usage = part.get("usage") or {}
+            known["output_tokens"] = usage.get("output_tokens")
+            known["thinking_tokens"] = (usage.get("output_tokens_details") or {}).get("thinking_tokens")
+
+    @staticmethod
+    def agent(event):
+        if event.get("parent_tool_use_id"):
+            return event.get("subagent_type") or "subagent"
+        return "main"
 
     def message(self, event):
-        agent = "main"
-        if event.get("parent_tool_use_id"):
-            agent = event.get("subagent_type") or "subagent"
+        agent = self.agent(event)
         message = event.get("message", {})
         if event["type"] == "assistant":
             self.check_model(agent, message.get("model", ""))
@@ -366,8 +412,8 @@ class _Session:
                 self.step(f"to {agent}", "instructions",
                           text=f"[Text of the skill, {len(block['text'])} characters, not shown]")
             elif kind in ("text", "thinking") and block.get(kind):
-                self.step(agent if event["type"] == "assistant" else f"to {agent}", kind,
-                          text=block[kind])
+                self.step(agent if event["type"] == "assistant" else f"to {agent}",
+                          _note(agent) if kind == "thinking" else kind, text=block[kind])
 
     def step(self, agent, kind, **more):
         self.steps += 1
@@ -447,13 +493,16 @@ class _Session:
                 replies = {item["question"]: reply for item in given.get("questions", [])}
                 decision = {"behavior": "allow", "updatedInput": {**given, "answers": replies}}
             response = {"subtype": "success", "response": decision}
-        elif request.get("tool_name") == "Skill":
-            # Claude Code asks for a skill that allows commands. It belongs to the harness.
+        elif request.get("tool_name") == "Skill" or request.get("tool_name") == "Bash" and accepted(
+                str((request.get("input") or {}).get("command", "")), self.commands, self.project):
+            # Claude Code asks for a skill that allows commands, which belongs to the harness. It also asks
+            # for a chain of commands, even when the scenario lists them.
             response = {"subtype": "success", "response": {
                 "behavior": "allow", "updatedInput": request.get("input")}}
         else:
             response = {"subtype": "success", "response": {
-                "behavior": "deny", "message": "The user refused this. Continue without it."}}
+                "behavior": "deny",
+                "message": REFUSED_COMMAND if request.get("tool_name") == "Bash" else REFUSED}}
         response["request_id"] = event.get("request_id")
         _send(process, {"type": "control_response", "response": response})
 

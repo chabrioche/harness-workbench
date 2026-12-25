@@ -66,7 +66,8 @@ class Model(http.server.BaseHTTPRequestHandler):
             {"type": "content_block_start", "index": 0, "content_block": block},
             {"type": "content_block_delta", "index": 0, "delta": delta},
             {"type": "content_block_stop", "index": 0},
-            {"type": "message_delta", "usage": {"output_tokens": 1},
+            {"type": "message_delta", "usage": {
+                "output_tokens": 77, "output_tokens_details": {"thinking_tokens": 5}},
              "delta": {"stop_reason": "tool_use" if call else "end_turn", "stop_sequence": None}},
             {"type": "message_stop"},
         ):
@@ -106,6 +107,8 @@ def main():
         run = json.loads((results / "results.json").read_text())["runs"][0]
         trace = [json.loads(line) for line in (results / run["folder"] / "trace.jsonl").read_text().splitlines()]
         changes = (results / run["folder"] / "changes.diff").read_text()
+        file = results / run["folder"] / "messages.json"
+        messages = json.loads(file.read_text()) if file.exists() else []
         seen = list(requests)
         diagnosed = subprocess.run([sys.executable, str(clone / "hwb"), "diagnose", "--yes"], env=env,
                                    stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
@@ -126,6 +129,7 @@ def main():
     if "--verbose" in sys.argv:
         for step in trace:
             print(json.dumps(step)[:300])
+        print("messages:", json.dumps(messages))
     outputs = [step for step in trace if step["kind"] == "result" and step["agent"] == "main"]
     judge = [body for body in requests if "StructuredOutput" in json.dumps(body.get("tools", []))]
     agent = json.dumps([body for body in requests if body not in judge])
@@ -144,6 +148,8 @@ def main():
         and "Write one file per month" not in json.dumps(judge),
         "each agent has its model": "sonnet" in str(run["models"].get("main")) and "opus" in str(run["models"].get("reviewer")),
         "the run ends at the question": trace[-1]["kind"] == "question" and "too-late" not in changes,
+        "each message says how much it wrote": {m["agent"] for m in messages} >= {"main"} and all(
+            (m["output_tokens"], m["thinking_tokens"]) == (77, 5) for m in messages),
         "the agent is not told about a test": not any(
             word in lower for word in ("harnessworkbench", "harness workbench", "sandbox", "rubric", "non-interactive")),
         "the judge has no tool of its own": bool(judge) and {t["name"] for t in judge[0]["tools"]} <= {"StructuredOutput", "DeferredToolPlaceholder"},

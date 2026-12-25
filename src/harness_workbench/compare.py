@@ -23,7 +23,7 @@ def chance(old_successes, old_total, new_successes, new_total):
 
 
 def write_markdown(old_folder, old, new_folder, new):
-    """Returns the comparison, and whether a scenario is clearly worse."""
+    """Returns the comparison, and whether a scenario or one of its criteria is clearly worse."""
     old_name, new_name = Path(old_folder).name, Path(new_folder).name
     common = [name for name in new["scenarios"] if name in old["scenarios"]]
     lines = [f"# From {old_name} to {new_name}", ""]
@@ -51,15 +51,22 @@ def write_markdown(old_folder, old, new_folder, new):
     if "NOT COMPARABLE" in verdicts:
         lines += ["", "`NOT COMPARABLE`: the request of the scenario changed."]
 
+    compared = [name for name, verdict in zip(common, verdicts) if verdict != "NOT COMPARABLE"]
+    if compared:
+        lines += ["", "What would be a clear loss, with as many runs as now:", "",
+                  *(f"- {name}: {_clear_loss(old['scenarios'][name], new['scenarios'][name])}" for name in compared)]
+    lines += _judge(old_name, old, new_name, new, common)
+
     lines += ["", "## Grades that changed", ""]
-    rows = [row for name in common for row in _criteria(name, old, new)]
+    rows = [row for name in common for row in _criteria(name, old, new, name in compared)]
     if rows:
-        lines += ["| Scenario | Level | Criterion | Before | After |", "| --- | --- | --- | --- | --- |", *rows]
+        lines += ["| Scenario | Level | Criterion | Before | After | Share of `pass` |",
+                  "| --- | --- | --- | --- | --- | --- |", *(row for row, _ in rows)]
     else:
         lines.append("No criterion was graded differently.")
 
     lines += ["", "## Harness", "", *_harness(old_folder, old, new_folder, new), ""]
-    return "\n".join(lines), "WORSE" in verdicts
+    return "\n".join(lines), "WORSE" in [*verdicts, *(verdict for _, verdict in rows)]
 
 
 def find_baseline(campaigns, data):
@@ -95,6 +102,30 @@ def _verdict(before, after):
     return "BETTER" if gap > 0 else "WORSE"
 
 
+def _clear_loss(before, after):
+    """The most successes that would show a loss, whatever the real result is."""
+    total = after["counted"]
+    for successes in range(total, -1, -1):
+        if before["counted"] and _verdict(before, {"successes": successes, "counted": total}) == "WORSE":
+            return f"{successes} of {total} or less"
+    return "no loss would be clear. It takes more runs, or a better result before"
+
+
+def _judge(old_name, old, new_name, new, common):
+    """How often the judge gave the same grade, when both campaigns graded the same runs with the same rubric."""
+    source = old.get("graded_again_from", old_name)
+    if source != new.get("graded_again_from", new_name) or other_changes(old["versions"], new["versions"], common):
+        return []
+    before, after = ({(run["scenario"], run["number"], item["level"], item["criterion"]): item["grade"]
+                      for run in campaign["runs"] for item in run["grades"]} for campaign in (old, new))
+    both = before.keys() & after.keys()
+    if not both:
+        return []
+    same = sum(before[key] == after[key] for key in both)
+    return ["", f"Both campaigns graded the same runs. The judge gave the same grade {same} times out of {len(both)}: "
+            "the other grades depend on chance, not on the agent."]
+
+
 def tokens(campaign, scenario):
     # A campaign that was only graded again did not run the agent.
     counts = [run["tokens"] for run in campaign["runs"]
@@ -124,7 +155,8 @@ def other_changes(old, new, scenarios):
     return changes
 
 
-def _criteria(scenario, old, new):
+def _criteria(scenario, old, new, comparable):
+    """The criteria whose grades changed: a line of the table, and what it says of the share of `pass`."""
     before, after = (
         {(row["level"], row["criterion"]): row["grades"] for row in campaign["scenarios"][scenario]["criteria"]}
         for campaign in (old, new))
@@ -132,8 +164,13 @@ def _criteria(scenario, old, new):
         if _shares(before.get(key, {})) != _shares(after.get(key, {})):
             level, criterion = key
             criterion = " ".join(criterion.split()).replace("|", "\\|")
+            # A run can succeed with a grade `partial`: the successes of the scenario do not show this loss.
+            verdict = _verdict(*({"successes": grades.get("pass", 0), "counted": sum(grades.values())}
+                                 for grades in (before.get(key, {}), after.get(key, {})))) if comparable else ""
+            shown = f"**{verdict}**" if verdict in ("BETTER", "WORSE") else {
+                "NOT ENOUGH RUNS": "can be chance", "SAME RATE": "the same"}.get(verdict, "-")
             yield (f"| {scenario} | {level} | {criterion} | {_counts(before.get(key, {}))} "
-                   f"| {_counts(after.get(key, {}))} |")
+                   f"| {_counts(after.get(key, {}))} | {shown} |"), verdict
 
 
 def _shares(grades):

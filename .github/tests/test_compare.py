@@ -61,8 +61,34 @@ class CompareTest(unittest.TestCase):
 
     def test_only_shows_the_criteria_whose_grades_changed(self):
         text, _ = self.compare(campaign(1, 4), campaign(4, 4))
-        self.assertIn("| asks | step | Asks | 1 pass, 3 fail | 4 pass |", text)
+        self.assertIn("| asks | step | Asks | 1 pass, 3 fail | 4 pass | can be chance |", text)
         self.assertNotIn("Is polite", text)
+
+    def test_a_criterion_that_becomes_partial_is_a_loss(self):
+        after = campaign(4, 4)
+        for run in after["runs"]:
+            run["grades"][0]["grade"] = "partial"
+        after["scenarios"]["asks"] = report.summarize(after["runs"], 50)
+        text, worse = self.compare(campaign(4, 4), after)
+        self.assertIn("**SAME RATE** | 4 of 4 | 4 of 4 |", text)
+        self.assertIn("| asks | step | Asks | 4 pass | 4 partial | **WORSE** |", text)
+        self.assertTrue(worse)
+
+    def test_says_which_loss_would_be_clear(self):
+        for before, runs, expected in ((4, 4, "asks: 0 of 4 or less"), (10, 10, "asks: 5 of 10 or less"),
+                                       (1, 1, "asks: no loss would be clear"), (0, 4, "asks: no loss would be clear")):
+            with self.subTest((before, runs)):
+                self.assertIn(expected, self.compare(campaign(before, runs), campaign(before, runs))[0])
+
+    def test_two_gradings_of_the_same_runs_measure_the_judge(self):
+        after = campaign(3, 4)
+        after["graded_again_from"] = "old"
+        text, _ = self.compare(campaign(4, 4), after)
+        self.assertIn("The judge gave the same grade 7 times out of 8", text)
+        self.assertNotIn("The judge gave", self.compare(campaign(4, 4), campaign(3, 4))[0])
+        # With another judge or another rubric, this says nothing of its stability.
+        after["versions"]["judge"] = "x"
+        self.assertNotIn("The judge gave", self.compare(campaign(4, 4), after)[0])
 
     def test_the_same_shares_with_more_runs_are_not_a_change(self):
         text, _ = self.compare(campaign(2, 4), campaign(4, 8))

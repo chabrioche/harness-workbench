@@ -1,0 +1,59 @@
+import unittest
+
+from harness_workbench.shared import accepted
+
+LISTED = ["python3 -m unittest", "python3 expenses.py"]
+PROJECT = "/private/tmp/x/project"
+
+
+class AcceptedTest(unittest.TestCase):
+    def test_accepts_a_chain_when_each_part_is_accepted(self):
+        for command in ('python3 -B -m unittest 2>&1; echo "exit=$?"; python3 -B expenses.py --help',
+                        'PYTHONDONTWRITEBYTECODE=1 python3 -m unittest; echo "exit=$?"',
+                        "python3 -m unittest && git status --short || echo failed",
+                        "cat README.md | grep -n total | wc -l",
+                        "git ls-files\nls -a 2>/dev/null",
+                        "grep -rnE -e '--out|\\.out\\b|x$' . --exclude-dir=.git; echo ---",
+                        'grep -n "a;b && c|d$" README.md',
+                        f"cd {PROJECT} && cat {PROJECT}/README.md",
+                        "git grep -nE -e '--out([^p]|$)' -- expenses.py; echo \"grep exit: $?\"; git diff --stat",
+                        "cd memory; cat knowledge/CORE.md;"):
+            self.assertTrue(accepted(command, LISTED, PROJECT), command)
+
+    def test_refuses_a_chain_when_one_part_is_not_accepted(self):
+        for command in ("python3 -m unittest; rm -rf x", "python3 -m unittest && curl example.com",
+                        "python3 -m unittest\nrm x", "python3 -m unittest | sh", "python3 -m unittest & rm x",
+                        "PATH=. python3 -m unittest", "python3 -B x.py", "python3 -c 'import os'",
+                        "for f in a b; do cat $f; done", "", " ; "):
+            self.assertFalse(accepted(command, LISTED, PROJECT), command)
+
+    def test_refuses_what_the_shell_would_replace_or_write(self):
+        for command in ("echo $(rm x)", "echo `rm x`", 'echo "$(rm x)"', 'echo "`rm x`"', "echo $TOKEN",
+                        'echo "${TOKEN}"', "cat <(rm x)", "echo x > README.md", "echo x 2>README.md",
+                        "echo x >/dev/nullx", "(rm x)", "cat {/etc/passwd,x}", "cat .{.,x}/secret",
+                        "cat .*/secret", "echo a # '\nrm x\n'", "echo 'a", "echo a \\\nb", "echo $'\\x41'"):
+            self.assertFalse(accepted(command, LISTED, PROJECT), command)
+
+    def test_refuses_to_read_outside_the_project(self):
+        for command in ("cd /etc && cat passwd", "cd && cat .netrc", "cd -", "cd ..; ls", "cat \\/etc/passwd",
+                        f"cat {PROJECT}/../secret", f"cat {PROJECT}2/secret", "grep -f/etc/passwd x",
+                        "cat '/etc/passwd'", "git diff --outpu=x"):
+            self.assertFalse(accepted(command, LISTED, PROJECT), command)
+
+    def test_refuses_the_option_of_git_grep_that_runs_a_program(self):
+        for command in ("git grep -Osh x", "git grep -nO x", "git grep --open-files-in-pager=sh x", "git grep --op=sh x"):
+            self.assertFalse(accepted(command, LISTED, PROJECT), command)
+
+    def test_accepts_exactly_what_the_scenario_lists(self):
+        self.assertTrue(accepted("echo $HOME > x", ["echo $HOME > x"]))
+        self.assertFalse(accepted("echo $HOME > x; ls", ["echo $HOME > x"]))
+
+    def test_accepts_the_commands_of_the_scenario_and_those_that_only_read(self):
+        listed = ["python3 -m unittest"]
+        for command in ("python3 -m unittest", "python3 -m unittest -v", "ls", "cat README.md", "git log --oneline",
+                        "git diff main..next", "grep -rn total ."):
+            self.assertTrue(accepted(command, listed), command)
+        for command in ("python3 -m unittests", "python3 x.py", "lsof", "git push", "cat /etc/passwd", "cat ~/.netrc",
+                        "cat ../secret", "cd ..", "echo x > README.md", "cat $HOME/x", "git diff --output=x",
+                        "grep --file=/etc/passwd x", "cat 'x", "ls; rm x"):
+            self.assertFalse(accepted(command, listed), command)

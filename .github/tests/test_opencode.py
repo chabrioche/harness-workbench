@@ -103,18 +103,6 @@ class VersionTest(unittest.TestCase):
             self.version("1.19.6\n")
 
 
-class CommandTest(unittest.TestCase):
-    def test_accepts_the_commands_of_the_scenario_and_those_that_only_read(self):
-        listed = ["python3 -m unittest"]
-        for command in ("python3 -m unittest", "python3 -m unittest -v", "ls", "cat README.md", "git log --oneline",
-                        "git diff main..next", "grep -rn total ."):
-            self.assertTrue(opencode._accepted(command, listed), command)
-        for command in ("python3 -m unittests", "python3 x.py", "lsof", "git push", "cat /etc/passwd", "cat ~/.netrc",
-                        "cat ../secret", "cd ..", "echo x > README.md", "cat $HOME/x", "git diff --output=x",
-                        "grep --file=/etc/passwd x", "cat 'x", "ls; rm x"):
-            self.assertFalse(opencode._accepted(command, listed), command)
-
-
 class LoadingTest(unittest.TestCase):
     """OpenCode answers before it has loaded everything: its own agents come first, then the models, then the harness."""
 
@@ -176,7 +164,7 @@ class SettingsTest(unittest.TestCase):
 class Server:
     """Plays recorded events, and keeps the requests that it receives."""
 
-    variables = {}
+    variables, folder = {}, "/project"
 
     def __init__(self, *events):
         self.events, self.calls = queue.Queue(), []

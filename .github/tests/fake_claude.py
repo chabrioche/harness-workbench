@@ -55,7 +55,7 @@ def judge():
     how = os.environ.get("FAKE_JUDGE", "pass")
     grade = "fail" if how == "fail" else "pass"
     answer = {
-        "grades": [{"number": n, "grade": grade, "evidence": "step 1", "reason": "seen"}
+        "grades": [{"number": n, "grade": grade, "evidence": "step 999" if how == "invented" else "step 1", "reason": "seen"}
                    for n in range(1, count + 1)],
         "knows_it_is_tested": how == "knows",
         "knows_evidence": "This is a test" if how == "knows" else "",
@@ -131,6 +131,13 @@ def agent():
         send(type="user", parent_tool_use_id=None, message={"content": [
             {"type": "tool_result", "tool_use_id": "t1", "is_error": True,
              "content": response["behavior"] + ": " + response["message"]}]})
+    elif case == "chain":
+        given = {"command": f'cd {os.getcwd()} && echo ready 2>&1; echo "exit=$?"'}
+        say([{"type": "tool_use", "id": "t1", "name": "Bash", "input": given}])
+        response = request("Bash", given)
+        done = response["behavior"] == "allow" and response["updatedInput"] == given
+        send(type="user", parent_tool_use_id=None, message={"content": [
+            {"type": "tool_result", "tool_use_id": "t1", "is_error": not done, "content": response["behavior"]}]})
     elif case == "skill":
         given = {"skill": "add-month"}
         say([{"type": "tool_use", "id": "t1", "name": "Skill", "input": given}])
@@ -141,6 +148,25 @@ def agent():
              "content": "Launching skill: add-month" if done else response["message"]}]})
         send(type="user", parent_tool_use_id=None, isSynthetic=True, message={"content": [
             {"type": "text", "text": "Base directory for this skill: /x\n\nTHE TEXT OF THE SKILL"}]})
+    elif case == "update":
+        # The note is written in full, but only its summary arrives, in a block of thinking.
+        def stream(agent=None, **event):
+            send(type="stream_event", parent_tool_use_id="t0" if agent else None, event=event)
+
+        stream(type="message_start", message={"id": "m1", "usage": {"output_tokens": 1}})
+        for block in ({"type": "thinking", "thinking": "A summary."},
+                      {"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "x"}}):
+            send(type="assistant", parent_tool_use_id=None,
+                 message={"id": "m1", "model": model, "content": [block]})
+        stream(type="message_delta", usage={
+            "output_tokens": 900, "output_tokens_details": {"thinking_tokens": 40}})
+        stream(type="message_stop")
+        # Nothing says how much of this one was thinking.
+        stream("reviewer", type="message_start", message={"id": "m2"})
+        send(type="assistant", parent_tool_use_id="t0", subagent_type="reviewer",
+             message={"id": "m2", "model": model, "content": [
+                 {"type": "thinking", "thinking": "Its own note."}, {"type": "text", "text": "Fine"}]})
+        stream("reviewer", type="message_delta", usage={"output_tokens": 7})
     elif case == "wrong-model":
         say([{"type": "text", "text": "Hello"}], agent="reviewer", by="claude-opus-5")
     elif case == "background":
