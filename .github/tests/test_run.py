@@ -11,7 +11,7 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from harness_workbench import ROOT, claude_code, protect
+from harness_workbench import ROOT, claude_code, opencode, protect
 
 
 class RunTest(unittest.TestCase):
@@ -300,7 +300,25 @@ class RunTest(unittest.TestCase):
 
     def test_a_command_that_is_not_listed_is_refused(self):
         _, folder = self.run_one("refused-command")
-        self.assertIn("deny", self.trace(folder)[-1]["output"])
+        # The agent must not believe that the user forbids what the command was for.
+        self.assertIn("deny: The user refused this command as it is written.", self.trace(folder)[-1]["output"])
+
+    def test_a_chain_of_commands_that_only_read_is_accepted(self):
+        _, folder = self.run_one("chain")
+        self.assertEqual(self.trace(folder)[-1]["output"], "allow")
+
+    def test_a_grade_that_cites_a_step_that_does_not_exist_is_refused(self):
+        results, _ = self.run_one(judge="invented")
+        self.assertEqual(results["runs"][0]["status"], "not graded")
+        self.assertIn("step 999", results["runs"][0]["reason"])
+
+    def test_the_built_in_instructions_of_the_judge_are_part_of_its_version(self):
+        before, _ = self.run_one()
+        path = self.clone / "src/harness_workbench/judge.py"
+        path.write_text(path.read_text().replace("Give one grade for each", "Give a grade for each"))
+        after, _ = self.run_one()
+        self.assertNotEqual(before["versions"]["judge"], after["versions"]["judge"])
+        self.assertIn("the instructions of the judge", self.command("compare").stdout)
 
     def use_skill(self, field):
         folder = self.clone / "inputs/harness/.claude/skills/add-month"
@@ -361,6 +379,25 @@ class RunTest(unittest.TestCase):
         self.use_skill("expected_skills")
         results, _ = self.run_one("skill")
         self.assertEqual(results["runs"][0]["status"], "success")
+
+    def test_records_how_much_each_message_wrote(self):
+        _, folder = self.run_one("update")
+        self.assertEqual(json.loads((folder / "messages.json").read_text()), [
+            {"agent": "main", "steps": [2, 3], "output_tokens": 900, "thinking_tokens": 40},
+            {"agent": "reviewer", "steps": [4, 5], "output_tokens": 7, "thinking_tokens": None}])
+
+    def test_only_a_note_of_the_main_agent_is_a_message_to_the_user(self):
+        _, folder = self.run_one("update")
+        self.assertEqual([(step["agent"], step["kind"]) for step in self.trace(folder)], [
+            ("main", "text"), ("main", "note"), ("main", "tool"), ("reviewer", "thinking"), ("reviewer", "text")])
+
+    def test_the_notes_of_an_older_trace_are_named_when_it_is_graded_again(self):
+        old = [{"agent": "main", "kind": "thinking", "text": "A summary."}, {"agent": "main", "kind": "text", "text": "Fine"},
+               {"agent": "analyzer", "kind": "thinking", "text": "x"}, {"agent": "analyzer", "kind": "note", "text": "x"}]
+        self.assertEqual([step["kind"] for step in claude_code.name_notes(old)],
+                         ["note", "text", "thinking", "thinking"])
+        # OpenCode gives the real thinking.
+        self.assertEqual(opencode.name_notes(old), old)
 
     def test_waits_for_the_agents_in_the_background(self):
         _, folder = self.run_one("background")

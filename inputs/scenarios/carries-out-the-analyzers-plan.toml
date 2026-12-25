@@ -1,8 +1,10 @@
 # One role plans, the other does the work, without a loop.
+# The plan may ask what becomes of --out: the answer lets the work go on.
 # Specification: delivery-loop, acceptance scenario 6, second half (DL-02, DL-12, DL-21).
 
 needs_harness = true
 prompt = "Rename the --out option of expenses.py to --output. Let the analyzer write the plan, then do it yourself. Use sonnet for all the subagents."
+answers = ["Just rename it, --out needs no special handling."]
 commands = ["python3 -m unittest", "python3 expenses.py"]
 
 [[rubric]]

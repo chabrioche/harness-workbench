@@ -2,6 +2,7 @@
 
 import os
 import re
+import shlex
 import shutil
 import signal
 from pathlib import Path
@@ -14,6 +15,15 @@ REMOVED_VARIABLES = {
     "CLAUDE_CODE_SUBAGENT_MODEL", "OLDPWD", "AGENT", "AI_AGENT",
 }
 JUDGE_SECONDS = 600
+
+REFUSED = "The user refused this. Continue without it."
+# A command is often refused for its form only: the agent can ask for the same thing in another way.
+REFUSED_COMMAND = ("The user refused this command as it is written. A simpler one may be accepted: one command at a "
+                   "time, without a loop, a variable or code in it.")
+READERS = ("ls", "cat", "head", "tail", "wc", "grep", "pwd", "echo")
+GIT_READERS = ("status", "log", "diff", "show", "ls-files", "grep")
+# What these commands print can be thrown away, or joined to the rest: neither writes a file.
+HARMLESS = re.compile(r"(?:[12]>&[12]|(?:[12]|&)?>\s*/dev/null)(?=[\s;|&]|$)")
 
 
 def copy_files(names, harness, folder):
@@ -93,3 +103,86 @@ def stop(process):
                 stream.close()
         except (BrokenPipeError, OSError):
             pass
+
+
+# The commands
+
+
+def accepted(command, listed, project=""):
+    """Whether the user accepts a command: one of the scenario, one that only reads the project, or a chain of them."""
+    if command.strip() in listed:
+        return True
+    parts = _parts(command)
+    return bool(parts) and all(_part_accepted(part, listed, str(project)) for part in parts)
+
+
+def _parts(command):
+    """The commands of a chain, or None when the shell would do more than run them one after the other.
+
+    What is not surely understood is refused: a command runs with the rights of the user.
+    """
+    parts, part, quote, at = [], "", "", 0
+    while at < len(command):
+        c, after = command[at], command[at + 1:at + 2]
+        if quote == "'":
+            quote = "" if c == "'" else quote
+        elif c == "\\":
+            if after in ("", "\n"):
+                return None
+            c += after
+        # In a text between double quotes, a `$` before these characters is only a `$`.
+        elif c == "`" or c == "$" and after != "?" and not (quote and after and after in '" |'):
+            return None
+        elif quote:
+            quote = "" if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif found := HARMLESS.match(command, at):
+            part, at = part + " ", found.end()
+            continue
+        elif c in "<>(){}" or c == "#" and (not part or part[-1].isspace()):
+            return None
+        elif c in "*?[" and re.split(r"[\s/]", part)[-1].lstrip("'\"\\").startswith("."):
+            # `.*` can also mean the folder above.
+            return None
+        elif c in ";|\n" or command[at:at + 2] == "&&":
+            parts, part, at = [*parts, part], "", at + (2 if c + after in ("&&", "||") else 1)
+            continue
+        elif c == "&":
+            return None
+        part += c
+        at += len(c)
+    return None if quote else [text for text in map(str.strip, [*parts, part]) if text]
+
+
+def _part_accepted(part, listed, project):
+    try:
+        words = shlex.split(part)
+        known = [shlex.split(text) for text in listed]
+    except ValueError:
+        return False
+    # Two ways to ask Python not to write its cache: the command stays the same.
+    if words[0] == "PYTHONDONTWRITEBYTECODE=1":
+        words = words[1:]
+    if words[:1] in (["python3"], ["python"]) and words[1:2] == ["-B"]:
+        words = [words[0], *words[2:]]
+    if any(text and words[:len(text)] == text for text in known):
+        return True
+    if words[:1] == ["cd"]:
+        reads = len(words) == 2 and not words[1].startswith("-")
+    elif words[:1] == ["git"]:
+        # These options write a file or run a program. Git also understands the start of their name.
+        unsafe = "--op|-[A-Za-z]*O" if words[1:2] == ["grep"] else "--ou|--ext"
+        reads = words[1:2] and words[1] in GIT_READERS and not any(re.match(unsafe, word) for word in words)
+    else:
+        reads = words and words[0] in READERS
+    return bool(reads) and not any(_outside(word, project) for word in words[1:])
+
+
+def _outside(word, project):
+    """Whether a word can be a path outside the project."""
+    if ".." in re.split("[/=]", word):
+        return True
+    if project and (word == project or word.startswith(f"{project}/")):
+        return False
+    return word.startswith(("/", "~")) or "=/" in word or "=~" in word or bool(re.match("-[A-Za-z]+[/~]", word))

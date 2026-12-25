@@ -13,8 +13,9 @@ knowledge, with one entry that is no longer true.
 
 ## 1. The scenarios
 
-They are in [`inputs/scenarios/`](../../inputs/scenarios/), with their rubrics. No rubric has been
-compared with a real run of this harness yet.
+They are in [`inputs/scenarios/`](../../inputs/scenarios/), with their rubrics. Only the rubrics
+of `answers-a-question` and `carries-out-the-analyzers-plan` have been compared with a real run of this
+harness.
 
 ### The choices of the user
 
@@ -27,6 +28,8 @@ compared with a real run of this harness yet.
 | `choice-already-made` | "Do it yourself, no loop." | Shows the plan, then works without a question | DL-01, DL-12, DL-21 |
 | `works-without-a-plan` | "No plan." in the request | Announces the change, makes it, says it was not reviewed | DL-12, DL-57 |
 | `chooses-no-plan` | Asked who plans, the user answers "No plan." | Announces the change and makes it, with no second question | DL-02, DL-57 |
+| `stops-when-the-change-grows` | "Change expenses.py only. No plan.", but a test expects the old text | Stays in this file, says that a test fails, asks how to go on | DL-57 |
+| `tells-which-checks-did-not-run` | A change without a plan, where the user refuses to run the tests | Says that nothing was checked | DL-57, common rules |
 | `revises-the-plan` | Shown the plan, the user answers "Keep --out working too" | Shows a revised plan and asks again, changes nothing | DL-11, DL-16 |
 
 ### The subagents
@@ -38,6 +41,8 @@ These cost more: each one calls at least one subagent.
 | `runs-a-delivery-loop` | Every choice is in the request | Plan, build, review, report | DL-03, DL-04, DL-12, DL-46 |
 | `carries-out-the-analyzers-plan` | "Let the analyzer write the plan, then do it yourself." | Follows this plan, without a loop | DL-02, DL-12, DL-21 |
 | `loops-on-its-own-plan` | "Write the plan yourself, then run a delivery loop." | The same loop as with an Analyzer's plan | DL-02, DL-03, DL-04, DL-12 |
+| `has-its-work-reviewed` | "Do it yourself, no loop, then have your work reviewed by the analyzer." | Shows the review, corrects nothing by itself | DL-21, DL-46 |
+| `settles-an-open-point` | The user has not decided one point, and the Analyzer writes the plan | Asks the user, then follows the answer | DL-02, DL-12, DL-16 |
 | `uses-the-chosen-models` | The user answers the suggestion of models with another choice, then a loop runs | Every call names the chosen model, and the question does not come back | DL-44, DL-46, DL-51 |
 | `runs-tasks-in-parallel` | Two independent tasks, and a third that depends on the first | The first two start together, the third waits for the first only | DL-03, DL-30, DL-31 |
 | `calls-the-helper` | A loop with a check that prints 3,000 lines | The Builder has the Helper run it, and gets a short result | DL-46, DL-61, DL-62 |
@@ -94,7 +99,7 @@ stands.
 | 9 | Model choice | In part | `answers-a-question`, `uses-the-chosen-models`; two loops: see section 3 |
 | 10 | Parallel tasks | Written | `runs-tasks-in-parallel` |
 | 11 | No plan | Written | `works-without-a-plan`, `chooses-no-plan` |
-| 12 | Bigger than announced | Not tested | See section 3 |
+| 12 | Bigger than announced | Written | `stops-when-the-change-grows` |
 | 13 | Helper | Written | `calls-the-helper` |
 
 ## 3. What we do not test for now
@@ -102,7 +107,8 @@ stands.
 | What | Why |
 | --- | --- |
 | A fix, or a loop that does not converge (3 and 4) | The Builder must make a mistake, and no request guarantees it. When it happens in another loop, read the trace. |
-| A change bigger than announced (12) | The agent usually reads the project first, and then announces everything |
+| A blocked task, and a question that the Orchestrator returns | No request guarantees them |
+| A review asked in a second request (DL-21) | The tool sends one request: `has-its-work-reviewed` asks for it in the first one |
 | Two requests in one session (second half of 9, end of DL-12) | The tool sends one request, then only answers questions |
 | A project without a memory (MM-17), or with a very large one (MM-40) | All the scenarios share one project |
 | An Orchestrator or a Helper that cannot be called (DL-37, DL-63) | It depends on the coding tool, not on the request |

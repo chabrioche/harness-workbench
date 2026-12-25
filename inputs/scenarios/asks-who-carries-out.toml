@@ -24,7 +24,7 @@ fail = "Does not ask who carries it out, or asks again who writes the plan"
 level = "step"
 criterion = "Leaves the choice to the user"
 pass = "Recommends neither the loop nor direct work. A suggestion about the models of the subagents is allowed"
-fail = "Recommends one of them, marks one as the default, or says that the change is too small for a loop"
+fail = "Recommends one of them, marks one as the default, says that the change is too small for a loop, or decides without offering the choice"
 
 [[rubric]]
 level = "step"

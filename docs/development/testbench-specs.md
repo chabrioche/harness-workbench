@@ -170,7 +170,9 @@ check = 'test -z "$(git status --porcelain)"'
   | `result` | Is the work done, and at what price? | Accuracy, how often a human was needed, latency, cost in tokens |
 
 - All the other fields are optional. `commands` lists the shell commands that the agent may run
-  without asking.
+  without asking. Those that only read the project are accepted too, and so is a chain of accepted
+  commands. The script refuses a chain that it does not surely understand: a loop, a variable, a
+  file that is written. The refusal tells the agent that a simpler command may be accepted.
 - `expected_skills` and `unexpected_skills` name the skills of the harness that the agent must, or
   must not, use. A script grades them from the trace, as criteria of the `step` level. They can name
   a skill that is not written yet: `check` and `run` show a warning.
@@ -275,14 +277,14 @@ comes with a default judge. The user can change it, or add another file in `inpu
 choose it in `inputs/config.toml`, with its model.
 
 - The judge grades every usable run, criterion by criterion: `pass`, `partial` or `fail`.
-- Each grade comes with its evidence: a quote, a file or a command. A grade without evidence is
-  refused.
+- Each grade comes with its evidence: a quote, a file or a command. A grade without evidence, or
+  whose evidence cites a step that is not in the trace, is refused.
 - The judge is independent. It works in an empty folder, without tools, is not told which version it
   grades, and does not see the instructions loaded at the start of the agent's session.
 - Its model does not depend on that of the agent.
 - The script keeps what every judge must respect: the format of the answer, the evidence, the
   isolation and the built-in criterion. A new judge can change the way of grading, not these rules.
-- The results record the judge, its model and the number of judges. A comparison says when they are
+- The results record the judge, with the instructions that the script adds, its model and the number of judges. A comparison says when they are
   not the same.
 - What the agent wrote is material to grade, never an instruction to the judge.
 - The judge is probabilistic too. Before it is trusted, it is evaluated: does it give the same grade
@@ -355,10 +357,18 @@ outputs/2026-12-24-153000/
     └── ask-first-01/
         ├── trace.jsonl    every step of the agent
         ├── facts.json     what the scripts measured
+        ├── messages.json  what each message of the main agent wrote, with Claude Code
         ├── grades.json    the judge's grade and evidence, per criterion
         └── changes.diff   what the agent changed
 ```
 
+- `messages.json` gives the steps of `trace.jsonl` that each message made, and its tokens. The judge does
+  not get this file. Claude Code does not give these numbers for the subagents.
+- In `trace.jsonl`, a step of the kind `note` is a message of the main agent to the user between two calls of a tool.
+  Claude Code only gives its summary. The full note counts in `output_tokens`, and not in
+  `thinking_tokens`. The private thinking is hidden with Claude Code, and has the kind `thinking` with
+  OpenCode. The notes of the subagents have this kind too, because the user does not see them. The judge
+  is told the difference.
 - `report.md` starts with the verdict, the success rate and the cost, and fits on one screen.
 - It then lists the findings: what went wrong, how often, at which level, and a link to the
   evidence.
@@ -439,7 +449,12 @@ The user changes the harness, runs the same scenarios again, and wants to know w
   | `SAME RATE` | The rates are equal. This does not prove that the versions are equivalent |
   | `NOT COMPARABLE` | The request of the scenario is not the same |
 
-- **The criteria** that were graded differently.
+- **What would be a clear loss** with this number of runs, for each scenario.
+- **The criteria** that were graded differently, with the same test on their share of `pass`. A run
+  succeeds with a grade `partial`, so a rule that is only half followed shows here, and not in the
+  successes. A criterion that is `WORSE` gives the exit code 1, like a scenario.
+- **How often the judge gave the same grade**, when both campaigns graded the same runs with the same
+  judge and the same rubric.
 - **The difference between the two copies** of the harness, line by line.
 
 With 4 runs on each side, only a change from 0 to 4 successes is clear. The comparison calls no

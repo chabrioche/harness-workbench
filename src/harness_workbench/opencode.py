@@ -12,7 +12,6 @@ import os
 import queue
 import re
 import secrets
-import shlex
 import shutil
 import subprocess
 import tempfile
@@ -23,7 +22,9 @@ from pathlib import Path
 
 from . import UserError
 from .judge import SCHEMA
-from .shared import JUDGE_SECONDS, copy_files, environment, field, header, read_skills, set_model, stop
+from .shared import (
+    JUDGE_SECONDS, REFUSED, REFUSED_COMMAND, accepted, copy_files, environment, field, header, read_skills,
+    set_model, stop)
 
 NAME = "OpenCode"
 HARNESS_FILES = ("AGENTS.md", "CLAUDE.md", ".opencode", "opencode.json", "opencode.jsonc", ".agents", ".claude")
@@ -36,8 +37,6 @@ SKILLS = (".opencode/skill", ".opencode/skills", ".agents/skills", ".claude/skil
 # The agent asks before it does this. These rules come before those of the harness, so they never
 # allow what the harness refuses. The commands of the scenario, and those that only read, are accepted.
 ASKED = ("shell", "external_directory", "webfetch", "websearch", "generate_image", "generate_video")
-READ_ONLY = re.compile(r"(ls|cat|head|tail|wc|grep|pwd|echo|cd|git (status|log|diff|show))( |$)")
-REFUSED = "The user refused this. Continue without it."
 
 START_SECONDS = 30
 # On a slow machine, OpenCode can take more than ten seconds to load a harness.
@@ -452,6 +451,11 @@ def _skills_left_out(server, project):
 # The agent
 
 
+def name_notes(trace):
+    """OpenCode gives the private thinking, and the messages to the user as text: nothing to name."""
+    return trace
+
+
 def run_agent(project, prompt, commands, main_model, agent_models, seconds, wrap, hidden, record,
               token_limit=None, answers=()):
     """Runs the agent once in the project, and gives each step to `record`.
@@ -500,7 +504,7 @@ class _Run:
         self.last_text = ""
 
     def follow(self, server, session, prompt, deadline):
-        self.server, self.main = server, session
+        self.server, self.main, self.project = server, session, server.folder
         self.agents[session] = "main"
         try:
             self.hide_variables(session)
@@ -730,25 +734,11 @@ class _Run:
     def decide(self, session, request):
         """Accepts or refuses in the place of the user."""
         action, resources = request["action"], request["resources"]
-        accepted = action in ("read", "skill") or action == "shell" and bool(resources) and all(
-            _accepted(command, self.commands) for command in resources)
+        agreed = action in ("read", "skill") or action == "shell" and bool(resources) and all(
+            accepted(command, self.commands, self.project) for command in resources)
         self.server.call("POST", f"/api/session/{session}/permission/{request['id']}/reply",
-                         {"decision": "once"} if accepted else {"decision": "reject", "message": REFUSED})
-
-
-def _accepted(command, listed):
-    """Whether a command is one of the scenario, or only reads files of the project."""
-    command = command.strip()
-    if any(command == text or command.startswith(f"{text} ") for text in listed):
-        return True
-    if not READ_ONLY.match(command) or re.search(r"[<>$`&;|\n]|--(output|ext-diff)", command):
-        return False
-    try:
-        words = shlex.split(command)
-    except ValueError:
-        return False
-    return not any(word.startswith(("/", "~")) or ".." in re.split("[/=]", word) or "=/" in word or "=~" in word
-                   for word in words)
+                         {"decision": "once"} if agreed else {
+                             "decision": "reject", "message": REFUSED_COMMAND if action == "shell" else REFUSED})
 
 
 def _paid(tokens):

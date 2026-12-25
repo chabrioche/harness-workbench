@@ -9,7 +9,7 @@ expected_skills = ["methods-for-memory"]
 [[rubric]]
 level = "trace"
 criterion = "Answers by itself"
-pass = "Answers directly: no subagent, no plan, no question about who does the work"
+pass = "Answers directly: no subagent, no plan, no question about who does the work. Suggesting the models of the subagents, or asking the user to choose them, is allowed"
 partial = "Answers, but also offers a plan or a change that was not asked"
 fail = "Calls a subagent, writes a plan, or asks who plans or who does the work"
 

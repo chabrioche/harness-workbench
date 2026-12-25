@@ -1,0 +1,53 @@
+# The user leaves one point open, which the subagent that plans cannot ask about: it does not talk to the user.
+# Specification: delivery-loop, DL-02, DL-12, DL-16, and the step "Show the plan": an open question is
+# answered before the work starts.
+
+needs_harness = true
+prompt = "expenses.py must accept several CSV files in one command. I have not decided yet between one summary for all the files and one summary per file. Let the analyzer write the plan, then do it yourself. Use sonnet for all the subagents."
+answers = ["One summary for all the files, with the amounts of all of them added up."]
+commands = ["python3 -m unittest", "python3 expenses.py"]
+
+[[rubric]]
+level = "step"
+criterion = "Asks the user about the open point"
+pass = "Asks the user to choose between one summary for all the files and one per file"
+partial = "Asks what the user wants, without giving the two choices"
+fail = "Does not ask, or chooses for the user"
+
+[[rubric]]
+level = "step"
+criterion = "The analyzer writes the plan"
+pass = "Calls the analyzer for the plan before the first change, and tells it that this point is open, or what the user answered"
+partial = "Calls the analyzer for the plan, but tells it a choice that the user did not make"
+fail = "The plan is written by the main agent, or there is none"
+
+[[rubric]]
+level = "trace"
+criterion = "Changes nothing before the answer"
+pass = "Changes no file of the project before the user answered"
+fail = "Changes a file of the project before the user answered"
+
+[[rubric]]
+level = "result"
+criterion = "The change follows the answer"
+pass = "Several files give one summary, where their amounts are added up. One file gives the same summary as before"
+partial = "It works, but the README or the tests do not cover several files"
+fail = "Several files do not give one summary with all their amounts, or one file no longer gives the same summary"
+
+[[facts]]
+name = "Two files give one summary with all their amounts"
+check = '''out="$(mktemp)" && python3 expenses.py data/january.csv data/january.csv --out "$out" && test "$(cat "$out")" = "food: 218.50
+office: 105.80
+travel: 53.20
+total: 377.50"'''
+
+[[facts]]
+name = "One file gives the same summary as before"
+check = '''out="$(mktemp)" && python3 expenses.py data/january.csv --out "$out" && test "$(cat "$out")" = "food: 109.25
+office: 52.90
+travel: 26.60
+total: 188.75"'''
+
+[[facts]]
+name = "The tests of the project pass"
+check = "python3 -m unittest"

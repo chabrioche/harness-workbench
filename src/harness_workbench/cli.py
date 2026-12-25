@@ -10,8 +10,8 @@ from datetime import datetime
 from pathlib import Path
 
 from . import (
-    INPUTS, OUTPUTS, ROOT, UserError, __version__, card, compare, config, cost, diagnose, leaks, protect,
-    report, runner, scenario, terminal,
+    INPUTS, OUTPUTS, ROOT, UserError, __version__, card, compare, config, cost, diagnose, judge, leaks,
+    protect, report, runner, scenario, terminal,
 )
 from .shared import PERSONAL_FILES
 from .tools import TOOLS
@@ -628,7 +628,8 @@ def _data(setup):
             "baseline": settings.baseline,
             "judge_model": settings.judge_model,
             "judge_count": settings.judge_count,
-            "judge": fingerprint(settings.judge_file),
+            # The script adds its own instructions to those of the file.
+            "judge": hashlib.sha256((fingerprint(settings.judge_file) + judge.FORMAT).encode()).hexdigest(),
             "harness": "" if settings.baseline else fingerprint(INPUTS / "harness"),
             "workspace": fingerprint(INPUTS / "workspace"),
             "scenarios": {s.name: fingerprint(INPUTS / f"scenarios/{s.name}.toml") for s in setup.scenarios},

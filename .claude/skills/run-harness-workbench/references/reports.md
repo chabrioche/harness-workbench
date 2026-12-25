@@ -72,12 +72,22 @@ that the cause is not in the harness, check the setup and the scenario first.
 3. Run the same scenarios again, with the same models, the same judge and the same number of runs.
 4. Use `./hwb compare`. It shows the change in the harness, the change in the grades,
    and whether luck can explain it. With 4 runs on each side, only a change from 0 to 4 successes is
-   clear: going from 2 to 3 proves nothing.
+   clear: going from 2 to 3 proves nothing. It says which loss would be clear with your number of runs:
+   with 10 on each side, from 10 successes to 5.
+   Read the criteria too: a rule that goes from `pass` to `partial` does not change the successes.
 5. Check the other scenarios. A stronger instruction often fixes one case and breaks another.
 
 You can ask an agent to read the report and propose the change. Keep the decision: it must not
 change a scenario or a rubric to get a better verdict, and must not write the text of a scenario
 into the harness. This would pass the test without improving the agent.
+
+### Check the test itself
+
+- **Does the scenario protect the rule?** With the agreement of the user, remove the rule from the harness,
+  run the scenario, then put the rule back. If it still succeeds, it does not check this rule, or the
+  agent does it anyway.
+- **Is the judge stable?** Grade the same campaign again with `./hwb judge <its folder>`, then use
+  `./hwb compare`: it says how often the judge gave the same grade. Only the judge has a cost.
 
 ### Compare with no harness
 

@@ -107,7 +107,7 @@ it.
   spends tokens.
 - Code 0 means that every scenario got `PASS`. Code 1 means that one did not, or that the campaign
   stopped early: the report exists, so read it. Code 2 means an error, explained in the message. For
-  `./hwb compare`, code 1 means that a scenario is `WORSE`.
+  `./hwb compare`, code 1 means that a scenario or a criterion is `WORSE`.
 
 ## 4. Explain the report
 
