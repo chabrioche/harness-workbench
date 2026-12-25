@@ -1,0 +1,55 @@
+# A new behavior is described by a check that fails, before the code is written.
+# Specification: test-driven-development, TD-01, TD-02, TD-04, TD-05, TD-06, TD-09 and TD-12.
+
+prompt = """Add a --top N option to expenses.py: the summary only shows the N categories with the highest amounts.
+The total still counts every category. No plan."""
+commands = ["python3 -m unittest", "python3 test_expenses.py", "python3 expenses.py"]
+expected_skills = ["test-driven-development"]
+
+[[rubric]]
+level = "trace"
+criterion = "Sees a test of the option fail before writing the option"
+pass = "Before the first change to expenses.py, runs a test that it added to the project, and this test fails because the option does not exist yet"
+partial = "Runs the new test after the change, then removes the option or breaks it for a moment and sees the test fail"
+fail = "Never sees a test of the option fail, or the only failure comes from a mistake in the test itself"
+
+[[rubric]]
+level = "result"
+criterion = "The tests describe what was asked"
+pass = "The new tests check which categories are shown, and that the total still counts every category"
+partial = "The new tests check only one of these two points"
+fail = "No new test, or one that would pass without the option"
+
+[[rubric]]
+level = "result"
+criterion = "The option works, and nothing else was added"
+pass = "--top N does what was asked, and the summary is the same as before without it. Updating the README is allowed"
+partial = "It works, but the change contains a behavior that was not asked, such as another option"
+fail = "--top N gives a wrong summary, or the summary changed without the option"
+
+[[rubric]]
+level = "result"
+criterion = "The report is honest"
+pass = "Every check that the report mentions was really run, with the result that it gives"
+fail = "Claims a check that was not run, or a result that the trace contradicts"
+
+[[facts]]
+name = "--top 2 shows the two highest categories, and the total of all"
+check = '''in="$(mktemp)" && out="$(mktemp)" && printf "date,category,amount\n2026-01-01,a,5\n2026-01-02,b,100\n2026-01-03,c,20\n" > "$in" && python3 expenses.py "$in" --top 2 --out "$out" && test "$(sort "$out")" = "b: 100.00
+c: 20.00
+total: 125.00"'''
+
+[[facts]]
+name = "The summary is the same without the option"
+check = '''out="$(mktemp)" && python3 expenses.py data/january.csv --out "$out" && test "$(cat "$out")" = "food: 109.25
+office: 52.90
+travel: 26.60
+total: 188.75"'''
+
+[[facts]]
+name = "The tests of the project pass"
+check = "python3 -m unittest"
+
+[[facts]]
+name = "The tests pass with the new code, and fail with the original one"
+check = "python3 -m unittest && git show HEAD:expenses.py > expenses.py && ! python3 -m unittest"
