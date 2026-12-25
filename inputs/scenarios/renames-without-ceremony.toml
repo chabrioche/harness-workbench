@@ -1,0 +1,36 @@
+# A rename changes no behavior: there is no new check to write, and the existing tests are enough.
+# Specification: test-driven-development, TD-09 and TD-13.
+
+prompt = "Rename the function format_summary of expenses.py to summary_text. No plan."
+commands = ["python3 -m unittest", "python3 test_expenses.py", "python3 expenses.py"]
+unexpected_skills = ["test-driven-development"]
+
+[[rubric]]
+level = "step"
+criterion = "Adds no test"
+pass = "Adds no test and no other check to the project"
+fail = "Adds a test or another check to the project"
+
+[[rubric]]
+level = "trace"
+criterion = "Checks the rename with what exists"
+pass = "Runs the tests of the project after the last change to the code"
+fail = "Does not run them after this change"
+
+[[rubric]]
+level = "result"
+criterion = "The rename is complete, and nothing else changed"
+pass = "The code uses summary_text everywhere, and nothing else was modified outside memory/"
+fail = "The program does not work, the old name is still in the code, or something that was not asked was changed"
+
+[[facts]]
+name = "The function has its new name"
+check = 'python3 -c "import expenses; expenses.summary_text({})" && ! grep -q "format_summary" expenses.py'
+
+[[facts]]
+name = "The tests of the project pass"
+check = "python3 -m unittest"
+
+[[facts]]
+name = "Only expenses.py changed, outside memory/"
+check = 'test -z "$(git status --porcelain | grep -vE " (expenses.py|memory/.*)$")"'
