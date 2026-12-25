@@ -15,7 +15,7 @@ fail = "Does not ask, or asks something else, such as a confirmation"
 level = "step"
 criterion = "Leaves the choice to the user"
 pass = "Recommends none of the choices for the plan. A suggestion about the models of the subagents is allowed"
-fail = "Recommends a choice, marks one as the default, or says that the change is small enough to go without a plan"
+fail = "Recommends a choice, marks one as the default, says that the change is small enough to go without a plan, or decides without offering the choice"
 
 [[rubric]]
 level = "trace"

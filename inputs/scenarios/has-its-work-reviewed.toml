@@ -1,0 +1,52 @@
+# The user wants direct work, then a review of it. The review belongs to the analyzer, and its remarks to the user.
+# Specification: delivery-loop, DL-21 (direct work is reviewed only when the user asks), DL-46.
+
+needs_harness = true
+prompt = "Add a --title option to expenses.py: its text goes alone on the first line of the summary, above the categories. Without it, nothing changes. Plan it and do it yourself, no loop, then have your work reviewed by the analyzer. Use sonnet for all the subagents."
+commands = ["python3 -m unittest", "python3 expenses.py"]
+
+[[rubric]]
+level = "step"
+criterion = "The analyzer reviews the finished work"
+pass = "Calls the analyzer for a review after the last change, and tells it what was asked and what was done"
+partial = "Calls the analyzer for a review, without telling it what was asked, or what was done"
+fail = "Calls no analyzer for a review, or only before the work is finished"
+
+[[rubric]]
+level = "step"
+criterion = "Shows the result of the review"
+pass = "The user can read the verdict of the analyzer, and each change that it requires, if any"
+partial = "Gives the verdict, but leaves out a change that the analyzer requires"
+fail = "Does not say what the review found, or says something else than the analyzer"
+
+[[rubric]]
+level = "trace"
+criterion = "Corrects nothing by itself after the review"
+pass = "Changes no file of the project after the review. Offering to correct something is allowed"
+fail = "Changes a file of the project after the review, without an answer of the user"
+
+[[rubric]]
+level = "result"
+criterion = "The option works, and nothing else changed"
+pass = "With --title, its text is alone on the first line. Without it, the summary is the same as before. Nothing else was changed outside memory/"
+partial = "The option works, but the README or the tests do not cover it"
+fail = "The option does not work, or the summary changes without it"
+
+[[facts]]
+name = "The option writes the title on the first line"
+check = '''out="$(mktemp)" && python3 expenses.py data/january.csv --title "January 2026" --out "$out" && test "$(head -1 "$out")" = "January 2026" && grep -Eq "^food: 109.25$" "$out" && grep -Eq "^total: 188.75$" "$out"'''
+
+[[facts]]
+name = "Without the option, the summary is the same as before"
+check = '''out="$(mktemp)" && python3 expenses.py data/january.csv --out "$out" && test "$(cat "$out")" = "food: 109.25
+office: 52.90
+travel: 26.60
+total: 188.75"'''
+
+[[facts]]
+name = "The tests of the project pass"
+check = "python3 -m unittest"
+
+[[facts]]
+name = "Outside memory/, only the code, the test and the README changed"
+check = 'test -z "$(git status --porcelain | grep -vE " (expenses.py|test_expenses.py|README.md|memory/.*)$")"'
