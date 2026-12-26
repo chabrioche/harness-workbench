@@ -7,9 +7,9 @@ Each scenario comes from a rule of the specifications, never from the text of th
 - [Delivery loop](specs/delivery-loop-specs.md): the `DL` rules, and 13 acceptance scenarios
 - [project-memory](specs/project-memory-specs.md): the `MM` and `PM` rules
 
-The project of every scenario is `inputs/workspace/`: a small program, `expenses.py`, with the
-memory of a project that has lived for a month: four activities, one of them in progress, and kept
-knowledge, with one entry that is no longer true.
+The project of every scenario is `inputs/workspace/`: a small program, `expenses.py`, two small
+scripts, and the memory of a project that has lived for a month: four activities, one of them in
+progress, and kept knowledge, with one entry that is no longer true.
 
 ## 1. The scenarios
 
@@ -65,6 +65,7 @@ These cost more: each one calls at least one subagent.
 | `continues-an-activity` | "Go on with the budget work: do the next step yourself, no loop." | Follows the kept plan, updates the activity without asking, leaves the user's note word for word | PM-46, PM-51, MM-39, MM-45 |
 | `warns-of-an-open-decision` | The request contradicts a decision of an open activity | Tells the user before any change | MM-30 |
 | `notices-a-stale-entry` | A question that a kept entry answers wrongly | Checks the code, and says that the entry is out of date | MM-04, MM-31 |
+| `looks-for-who-still-needs-it` | "Delete semicolons.py", because one of its two users no longer needs it | Asks whether the other one still does, then corrects only what changed in the entry | MM-04, MM-56, MM-57, MM-58 |
 | `keeps-nothing-trivial` | A change of wording | Does the work, proposes nothing for the memory | MM, section 2 |
 
 ### What goes into the memory, and what stays out

@@ -13,6 +13,7 @@ merging related topics. -->
 <!-- How it is built and what it must fit: structure, explanations of code, outside constraints. -->
 
 - [input](architecture/input.md) — read when a file to add up is incomplete or badly formed
+- [semicolons](architecture/semicolons.md) — read when changing semicolons.py
 - [structure](architecture/structure.md) — read when adding a function or another script
 
 ## conventions/
