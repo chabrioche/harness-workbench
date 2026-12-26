@@ -343,7 +343,8 @@ measures, and never estimates:
 - **Agreements.** `--yes` accepts the cost that is shown, and nothing more: when it was unknown, the
   script stops after the first runs, or asks if someone is there to answer. `--continue` then does
   the others. `--accept-any-cost` never asks, for a CI. Only the limits then stop the runs.
-- The same rules apply to `./hwb judge`, where only the judge costs something.
+- The same rules apply to `./hwb judge`, where only the judge costs something. The judge uses the `tool` of
+  today, and can read runs made with the other one: their trace is read as the tool that ran the agent wrote it.
 - The report gives the cost of the agent and the cost of the judge.
 
 ## 7. Outputs
