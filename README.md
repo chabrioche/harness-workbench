@@ -1,25 +1,18 @@
-<p align="center">
-  <img alt="" src="docs/images/banner-light.png#gh-light-mode-only" width="100%">
-  <img alt="" src="docs/images/banner-dark.png#gh-dark-mode-only" width="100%">
-</p>
+<h1><img alt="Harness Workbench" src="docs/images/hero.svg" width="100%"></h1>
 
-<h1 align="center">Harness Workbench</h1>
-
-<p align="center">
-  <a href="https://github.com/chabrioche/harness-workbench/actions/workflows/tests.yml?query=branch%3Amain"><img alt="Tests" src="https://github.com/chabrioche/harness-workbench/actions/workflows/tests.yml/badge.svg?branch=main"></a>
-  <a href="https://code.claude.com/docs"><img alt="Made for Claude Code" src="https://img.shields.io/badge/made%20for-Claude%20Code-D97757?logo=claude&logoColor=white"></a>
-  <a href="https://opencode.ai/docs"><img alt="Made for OpenCode" src="https://img.shields.io/badge/made%20for-OpenCode-211E1E?logo=opencode&logoColor=white"></a>
-  <a href="https://www.python.org/downloads/"><img alt="Python 3.11 or later" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white"></a>
-  <img alt="Runs on macOS and Linux" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-59636E">
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-1A7F37"></a>
-</p>
+[![Tests](https://img.shields.io/github/actions/workflow/status/chabrioche/harness-workbench/tests.yml?branch=main&style=flat-square&labelColor=18181b&label=tests)](https://github.com/chabrioche/harness-workbench/actions/workflows/tests.yml?query=branch%3Amain)
+[![Made for Claude Code](https://img.shields.io/badge/made_for-Claude_Code-fa500f?style=flat-square&labelColor=18181b&logo=claude&logoColor=white)](https://code.claude.com/docs)
+[![Made for OpenCode](https://img.shields.io/badge/made_for-OpenCode-fa500f?style=flat-square&labelColor=18181b&logo=opencode&logoColor=white)](https://opencode.ai/docs)
+[![Python 3.11 or later](https://img.shields.io/badge/Python-3.11%2B-ff8204?style=flat-square&labelColor=18181b&logo=python&logoColor=white)](https://www.python.org/downloads/)
+![Runs on macOS and Linux](https://img.shields.io/badge/platform-macOS_%7C_Linux-ff8204?style=flat-square&labelColor=18181b)
+[![License: MIT](https://img.shields.io/badge/license-MIT-ff8204?style=flat-square&labelColor=18181b)](LICENSE)
 
 Harness Workbench is where you build and test your agents and your skills. It tells you what works,
 how often, and what to improve. It works with Claude Code and OpenCode.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/run-dark.svg">
-  <img alt="./hwb run in a terminal: three scenarios run four times each, with their verdicts, what failed and the cost." src="docs/images/run-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/terminal-dark.svg">
+  <img alt="./hwb run in a terminal: three scenarios run four times each, with their verdicts, what failed and the cost." src="docs/images/terminal-light.svg">
 </picture>
 
 ## Why
@@ -28,13 +21,25 @@ An agent can do well once, and get the same request wrong the next day. Reading 
 not tell you whether you can rely on it.
 
 So Harness Workbench runs each request several times, and a judge grades every run with your own
-criteria. You can use it to:
+criteria.
 
-- **Evaluate a harness that you already have.** Find what goes wrong, change one thing, and see
-  whether it helped.
-- **Build a harness from a spec.** Write what you expect, turn it into scenarios, then add
-  instructions until they pass. It is test-driven development, for agents. It also works for one agent
-  or one skill: ask yours to create it.
+<table>
+  <tr>
+    <th width="80">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</th>
+    <th align="left">You want to</th>
+    <th align="left">How it helps</th>
+  </tr>
+  <tr>
+    <td width="80"><img alt="" src="docs/images/use-evaluate.svg" width="80"></td>
+    <td><b>Evaluate a harness that you already have</b></td>
+    <td>Find what goes wrong, change one thing, and see whether it helped.</td>
+  </tr>
+  <tr>
+    <td width="80"><img alt="" src="docs/images/use-build.svg" width="80"></td>
+    <td><b>Build a harness from a spec</b></td>
+    <td>Write what you expect, turn it into scenarios, then add instructions until they pass. It is test-driven development, for agents. It also works for one agent or one skill: ask yours to create it.</td>
+  </tr>
+</table>
 
 ## How
 
@@ -57,8 +62,8 @@ Then ask for what you want. Your agent prepares the files with you, asks before 
 and explains the report.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/claude-dark.svg">
-  <img alt="A session with Claude Code: the user asks whether their harness asks a question when a request is unclear. Claude shows the cost, waits for a yes, runs Harness Workbench, explains the result and proposes one new instruction." src="docs/images/claude-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/session-dark.svg">
+  <img alt="A session with Claude Code: the user asks whether their harness asks a question when a request is unclear. Claude shows the cost, waits for a yes, runs Harness Workbench, explains the result and proposes one new instruction." src="docs/images/session-light.svg">
 </picture>
 
 The repository comes with [my own harness](https://github.com/chabrioche/harness-for-mistral-5) and
@@ -87,3 +92,5 @@ Choose the tools and the models in `inputs/config.toml`.
 - [Specification](docs/development/testbench-specs.md): every command and every setting
 - [Design](docs/development/design.md) and [roadmap](docs/development/roadmap.md): how it works, and
   what comes next
+
+<p><img alt="" src="docs/images/footer.svg" width="100%"></p>
