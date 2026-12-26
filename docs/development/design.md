@@ -268,8 +268,8 @@ number of judges. `compare` warns when they are not the same.
 
 ## Looking for the cause
 
-`diagnose.py` sends the findings, with the evidence of the judge, and the Markdown files of the copy
-of the harness. The settings stay out, because they can contain secrets. The call is isolated like
+`diagnose.py` sends the findings, with the evidence of the judge, the tool and the models that were tested,
+and the Markdown files of the copy of the harness. The settings stay out, because they can contain secrets. The call is isolated like
 the one of the judge. Its instructions are in `inputs/diagnosis/diagnosis.md`, which the user can
 change. The format of the answer comes from the script, as for the judge.
 

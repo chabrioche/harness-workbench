@@ -75,12 +75,16 @@ def _parser():
     diagnosis.add_argument("--yes", action="store_true", help="accept the cost that is shown")
     diagnosis.set_defaults(action=_diagnose, accept_any_cost=False)
 
+    for command in (run, page):
+        command.add_argument("--judge-token-limit", type=int, help="tokens that the judges of a run cannot exceed")
     for command in (run, judge):
         command.add_argument("--continue", dest="resume", nargs="?", const="", metavar="campaign",
                              help="go on with a campaign that was stopped (default: the latest)")
     for command in (run, page, judge):
         command.add_argument("--judges", type=int, help="number of judges")
-        command.add_argument("--token-limit", type=int, help="tokens after which a run is stopped")
+        command.add_argument("--token-limit", type=int,
+                             help="tokens that the judges of a run cannot exceed" if command is judge
+                             else "tokens after which the agent is stopped")
         command.add_argument("--yes", action="store_true",
                              help="accept the cost that is shown. When a cost is unknown, this only starts "
                                   "the first runs, which measure it")
@@ -133,6 +137,9 @@ class Setup:
             print(f"  {name}: {model}{replaced}")
         judges = f"{self.settings.judge_count} × " if self.settings.judge_count > 1 else ""
         print(f"  judge: {judges}{self.settings.judge_model}{self.with_tool(self.settings.judge_tool)}")
+        if self.settings.judge_count % 2 == 0:
+            print(terminal.paint("  With an even number of judges, a run can stay undecided: 1 or 3 avoid it.",
+                                 terminal.YELLOW))
 
     def with_tool(self, name):
         """Names a tool after its model, when there are several."""
@@ -198,7 +205,8 @@ def _not_copied(harness):
 def _run(options):
     folder, old = _stopped(options, "run", ("scenarios", "runs", "target", "model", "judges", "baseline"))
     setup = Setup(options.scenarios, baseline=options.baseline, runs=options.runs, target=options.target, budget=options.budget,
-                  model=options.model, judges=options.judges, token_limit=options.token_limit)
+                  model=options.model, judges=options.judges, token_limit=options.token_limit,
+                  judge_token_limit=options.judge_token_limit)
     settings = setup.settings
     total = settings.runs * len(setup.scenarios)
 
@@ -311,7 +319,7 @@ def _spend(options, settings, data, jobs, known, begin, one, folder=None):
         terminal.costs(costs, counts)
     if first and rest:
         print(f"  First, {terminal.plural(len(first), 'run')} to measure it. Then you are asked again.")
-    _show_limit(settings, len(first) if first and rest else sum(counts.values()))
+    _show_limit(settings, data, len(first) if first and rest else sum(counts.values()))
     if not first and _spent(data) + _most(costs, counts) > (settings.budget or math.inf):
         raise UserError(f"The runs can cost more than the budget of {settings.budget:,} tokens.")
     _agree(options)
@@ -331,7 +339,7 @@ def _spend(options, settings, data, jobs, known, begin, one, folder=None):
             print()
             counts = {name: len(todo) for name, todo in rest.items()}
             terminal.costs(costs, counts)
-            _show_limit(settings, sum(counts.values()))
+            _show_limit(settings, data, sum(counts.values()))
             if _spent(data) + _most(costs, counts) > (settings.budget or math.inf):
                 raise _Stop(f"The other runs can exceed the budget of {settings.budget:,} tokens.")
             _agree_again(options, "judge" if "graded_again_from" in data else "run")
@@ -358,7 +366,7 @@ def _do(settings, data, folder, jobs, costs, one, measuring=False):
                     left = (settings.budget or math.inf) - _spent(data)
                     if left <= (costs[name].high if costs[name] else 0):
                         raise _Stop("The next run could exceed the budget.")
-                    one(folder, name, job, min(settings.token_limit, left), progress)
+                    one(folder, name, job, left, progress)
                     run = data["runs"][-1]
                     progress.run_done(run)
                     unusable = unusable + 1 if run["status"] == "unusable" else 0
@@ -372,9 +380,13 @@ def _do(settings, data, folder, jobs, costs, one, measuring=False):
                     progress.scenario_done(report.summarize(done, data["target"]))
 
 
-def _show_limit(settings, runs):
-    most = min(settings.token_limit * runs, settings.budget or math.inf)
-    print(f"  At most about {most:,} tokens: each run is stopped at about {settings.token_limit:,}.")
+def _show_limit(settings, data, runs):
+    limits = {"agent": settings.token_limit, "judge": settings.judge_token_limit}
+    if "graded_again_from" in data:
+        del limits["agent"]
+    most = min(sum(limits.values()) * runs, settings.budget or math.inf)
+    parts = " and ".join(f"{limit:,} for the {part}" for part, limit in limits.items())
+    print(f"  At most about {most:,} tokens: each run is stopped at about {parts}.")
     print()
 
 
@@ -390,14 +402,16 @@ class _Stop(Exception):
     """The campaign cannot go on, but its report is still written."""
 
 
-def _one_run(setup, item, number, folder, limit, progress):
+def _one_run(setup, item, number, folder, left, progress):
+    """`left` is what the budget leaves. The agent and the judge also have their own limit."""
     name = f"runs/{item.name}-{number:02}"
     progress.step("the agent works")
-    run = runner.run_once(INPUTS, item, setup.settings, folder / name, setup.wrap, setup.hidden, limit)
+    run = runner.run_once(INPUTS, item, setup.settings, folder / name, setup.wrap, setup.hidden,
+                          min(setup.settings.token_limit, left))
     if not run["status"]:
         progress.step("the judge grades")
         run.update(runner.grade(item, setup.settings, folder / name, setup.wrap, setup.hidden,
-                                limit - run["tokens"], setup.tool.NAME))
+                                min(setup.settings.judge_token_limit, left - run["tokens"]), setup.tool.NAME))
     return {"number": number, "folder": name, **run}
 
 
@@ -407,7 +421,7 @@ def _judge(options):
         raise UserError("There is no recorded run to grade.")
     source = _campaign(options.results) if options.results else recorded[-1]
     old = report.read(source)
-    setup = Setup(judges=options.judges, token_limit=options.token_limit)
+    setup = Setup(judges=options.judges, judge_token_limit=options.token_limit)
     settings = setup.settings
     # The runs are graded with the rubric of today: this is how a rubric is improved.
     known = {item.name: item.without_skills() if old["versions"].get("baseline") else item
@@ -444,11 +458,12 @@ def _judge(options):
         data["runs"] += [{**run, "tokens": 0, "cache_reads": 0, "judge_tokens": 0}
                          for run in old["runs"] if run["status"] == "unusable"]
 
-    def one(folder, name, run, limit, progress):
+    def one(folder, name, run, left, progress):
         # The agent already ran: only the judge costs something here.
         run = {**run, "tokens": 0, "cache_reads": 0, "judge_tokens": 0}
         progress.step("the judge grades")
-        run.update(runner.grade(known[name], settings, folder / run["folder"], setup.wrap, setup.hidden, limit,
+        run.update(runner.grade(known[name], settings, folder / run["folder"], setup.wrap, setup.hidden,
+                                min(settings.judge_token_limit, left),
                                 old["versions"]["tool"]))
         data["runs"].append(run)
 
@@ -490,7 +505,8 @@ def _card(options):
         folder = _with_harness()[-1]
         print()
     else:
-        given = [name for name in ("scenarios", "runs", "target", "budget", "model", "judges", "token_limit")
+        given = [name for name in ("scenarios", "runs", "target", "budget", "model", "judges", "token_limit",
+                                 "judge_token_limit")
                  if getattr(options, name)]
         if given:
             names = ", ".join(name if name == "scenarios" else f"--{name.replace('_', '-')}" for name in given)
@@ -532,11 +548,12 @@ def _diagnose(options):
     harness = diagnose.instructions(folder / "harness")
     if not harness and not (folder / "harness").is_dir():
         raise UserError(f"{folder.name} has no copy of the instructions of its harness.")
-    setup = Setup(token_limit=options.token_limit)
+    setup = Setup(judge_token_limit=options.token_limit)
     settings, model = setup.settings, setup.settings.diagnosis_model
     told = settings.diagnosis_file.read_text(encoding="utf-8") + diagnose.FORMAT
-    size = len(told + diagnose.material(findings, harness))
-    if size > diagnose.LONGEST or size // 4 > settings.token_limit:
+    tested = {name: data["versions"][name] for name in ("tool", "main_model", "agent_models")}
+    size = len(told + diagnose.material(findings, harness, tested))
+    if size > diagnose.LONGEST or size // 4 > settings.judge_token_limit:
         raise UserError(f"The findings and the harness exceed the limit: about {size // 4:,} tokens.")
 
     terminal.title(f"{terminal.plural(len(findings), 'finding')} of {folder.name}, "
@@ -548,7 +565,7 @@ def _diagnose(options):
     _agree(options)
     leads, wrong, tokens = diagnose.find(
         lambda text: TOOLS[settings.diagnosis_tool].ask_judge(told, model, setup.wrap, setup.hidden, text, diagnose.SCHEMA),
-        findings, harness)
+        findings, harness, tested)
     if wrong:
         raise UserError(f"{wrong} Nothing was written. This cost {tokens:,} tokens.")
     data["diagnosis"] = {"model": model, "tokens": tokens, "leads": leads}

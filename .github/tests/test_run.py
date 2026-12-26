@@ -145,14 +145,15 @@ class RunTest(unittest.TestCase):
     def test_an_unknown_cost_is_not_estimated(self):
         done = self.command("run", "answers-a-question")
         self.assertRegex(done.stdout, "answers-a-question +unknown")
-        self.assertIn("each run is stopped at about 200,000", done.stdout)
+        self.assertIn("At most about 400,000 tokens: each run is stopped at about 200,000 for the agent and 200,000 "
+                      "for the judge.", done.stdout)
         self.assertIn("First, 1 run to measure it", done.stdout)
 
     def test_a_cost_measured_with_another_harness_says_so(self):
         self.run_one()
         path = self.clone / "inputs/harness/CLAUDE.md"
         path.write_text(path.read_text() + "\nBe brief.\n")
-        self.assertIn("165 per run, from 1 run*\n", self.command("run", "answers-a-question").stdout)
+        self.assertIn("165 per run (agent 150, judge 15), from 1 run*\n", self.command("run", "answers-a-question").stdout)
 
     def test_yes_only_accepts_the_first_run_when_the_cost_is_unknown(self):
         done = self.command("run", "answers-a-question", "--runs", "3", "--yes")
@@ -199,10 +200,23 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.results()["scenarios"]["answers-a-question"]["counted"], 0)
 
     def test_the_judge_does_not_start_when_it_would_exceed_the_token_limit(self):
-        self.command("run", "answers-a-question", "--runs", "1", "--yes", "--token-limit", "200")
+        self.command("run", "answers-a-question", "--runs", "1", "--yes", "--judge-token-limit", "200")
         run = self.results()["runs"][0]
         self.assertEqual((run["status"], run["tokens"], run["judge_tokens"]), ("not graded", 150, 0))
         self.assertIn("token limit", run["reason"])
+
+    def test_the_agent_and_the_judge_have_their_own_limit(self):
+        # Enough for each one, and not for both.
+        self.command("run", "answers-a-question", "--runs", "1", "--yes", "--token-limit", "160")
+        run = self.results()["runs"][0]
+        self.assertEqual((run["status"], run["tokens"], run["judge_tokens"]), ("success", 150, 15))
+        shown = self.command("judge", "--token-limit", "9000").stdout
+        self.assertIn("each run is stopped at about 9,000 for the judge.", shown)
+
+    def test_an_even_number_of_judges_is_said(self):
+        for judges, said in (("2", True), ("3", False)):
+            shown = self.command("run", "answers-a-question", "--judges", judges).stdout
+            self.assertEqual("can stay undecided" in shown, said)
 
     def test_nothing_starts_when_a_known_cost_exceeds_the_budget(self):
         self.run_one()
@@ -572,7 +586,7 @@ class RunTest(unittest.TestCase):
         first = self.results()["runs"][0]
         self.assertIn("run --continue --yes", self.results()["stopped"])
         shown = self.command("run", "--continue")
-        self.assertIn("165 per run, from 1 run\n", shown.stdout)
+        self.assertIn("165 per run (agent 150, judge 15), from 1 run\n", shown.stdout)
         self.assertIn("330 tokens", shown.stdout)
         self.assertEqual(len(self.results()["runs"]), 1)
         done = self.command("run", "--continue", "--yes")

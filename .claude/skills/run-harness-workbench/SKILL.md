@@ -78,7 +78,8 @@ with the commands and the agreements below.
 1. Run the command that you plan to use, without `--yes`: for example
    `./hwb run asks-who-plans --runs 4`. It shows the cost and starts nothing. It ends
    with code 2 and "Nothing was started", which is normal here.
-2. Tell the user the number of runs, the models, the cost and the maximum that is shown. Do not add
+2. Tell the user the number of runs, the models, the cost of the agent, the cost of the judge, and the maximum
+   that is shown. Do not add
    an estimate of your own: when the cost is `unknown`, say so.
 3. Wait for a clear yes to this cost. An earlier yes, or a general "go on", is not enough.
 4. Run the same command with `--yes`.

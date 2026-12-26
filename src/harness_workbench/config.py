@@ -11,7 +11,7 @@ DEFAULT_MODEL = "claude-sonnet-5-6"
 KNOWN = {
     "": {"tool", "runs", "target", "time_limit", "token_limit", "budget", "models", "judge", "diagnosis"},
     "models": {"default", "main", "agents"},
-    "judge": {"tool", "file", "model", "count"},
+    "judge": {"tool", "file", "model", "count", "token_limit"},
     "diagnosis": {"tool", "file", "model"},
 }
 
@@ -31,6 +31,7 @@ class Settings:
     judge_file: Path
     judge_model: str
     judge_count: int
+    judge_token_limit: int
     diagnosis_tool: str
     diagnosis_file: Path
     diagnosis_model: str
@@ -59,7 +60,7 @@ def _tool(name, value):
 
 
 def load(inputs, agents, runs=None, target=None, budget=None, model=None, judges=None,
-         token_limit=None):
+         token_limit=None, judge_token_limit=None):
     """Reads the settings. `agents` contains the names of the subagents of the harness."""
     data, name_of_tool = _read(inputs), tool(inputs)
 
@@ -106,6 +107,8 @@ def load(inputs, agents, runs=None, target=None, budget=None, model=None, judges
         judge_file=judge_file,
         judge_model=chosen("judge.model", judge.get("model", DEFAULT_MODEL), judge_tool),
         judge_count=_number("judge.count", judge.get("count", 1) if judges is None else judges, 1, 9),
+        judge_token_limit=_number("judge.token_limit", judge.get("token_limit", 200_000) if judge_token_limit is None
+                                  else judge_token_limit, 1, 10**12),
         diagnosis_tool=diagnosis_tool,
         diagnosis_file=diagnosis_file,
         diagnosis_model=chosen("diagnosis.model", diagnosis.get("model", DEFAULT_MODEL), diagnosis_tool),

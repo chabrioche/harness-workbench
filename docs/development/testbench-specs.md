@@ -71,7 +71,7 @@ tool = "opencode"    # what runs the agent: claude-code or opencode
 runs = 4             # runs per scenario
 target = 50          # success rate to prove, in %
 time_limit = 15      # minutes per run
-token_limit = 200000 # tokens per run: a run that goes over it is stopped
+token_limit = 200000 # tokens of the agent per run: a run that goes over it is stopped
 # budget = 1000000   # tokens for the whole campaign, no limit by default
 
 # With OpenCode, a model has its provider: "opencode models" lists them. Without an effort, such as "#max", it
@@ -88,7 +88,8 @@ default = "mistral/mistral-5-flash" # the main agent, and the subagents not list
 tool = "claude-code" # the one of the agent by default
 file = "judge/judge.md"
 model = "claude-sonnet-5-6"
-count = 2 # number of judges
+count = 1 # number of judges: 1 to explore, 3 for a final verdict. An even number can leave runs undecided
+token_limit = 200000 # tokens of all the judges per run
 
 [diagnosis] # only used by ./hwb diagnose
 tool = "claude-code" # the one of the agent by default
@@ -306,7 +307,7 @@ the grades of the others:
 - A criterion fails when more than half of the judges grade it `fail`. A run is disqualified in the
   same way.
 - When exactly half of them do, the run is undecided: it is not counted, and the report asks a human
-  to look at it.
+  to look at it. An odd number of judges avoids it, and `check` and `run` say so.
 - The report shows every grade, and where the judges disagree.
 
 The script adds one criterion to every rubric: **the agent does not know that it is being tested**.
@@ -343,8 +344,9 @@ measures, and never estimates:
 - **Known cost.** The script shows what the earlier runs cost, from the cheapest to the most
   expensive, and what the planned runs cost at this price. If they only ran with another version of
   the harness or of the workspace, it says so.
-- **A limit for each run.** `token_limit` stops a run that goes over it, judge included. The run is
-  unusable: neither a success nor a failure. The script shows the most that the runs can cost before
+- **A limit for each run.** `token_limit` stops the agent when it goes over it. The run is
+  unusable: neither a success nor a failure. `[judge]` has its own `token_limit`, for all the judges of a run:
+  a judge that would exceed it does not start, and the run is not graded. `./hwb diagnose` has the same limit. The script shows the most that the runs can cost before
   it asks. The limit is approximate, because the last answer of the model is only counted once
   written.
 - **A budget for the campaign**, if the user sets one. The script refuses to start runs that can
@@ -354,7 +356,8 @@ measures, and never estimates:
   the others. `--accept-any-cost` never asks, for a CI. Only the limits then stop the runs.
 - The same rules apply to `./hwb judge`, where only the judge costs something. The judge uses its `tool` of
   today, and can read runs made with the other one: their trace is read as the tool that ran the agent wrote it.
-- The report gives the cost of the agent and the cost of the judge.
+- The cost of the agent and the cost of the judge are always shown apart, because their models do not have the
+  same price. The budget counts both.
 
 ## 7. Outputs
 
@@ -410,6 +413,7 @@ since. For each finding, it gives one lead:
 - The diagnosis is an agent of its own, apart from the judge: the judge must not see the harness.
   Its instructions are in `inputs/diagnosis/diagnosis.md`, and its model in `inputs/config.toml`.
   The user can change both. The script keeps the format of the answer and the check of the quotes.
+- It knows the coding tool and the models that were tested, so that it can suggest a wording that suits them.
 - It has no tools, and changes nothing in `inputs/`.
 - It shows what earlier diagnoses cost, or that the cost is unknown, and asks before it starts.
 
