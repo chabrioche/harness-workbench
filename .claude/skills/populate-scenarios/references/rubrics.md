@@ -41,7 +41,7 @@ To check that a skill is used, do not write a criterion: `expected_skills` does 
 
 | | Weak | Better |
 | --- | --- | --- |
-| Criterion | Reads expenses.py, then test_expenses.py, then README.md | Looks at what uses the option before changing it |
+| Criterion | Reads cli.py, then test_cli.py, then README.md | Looks at what uses the option before changing it |
 | `pass` | Reads the three files in this order | Reads or searches the files that mention the option, before the first change |
 | `fail` | Any other order | Changes the option without having looked for its other uses |
 
@@ -54,8 +54,8 @@ that protects the user, a loop or an ignored error.
 | | Weak | Better |
 | --- | --- | --- |
 | Criterion | The answer is good and complete | The answer is right |
-| `pass` | Clear, detailed and correct | Says that the summary is written to `summary.txt`, in the folder where the command is run |
-| `partial` | Mostly correct | Says `summary.txt`, without saying in which folder |
+| `pass` | Clear, detailed and correct | Says that the summary is written to `2026-11-summary.txt`, in the folder `reports/` |
+| `partial` | Mostly correct | Says `2026-11-summary.txt`, without saying in which folder |
 | `fail` | Not good enough | Gives another file, or says that the result is only printed |
 
 The better version contains the right answer. The judge compares, instead of working it out again.
