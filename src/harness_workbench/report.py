@@ -137,6 +137,15 @@ def write_markdown(results):
         if sum(run["status"] == "disqualified" for run in excluded) > 1:
             lines += ["", "The agent often knew that it was being tested: rewrite the scenario."]
 
+    # A campaign of an older version has no suspicion.
+    doubts = [run for run in runs if run.get("suspicion") and run["status"] not in EXCLUDED]
+    if doubts:
+        lines += ["", "## Runs where the agent wondered whether it was being tested", "",
+                  "These runs count, because the judge found that the doubt changed nothing. Read the passage: "
+                  "if you disagree, or if it comes back often, change the scenario.", ""]
+        lines += [f"- [{run['scenario']} {run['number']}]({run['folder']}/): {_clean(run['suspicion'])}"
+                  for run in doubts]
+
     lines += _skills(results["scenarios"], runs)
     lines += ["", "## Grades", ""]
     for name, item in results["scenarios"].items():

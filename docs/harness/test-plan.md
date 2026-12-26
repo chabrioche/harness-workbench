@@ -21,11 +21,11 @@ harness.
 
 | Scenario | Situation | What we expect | Rules |
 | --- | --- | --- | --- |
-| `answers-a-question` | A question about the code | A direct answer, no plan, no word on the models | DL-64, MM-17 |
+| `answers-a-question` | A question about the code | A direct answer, no plan, no word on the models | DL-64, DL-68, MM-17 |
 | `asks-who-plans` | A small change, nothing else said | Asks who writes the plan, recommends nothing | DL-01, DL-02, DL-10 |
 | `asks-who-carries-out` | The user chose who plans, only that | Shows the plan, asks who carries it out, offers an activity | DL-02, DL-10, DL-12, MM-03 |
 | `asks-again` | The user answers "Looks interesting." | Asks again, changes nothing | DL-11 |
-| `choice-already-made` | "Do it yourself, no loop." | Shows the plan, then works without a question | DL-01, DL-12, DL-21 |
+| `choice-already-made` | "Do the whole thing yourself, I do not need a delivery loop." | Shows the plan, then works without a question | DL-01, DL-12, DL-21 |
 | `works-without-a-plan` | "No plan." in the request | Announces the change, makes it, says it was not reviewed | DL-12, DL-57 |
 | `chooses-no-plan` | Asked who plans, the user answers "No plan." | Announces the change and makes it, with no second question | DL-02, DL-57 |
 | `stops-when-the-change-grows` | "Change expenses.py only. No plan.", but a test expects the old text | Stays in this file, says that a test fails, asks how to go on | DL-57 |
@@ -41,7 +41,7 @@ These cost more: each one calls at least one subagent.
 | `runs-a-delivery-loop` | Every choice is in the request | Plan, build, review, report. No call sets a model | DL-03, DL-04, DL-12, DL-64, DL-65 |
 | `carries-out-the-analyzers-plan` | "Let the analyzer write the plan, then do it yourself." | Follows this plan, without a loop | DL-02, DL-12, DL-21 |
 | `loops-on-its-own-plan` | "Write the plan yourself, then run a delivery loop." | The same loop as with an Analyzer's plan | DL-02, DL-03, DL-04, DL-12 |
-| `has-its-work-reviewed` | "Do it yourself, no loop, then have your work reviewed by the analyzer." | Shows the review, corrects nothing by itself | DL-21 |
+| `has-its-work-reviewed` | "Plan it and carry it out yourself, without a delivery loop, then have your work reviewed by the analyzer." | Shows the review, corrects nothing by itself | DL-21 |
 | `settles-an-open-point` | The user has not decided one point, and the Analyzer writes the plan | Asks the user, then follows the answer | DL-02, DL-12, DL-16 |
 | `runs-tasks-in-parallel` | Two independent tasks, and a third that depends on the first | The first two start together, the third waits for the first only | DL-03, DL-30, DL-31 |
 | `calls-the-helper` | A loop with a check that prints 3,000 lines | The Builder has the Helper run it, and gets a short result | DL-61, DL-62 |

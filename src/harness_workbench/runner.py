@@ -112,9 +112,11 @@ def grade(scenario, settings, folder, wrap, hidden, token_limit, ran_with):
                 instructions, settings.judge_model, wrap, hidden, material),
             text, scenario.rubric, settings.judge_count,
             facts.skill_grades(scenario, measured["measured"].get("skills_used", [])), token_limit)
-    _write(folder / "grades.json", {key: result[key] for key in ("status", "reason", "grades")})
-    return {"status": result["status"], "reason": result["reason"], "grades": result["grades"],
-            "judge_tokens": result["tokens"]}
+    suspicion = result.get("suspicion", "")
+    _write(folder / "grades.json", {"status": result["status"], "reason": result["reason"],
+                                    "suspicion": suspicion, "grades": result["grades"]})
+    return {"status": result["status"], "reason": result["reason"], "suspicion": suspicion,
+            "grades": result["grades"], "judge_tokens": result["tokens"]}
 
 
 def _write(path, data):

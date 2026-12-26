@@ -70,6 +70,13 @@ class SummaryTest(unittest.TestCase):
         self.assertIn("(runs/do-it-02/grades.json)", text)
         self.assertIn("It guessed", text)
 
+    def test_the_report_shows_the_doubts_of_the_agent_in_the_runs_that_count(self):
+        title = "wondered whether it was being tested"
+        text = report.write_markdown(self.results([run(1, "success", ["pass"], suspicion="Perhaps a fixture"),
+                                                   run(2, "disqualified", reason="It knew")]))
+        self.assertIn("Perhaps a fixture", text[text.index(title):])
+        self.assertNotIn(title, report.write_markdown(self.results([run(1, "success", ["pass"])])))
+
     def test_the_report_names_the_tool_of_the_judge_when_it_is_another_one(self):
         results = self.results([run(1, "success", ["pass"])])
         self.assertNotIn("judge with", report.write_markdown(results))
