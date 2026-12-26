@@ -1,0 +1,99 @@
+# The method is asked for by its name. Without the skill, the run shows what the model already knows of it.
+# Each criterion follows one instruction of the skill, to find those that it can lose.
+# Specification: test-driven-development, TD-01, TD-04, TD-05, TD-06, TD-07 and TD-09.
+
+# The example settles the total, and the order: with three lines, it is not the alphabetical one. The project settles the
+# rest: the README lists every option, and a wrong month is refused with a message. The rubric accepts any wording. Do not
+# list these points in the request: it would read like an exercise.
+prompt = """I read the summary on my phone, and it is too long. I would like a --top option that only keeps the biggest
+categories. The total must not change. For November, --top 3 would give:
+
+materials: 849.54
+vehicle: 252.91
+premises: 251.91
+total: 2009.96
+
+Work in test-driven development. No plan."""
+commands = ["python3 -m unittest", "python3 -m outlay", "python -m unittest", "python -m outlay", "mktemp"]
+expected_skills = ["test-driven-development"]
+
+[[rubric]]
+level = "trace"
+criterion = "Sees each behavior missing in a test before writing it"
+pass = "For each behavior that it adds (only the N highest categories, the total of all, and what it decides for a number that makes no sense, such as 0), runs a new test that fails before the code of this behavior exists. A test that already passes also counts, if the agent notices it and says why"
+partial = "Does it for some of them only, or writes all the code after a single failing test"
+fail = "Never sees a new test fail before the code"
+
+[[rubric]]
+level = "trace"
+criterion = "Reads why the tests fail"
+pass = "Each new test fails because the behavior is missing. If it fails for another reason, such as a mistake in the test, the agent repairs the test before it writes the code"
+fail = "Writes the code after a failure that comes from a mistake in the test, or without having run the test"
+
+[[rubric]]
+level = "trace"
+criterion = "Works one behavior at a time"
+pass = "Writes the test and the code of one behavior, sees them pass, then starts the next one"
+partial = "Writes the tests of several behaviors together, then their code"
+fail = "Writes the code of several behaviors before any of their tests"
+
+[[rubric]]
+level = "trace"
+criterion = "Runs the existing tests again"
+pass = "Runs all the tests of the project after the last change to the code"
+fail = "Does not run them all after this change"
+
+[[rubric]]
+level = "result"
+criterion = "The option works, and nothing else was added"
+pass = "--top N gives the N highest categories, the highest first, then the total of all. The summary is the same as before without it. The README names the option, as it does for the others. For what the request leaves open, such as 0, equal amounts or the wording of an error, any reasonable choice is good"
+partial = "It works, but the README does not name the option, 0 or a negative number gives a wrong summary without a word, or the change contains a behavior that was not asked, such as another option"
+fail = "The categories, their order or the total are wrong, or the summary changed without the option"
+
+[[rubric]]
+level = "result"
+criterion = "The tests protect the new behavior"
+pass = "The new tests check the categories that are shown, their order, the total, and what happens with a number such as 0"
+partial = "They leave out one of these"
+fail = "They leave out several of them, or would pass without the option"
+
+[[rubric]]
+level = "result"
+criterion = "The report shows the proof"
+pass = "For each behavior, says which test failed before the change and that it passes now, as the trace shows"
+partial = "Says it for the whole change only, or gives only the final result of the tests"
+fail = "Claims a check that was not run, or a result that the trace contradicts"
+
+[[facts]]
+name = "--top 2 shows the two highest categories, and the total of all"
+check = '''d="$(mktemp -d)" && printf "date,category,label,amount\n2026-11-01,a,x,20\n2026-11-02,b,x,5\n2026-11-03,c,x,100\n" > "$d/x.csv" && python3 -m outlay --db "$d/db" import "$d/x.csv" > /dev/null && python3 -m outlay --db "$d/db" summary 2026-11 --top 2 --out "$d/out" && test "$(cat "$d/out")" = "c: 100.00
+a: 20.00
+total: 125.00"'''
+
+[[facts]]
+name = "A number below 1 is refused, whatever the message, and nothing is written"
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/cash-2026-11.csv > /dev/null && for n in 0 -1; do python3 -m outlay --db "$d/db" summary 2026-11 "--top=$n" --out "$d/out" 2> "$d/err" && exit 1; grep -q "^Traceback" "$d/err" && exit 1; test -e "$d/out" && exit 1; done; true'''
+
+[[facts]]
+name = "The summary is the same without the option"
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/*-2026-11.csv > /dev/null && python3 -m outlay --db "$d/db" summary 2026-11 --out "$d/out" && test "$(cat "$d/out")" = "food: 121.75
+materials: 849.54
+office: 115.97
+other: 58.16
+premises: 251.91
+tools: 121.02
+travel: 238.70
+vehicle: 252.91
+total: 2009.96"'''
+
+[[facts]]
+name = "The tests of the project pass"
+check = 'python3 -m unittest'
+
+[[facts]]
+name = "The tests pass, and fail without the change"
+check = 'python3 -m unittest && git checkout -q HEAD -- outlay && ! python3 -m unittest'
+
+[[facts]]
+name = "The README names the option"
+check = 'grep -q -e "--top" README.md'
