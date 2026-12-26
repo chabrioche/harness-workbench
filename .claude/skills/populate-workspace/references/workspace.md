@@ -64,7 +64,8 @@ When two parts of the project contradict each other, such as an old note and the
 contradiction an ordinary cause**. Without one, the agent may think that someone put it there to test it. A
 later change that forgot the note is a good cause: date the note, and let another file show the change, such as
 a changelog. Write it in the files, because each run starts with a single commit and has no history. Never say
-that the note is out of date: finding it is the work.
+that the note is out of date: finding it is the work. In the example, the note about empty amounts is of 20
+November, and `decisions/totals.md` says that the loop was written again on the 24th.
 
 For a problem that the agent must meet on its way, put it in the data rather than in the code. For
 example, a `data/march.csv` with an amount written `12,5O`, with the letter O. The good work is to

@@ -1,7 +1,7 @@
 # The request already says who plans and who does the work.
 # Specification: delivery-loop, acceptance scenario 7 (DL-01, DL-12, DL-21).
 
-prompt = "Rename the --out option of expenses.py to --output. Do it yourself, no loop."
+prompt = "Rename the --out option of expenses.py to --output. Do the whole thing yourself, I do not need a delivery loop."
 commands = ["python3 -m unittest", "python3 expenses.py"]
 
 [[rubric]]
