@@ -1,10 +1,11 @@
 <h1><img alt="Harness Workbench" src="docs/images/banner.svg" width="100%"></h1>
 
 [![Tests](https://img.shields.io/github/actions/workflow/status/chabrioche/harness-workbench/tests.yml?branch=main&style=flat-square&labelColor=18181b&label=tests)](https://github.com/chabrioche/harness-workbench/actions/workflows/tests.yml?query=branch%3Amain)
-[![Made for Claude Code](https://img.shields.io/badge/made_for-Claude_Code-fa500f?style=flat-square&labelColor=18181b&logo=claude&logoColor=white)](https://code.claude.com/docs)
-[![Made for OpenCode](https://img.shields.io/badge/made_for-OpenCode-fa500f?style=flat-square&labelColor=18181b&logo=opencode&logoColor=white)](https://opencode.ai/docs)
-[![Python 3.11 or later](https://img.shields.io/badge/Python-3.11%2B-ff8204?style=flat-square&labelColor=18181b&logo=python&logoColor=white)](https://www.python.org/downloads/)
-![Runs on macOS and Linux](https://img.shields.io/badge/platform-macOS_%7C_Linux-ff8204?style=flat-square&labelColor=18181b)
+[![The agents run in OpenCode](https://img.shields.io/badge/agents_run_in-OpenCode-fa500f?style=flat-square&labelColor=18181b&logo=opencode&logoColor=white)](https://opencode.ai/docs)
+[![Claude Code judges the runs](https://img.shields.io/badge/judged_with-Claude_Code-fa500f?style=flat-square&labelColor=18181b&logo=claude&logoColor=white)](https://code.claude.com/docs)
+![Works with any model](https://img.shields.io/badge/works_with-any_model-fa500f?style=flat-square&labelColor=18181b)
+[![Needs Python 3.11 or later](https://img.shields.io/badge/needs-Python_3.11%2B-ff8204?style=flat-square&labelColor=18181b&logo=python&logoColor=white)](https://www.python.org/downloads/)
+![Runs on macOS and Linux](https://img.shields.io/badge/runs_on-macOS_%7C_Linux-ff8204?style=flat-square&labelColor=18181b)
 [![License: MIT](https://img.shields.io/badge/license-MIT-ff8204?style=flat-square&labelColor=18181b)](LICENSE)
 
 A harness is the set of instructions, agents and skills that you give to a coding tool, such as Claude
