@@ -11,10 +11,12 @@ A harness is the set of instructions, agents and skills that you give to a codin
 Code or OpenCode. With Harness Workbench, you build and test your own harness, with the models of your
 choice. It shows what works, how often, and what to improve.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/terminal-dark.svg">
-  <img alt="./hwb run in a terminal: three scenarios run four times each, with their verdicts, what failed and the cost." src="docs/images/terminal-light.svg">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/terminal-dark.svg">
+    <img alt="./hwb run in a terminal: three scenarios run four times each, with their verdicts, what failed and the cost." src="docs/images/terminal-light.svg">
+  </picture>
+</p>
 
 ## Why
 
@@ -69,10 +71,12 @@ shows the cost and waits for your yes before each run, then explains the report.
 Everything that is yours goes in `inputs/`: your harness, your scenarios, and your models in
 `inputs/config.toml`.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/claude-code-dark.svg">
-  <img alt="A session with Claude Code: the user asks whether their harness asks a question when a request is unclear. Claude shows the cost, waits for a yes, runs Harness Workbench, explains the result and proposes one new instruction." src="docs/images/claude-code-light.svg">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/claude-code-dark.svg">
+    <img alt="A session with Claude Code: the user asks whether their harness asks a question when a request is unclear. Claude shows the cost, waits for a yes, runs Harness Workbench, explains the result and proposes one new instruction." src="docs/images/claude-code-light.svg">
+  </picture>
+</p>
 
 ### Try the example first
 
