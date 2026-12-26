@@ -171,6 +171,7 @@ client: it sends the request, follows the events and answers.
 | Nothing personal | The server gets an empty home folder, so it finds none of the user's instructions, agents, skills, plugins or MCP servers. The account and the providers that the user added are kept |
 | The variables of the agent | Its commands get those of the user, with the real home folder |
 | The requests for approval | OpenCode allows everything by default. Commands, the web, and files outside the project must ask, and the script answers: it accepts the commands of the scenario, those that only read the project, and chains of them. It does the same for Claude Code |
+| Several calls at once | A refusal makes OpenCode cancel every request of the session that still waits. The script accepts first, and refuses once no new request has come for 0.2 seconds |
 | The models | The providers and the models that are not assigned are disabled. The model of each subagent is written in the copy of its file, or of `opencode.json` |
 | The subagents | They always run in the background, each in its own session. The run ends when none is working and no message waits |
 | The cost | OpenCode gives the exact number of tokens of each session after each answer. A run can go over its limit by one answer |

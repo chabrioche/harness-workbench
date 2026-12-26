@@ -53,6 +53,9 @@ SCRIPTS = {
     "REVIEW": [call("builder", "NESTED work"), ("shell", {"command": "env"}), "Reviewed."],
     "NESTED": [("shell", {"command": "python3 -m unittest"}), "Nested done."],
     "ASKS": [ask("By amount?"), ("write", {"path": "too-late.txt", "content": "x"})],
+    # Several calls in one answer: a refused command must not take the accepted one with it.
+    "TOGETHER": [[("shell", {"command": "python3 -c 'print(1)'"}), ("shell", {"command": "curl example.com"}),
+                  ("shell", {"command": "python3 -m unittest"}), ("read", {"path": "README.md"})]],
     "SLOW": [("shell", {"command": "sleep 4242"})],
     "OTHER": [("subagent", {**call("reviewer", "PEEK it")[1], "model": "fake/unassigned"})],
     "COSTLY": [("read", {"path": "README.md"})] * 40,
@@ -85,10 +88,12 @@ class Model(http.server.BaseHTTPRequestHandler):
             step = script[turn]
         else:
             step = "Done."
+        calls = step if isinstance(step, list) else [step]
         delta = {"content": step} if isinstance(step, str) else {
             "content": "Let me see.", "tool_calls": [{
-                "index": 0, "id": f"call_{len(requests)}", "type": "function",
-                "function": {"name": step[0], "arguments": json.dumps(step[1])}}]}
+                "index": index, "id": f"call_{len(requests)}_{index}", "type": "function",
+                "function": {"name": name, "arguments": json.dumps(values)}}
+                for index, (name, values) in enumerate(calls)]}
         self.send_response(200)
         self.send_header("content-type", "text/event-stream")
         self.end_headers()
@@ -217,7 +222,7 @@ def main():
         limit = round(2 * (time.monotonic() - started)) + 5
         spent = len(requests)
 
-        jobs = {"main": (), "asks": (), "other": (), "costly": ("--token-limit", "5000"), "skill": ()}
+        jobs = {"main": (), "together": (), "asks": (), "other": (), "costly": ("--token-limit", "5000"), "skill": ()}
         with concurrent.futures.ThreadPoolExecutor() as pool:
             wrong = {name: pool.submit(hwb, "check", where=base / name) for name in broken}
             loose = pool.submit(hwb, "check", where=base / "loose")
@@ -282,6 +287,8 @@ def main():
         "the other commands are refused": all(
             output_of(command)["error"] and "refused" in output_of(command)["output"]
             for command in ("print(1)", "cat /etc", "curl")),
+        "a refusal does not cancel the calls that came with it": results["together"][0]["status"] == "success"
+        and {s["id"][-1] for s in results["together"][1] if s["kind"] == "result" and not s.get("error")} == {"2", "3"},
         "a command that only reads the project is accepted": "Initial commit" in output_of("git log")["output"],
         "nothing outside the project, nor the web, is read": output_of("/etc/hostname")["error"]
         and output_of("example.com\"")["error"],

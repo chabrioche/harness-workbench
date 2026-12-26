@@ -44,6 +44,8 @@ LOAD_SECONDS = 60
 # The models can still change once the agents are there, but not for long.
 SETTLE_SECONDS = 10
 STOP_SECONDS = 5
+# Without a new request, before a refusal is sent.
+QUIET_SECONDS = 0.2
 
 
 def version():
@@ -505,6 +507,7 @@ class _Run:
         self.tools = {}  # the name of each tool, by call
         self.writing = {}  # the texts that each session is writing
         self.held = {}  # the steps that came during these texts
+        self.refusals, self.refuse_at = [], 0  # the refusals that wait for the accepted requests, and until when
         self.last_text = ""
 
     def follow(self, server, session, prompt, deadline):
@@ -514,9 +517,15 @@ class _Run:
             self.hide_variables(session)
             self.start(prompt)
             while not self.problem and not self.asked:
+                now = time.monotonic()
+                if self.refusals and now >= self.refuse_at:
+                    self.refuse()
+                until = min(deadline, self.refuse_at) if self.refusals else deadline
                 try:
-                    event = server.events.get(timeout=max(0, deadline - time.monotonic()))
+                    event = server.events.get(timeout=max(0, until - now))
                 except queue.Empty:
+                    if until < deadline:
+                        continue
                     self.problem = "Time limit reached."
                     return
                 if event is None:
@@ -740,9 +749,30 @@ class _Run:
         action, resources = request["action"], request["resources"]
         agreed = action in ("read", "skill") or action == "shell" and bool(resources) and all(
             accepted(command, self.commands, self.project) for command in resources)
-        self.server.call("POST", f"/api/session/{session}/permission/{request['id']}/reply",
-                         {"decision": "once"} if agreed else {
-                             "decision": "reject", "message": REFUSED_COMMAND if action == "shell" else REFUSED})
+        where = f"/api/session/{session}/permission/{request['id']}/reply"
+        self.refuse_at = time.monotonic() + QUIET_SECONDS
+        if agreed:
+            self.reply(where, {"decision": "once"})
+        else:
+            self.refusals.append((where, {
+                "decision": "reject", "message": REFUSED_COMMAND if action == "shell" else REFUSED}))
+
+    def refuse(self):
+        """Sends the refusals, once the requests that came with them are accepted.
+
+        OpenCode cancels every waiting request of the session when one is refused.
+        """
+        refusals, self.refusals = self.refusals, []
+        for where, body in refusals:
+            self.reply(where, body)
+
+    def reply(self, where, body):
+        try:
+            self.server.call("POST", where, body)
+        except _Refused as error:
+            # Another refusal has already cancelled this request.
+            if "PermissionNotFoundError" not in str(error):
+                raise
 
 
 def _paid(tokens):
