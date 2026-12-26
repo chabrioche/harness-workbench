@@ -64,7 +64,9 @@ claude   # or opencode
 Instead of cloning, you can download the [latest release](https://github.com/chabrioche/harness-workbench/releases/latest).
 
 **4. Say what you want to test or build**, in your own words. The coding tool writes the scenarios with you,
-shows the cost and waits for your yes before each run, then explains the report. Your harness, your scenarios and your models are in `inputs/`: choose the models in
+shows the cost and waits for your yes before each run, then explains the report.
+
+Everything that is yours goes in `inputs/`: your harness, your scenarios, and your models in
 `inputs/config.toml`.
 
 <picture>
