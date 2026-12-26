@@ -5,7 +5,7 @@
 Status: **approved** on 2026-12-22 by the user, then shortened; no rule changed.
 
 The detail is in `AGENTS.md` and `agents/*.md`. Ids (`DL-xx`) are never reused: missing numbers
-were removed, and the next is DL-66.
+were removed, and the next is DL-67.
 
 ## 1. Why
 
@@ -102,6 +102,23 @@ Details: `agents/orchestrator.md`; `agents/analyzer.md`, "Mode: review";
 Details: `agents/helper.md`; "Calling the helper" in `agents/analyzer.md` and `agents/builder.md`;
 `AGENTS.md`, "Models" and "Calling subagents".
 
+### Permissions
+
+- **DL-66**: Each subagent is denied the tools that its role never needs, and keeps all the others.
+  A refusal must never stop work that the role allows.
+
+| Agent | Edits files | Calls | Asks the user | Commands |
+|---|---|---|---|---|
+| Analyzer | no | Helper | no | all, except the git commands below |
+| Builder | yes | Helper | no | same |
+| Orchestrator | no | Builder, Analyzer | no | same |
+| Helper | no | nobody | no | same |
+
+Denied git commands: `commit`, `push`, `stash`, `reset`, `restore`, `checkout`, `switch`. They publish
+work, or can undo the work of another Builder.
+
+Details: the header of `agents/*.md`; `hooks/`, for the plugin.
+
 ### Files
 
 - **DL-40**: `AGENTS.md` stays short, because it is loaded in every session.
@@ -113,20 +130,22 @@ Details: `agents/analyzer.md`, "Mode: plan"; `hooks/`.
 
 ## 5. Known limits
 
-- **DL-38**: Read-only is an instruction, not a lock. The agent files hold only `name` and
-  `description`, so the Analyzer, the Orchestrator and the Helper inherit
-  writing tools.
+- **DL-38**: Read-only is a lock on the editing tools, not on commands. An agent without `edit` can
+  still write a file with a command such as `echo x > file`, because it needs commands to run the tests.
+- The git rules compare the text of the command: `git -C . commit` passes. They stop a mistake, not an
+  agent that looks for a way around.
 - **DL-39**: OpenCode v2 makes an agent with no `mode` a `primary` one, which cannot be called as a
   subagent. `.opencode/opencode.json` sets `mode` for the four agents.
 - OpenCode: a subagent calls no other agent beyond `subagent_depth`, which `.opencode/opencode.json`
-  raises: at the top level for v1, in `experimental` for v2. A real nested loop is untested there.
-- OpenCode: nested calls follow the caller's permissions.
+  raises: at the top level for v1, in `experimental` for v2. OpenCode v1 also gives a subagent the `task`
+  tool only if its own permissions name it. Nested calls were checked with a scripted model, not a real one.
 - Plugin: no recorded run with a real model, and none on Windows.
-- Q1, open: should agent files stay limited to `name` and `description`? Tool-specific fields could
-  lift DL-38 and DL-39, at the price of one version per tool.
+- Q1, closed on 2026-12-26: agent files also hold `permission`, now that the harness is only for
+  OpenCode. `mode` stays in `.opencode/opencode.json`, with the model.
 
 Sources: [OpenCode v1](https://opencode.ai/v1/docs/agents.md),
-[OpenCode v2](https://opencode.ai/v2/docs/agents/).
+[OpenCode v2](https://opencode.ai/v2/docs/agents/),
+[permissions](https://opencode.ai/docs/permissions/).
 
 ## 6. Acceptance scenarios
 

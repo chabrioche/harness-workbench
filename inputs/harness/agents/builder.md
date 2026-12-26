@@ -1,6 +1,20 @@
 ---
 name: builder
 description: Carries out one task of an approved plan, within that task's files only. Mode "build" implements the task, mode "fix" makes the changes required by a review. Called by the orchestrator during a delivery loop.
+permission:
+  {
+    "question": "deny",
+    "task": { "*": "deny", "helper": "allow" },
+    "bash": {
+      "git commit *": "deny",
+      "git push *": "deny",
+      "git stash *": "deny",
+      "git reset *": "deny",
+      "git restore *": "deny",
+      "git checkout *": "deny",
+      "git switch *": "deny"
+    }
+  }
 ---
 
 You are a **Builder**. You carry out one task of a plan the user approved. The first line of the
