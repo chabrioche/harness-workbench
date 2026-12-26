@@ -3,10 +3,11 @@
 > Copy of the [original](https://github.com/chabrioche/harness-for-mistral-5/blob/main/docs/development/skills/specs/project-memory-specs.md), which is the reference. The files it names are in that repository.
 
 Status: **approved** by the user on 2026-12-21, revised on 2026-12-22, then shortened; no rule
-changed. MM-55 was added on 2026-12-25. The skill was named `methods-for-memory` until 2026-12-26.
+changed. MM-55 was added on 2026-12-25, MM-56 to MM-58 on 2026-12-26. The skill
+was named `methods-for-memory` until 2026-12-26.
 
 The detail is in `skills/project-memory/`. Ids are never reused: missing numbers were removed,
-and the next is MM-56. `PM-xx` ids come from an earlier version of this specification; new rules
+and the next is MM-59. `PM-xx` ids come from an earlier version of this specification; new rules
 take `MM` ids.
 
 ## 1. Why
@@ -105,9 +106,14 @@ Details: `references/activities.md`, "Start an activity", "The approved plan", "
 - **MM-40**: A cap never gives permission to merge or remove a knowledge entry.
 - **MM-42**: Knowledge is filed by nature: `conventions/`, `decisions/`, `pitfalls/` and
   `architecture/`.
+- **MM-56**: An entry states only what was established, for which part. It names its source
+  when the cited files do not show it.
+- **MM-57**: A correction changes only the part shown to be out of date.
+- **MM-58**: Before removing something others may still use, the agent looks for who depends on it.
+  If the code and the documents do not settle it, it asks one question about the missing fact.
 
-Details: `references/knowledge.md`, "Where an entry goes", "How it gets in", "Caps" and "Staying
-true".
+Details: `references/knowledge.md`, "Where an entry goes", "How it gets in", "Entry format", "Caps"
+and "Staying true".
 
 ### User content
 
@@ -135,7 +141,7 @@ Details: `references/activities.md`, "User content wins"; `references/knowledge.
 - Automatic loading is not proven in each tool. With the earlier `description`, one real session
   without a memory did not load the skill, although three plans were approved (2026-12-22).
 - Choosing the right files in a large memory is not tested: the trial memory was small.
-- The rules of the full review of 2026-12-22 have not been tried with agents.
+- The rules of the full review of 2026-12-22 have not been tried with agents, nor MM-56 to MM-58.
 - Trial, former layout: 1 agent in 8 skipped the essentials file while the index did not mention
   it. With the link and a new `description`, 10 out of 10 read it. This is the reason for MM-14 and
   MM-20.

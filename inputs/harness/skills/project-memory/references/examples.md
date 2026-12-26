@@ -266,6 +266,25 @@ Put it in the activity's `QUESTIONS.md` as an assumption.
 **Two entries for one fact.** ✗ A new `### CH_EN uses a level sync` next to the old toggle
 entry. ✓ the correction replaces the old entry.
 
+**A correction that says too much.** In another made-up project, the entry says `The web app and the
+mobile app call API v1.` The web app has just moved to v2. ✗
+
+```
+### We use API v2
+The project calls API v2.
+Files: web/api.ts, mobile/api.kt
+```
+
+Nobody checked the mobile app, and the next agent may delete v1. ✓ correct only the web app:
+
+```
+### The web app uses API v2, the mobile app v1
+The web app calls API v2. The mobile app called v1 on 2026-11-20, not checked since.
+Why: the web app moved in release 5.0 (docs/releases.md)
+Files: web/api.ts, mobile/api.kt
+Since: 2026-12-10
+```
+
 **Too long.** ✗ An entry with a paragraph on how the bug was found. ✓ at most 7 lines under the
 heading; the story, if needed, stays in the activity's `LOG.md`.
 

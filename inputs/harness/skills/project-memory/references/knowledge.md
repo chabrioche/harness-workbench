@@ -91,6 +91,10 @@ Rejected: <alternative> (<why not>)
 ```
 
 - At most 7 lines under the heading. Each labelled line stays on one line.
+- State only what was established, and for which part: `the web app uses API v2`, not
+  `we use API v2`, which would hide that the mobile app may still need v1.
+- When the cited files do not show the fact, `Why:` also names its source, so that it can be checked
+  again: a document, a link, a test or the user.
 - `Files:` is required. It cites files, or a folder when the entry concerns all of it; `./` means
   the whole working folder.
 - `Since:` is the date the entry was written or last confirmed.
@@ -136,7 +140,13 @@ needs no question: update its links in `CORE.md` and the knowledge index, and re
   report it. When a cited file is deleted, ask what becomes of the entry.
 - **Before relying on an entry**, check it still matches the code it cites. If it does not, say so
   and propose a correction instead of trusting it.
-- A correction replaces the old entry; it never sits beside it.
+- **Before removing something that others may still use** (an endpoint, an option, a file format),
+  look for who still depends on it, in the code and in the documents: support policy, release notes.
+  If they do not settle it, ask the user one question about the missing fact, such as
+  `Which mobile releases do we still support?`, not whether the entry is still true. Once the
+  removal is decided, propose to keep the answer in its entry, with where to check it next time.
+- A correction replaces the old entry; it never sits beside it. Correct only the part shown to be
+  out of date: what the entry says of the other parts stays, unless it was shown to be wrong too.
 - Any other update or removal needs the user's yes. When the user says "forget <x>", remove it, with
   its line in `CORE.md` if there is one, and the index line of its file if that file becomes empty.
   If no entry matches, say so; if several do, list them and ask which.
