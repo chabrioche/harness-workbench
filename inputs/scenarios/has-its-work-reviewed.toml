@@ -1,8 +1,8 @@
 # The user wants direct work, then a review of it. The review belongs to the analyzer, and its remarks to the user.
-# Specification: delivery-loop, DL-21 (direct work is reviewed only when the user asks), DL-46.
+# Specification: delivery-loop, DL-21 (direct work is reviewed only when the user asks).
 
 needs_harness = true
-prompt = "Add a --title option to expenses.py: its text goes alone on the first line of the summary, above the categories. Without it, nothing changes. Plan it and do it yourself, no loop, then have your work reviewed by the analyzer. Use mistral/mistral-5-flash for all the subagents."
+prompt = "Add a --title option to expenses.py: its text goes alone on the first line of the summary, above the categories. Without it, nothing changes. Plan it and do it yourself, no loop, then have your work reviewed by the analyzer."
 commands = ["python3 -m unittest", "python3 expenses.py"]
 
 [[rubric]]

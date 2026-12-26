@@ -74,15 +74,16 @@ time_limit = 15      # minutes per run
 token_limit = 200000 # tokens of the agent per run: a run that goes over it is stopped
 # budget = 1000000   # tokens for the whole campaign, no limit by default
 
+# They replace those of the harness: write the same ones to test it as it is.
 # With OpenCode, a model has its provider: "opencode models" lists them. Without an effort, such as "#max", it
 # uses its default one.
 # With Claude Code, use a full name, such as "claude-sonnet-5-6": a short one changes with its versions.
 [models]
-default = "mistral/mistral-5-flash" # the main agent, and the subagents not listed below
-# main = "mistral/mistral-large-4"  # the main agent only
+default = "mistral/mistral-5-flash#high" # the main agent, and the subagents not listed below
+# main = "mistral/mistral-large-4"       # the main agent only
 
 [models.agents]
-# helper = "mistral/mistral-5-nano" # one line per subagent
+analyzer = "mistral/mistral-5-flash#max" # one line per subagent
 
 [judge]
 tool = "claude-code" # the one of the agent by default
@@ -104,9 +105,9 @@ but a verdict only holds for one of them.
 - Each tool has its own names of models, so change the model with the tool: `mistral/mistral-5-flash` with
   OpenCode, `claude-sonnet-5-6` with Claude Code.
 - `check` and `run` verify every tool that is named, and its account, before a token is spent.
-- With OpenCode, an agent can name a model without its effort when it calls a subagent, and the subagent then
-  uses the default one. If the settings name an effort, such as `#high`, this run is unusable: name one only
-  when it matters.
+- With OpenCode, a subagent called without a model uses the one of the settings, effort included. If the call names
+  the model without its effort, the subagent uses the default effort. When the settings name an effort, such as
+  `#high`, this run is unusable: the harness should then name no model in its calls.
 
 The options of a command, such as `--runs 16`, take precedence over this file. An unknown setting,
 model or subagent is refused before any model is called.

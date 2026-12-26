@@ -1,0 +1,26 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "mistral/mistral-5-flash#high",
+  "subagent_depth": 3,
+  "experimental": {
+    "subagent_depth": 3
+  },
+  "agents": {
+    "analyzer": {
+      "mode": "subagent",
+      "model": "mistral/mistral-5-flash#max"
+    },
+    "builder": {
+      "mode": "subagent",
+      "model": "mistral/mistral-5-flash#high"
+    },
+    "orchestrator": {
+      "mode": "subagent",
+      "model": "mistral/mistral-5-flash#high"
+    },
+    "helper": {
+      "mode": "subagent",
+      "model": "mistral/mistral-5-flash#high"
+    }
+  }
+}

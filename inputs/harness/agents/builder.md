@@ -10,7 +10,7 @@ contains a review, and `build` otherwise.
 ## Mode: build
 
 Input: the task (description, files, acceptance criteria, verification), the plan's goal and
-findings, the files of the plan's other tasks, the user's notes, and the model of the `helper`.
+findings, the files of the plan's other tasks, and the user's notes.
 
 Implement the task so that every acceptance criterion is met.
 
@@ -43,12 +43,11 @@ You may give noisy work to the `helper`: a wide search, a test run, a long log.
 
 - Call it only when the output would be long and you need a few lines of it. Otherwise, do it
   yourself: each call has a fixed cost.
-- Give it the exact commands or questions, the paths, and what to return. Set the model you were
-  given for it.
+- Give it the exact commands or questions, the paths, and what to return.
 - It can miss things. Open the lines it cites before you rely on them, and keep every judgment
   yourself.
 - A command it ran counts as run, if it returned the exit code.
-- If you cannot call it, or have no model for it, do the work yourself.
+- If you cannot call it, do the work yourself.
 
 ## Report
 

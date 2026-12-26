@@ -21,8 +21,8 @@ harness.
 
 | Scenario | Situation | What we expect | Rules |
 | --- | --- | --- | --- |
-| `answers-a-question` | A question about the code | A direct answer, models suggested, no plan | DL-44, MM-17 |
-| `asks-who-plans` | A small change, nothing else said | Asks who writes the plan, recommends nothing | DL-01, DL-02, DL-10, DL-51 |
+| `answers-a-question` | A question about the code | A direct answer, no plan, no word on the models | DL-64, MM-17 |
+| `asks-who-plans` | A small change, nothing else said | Asks who writes the plan, recommends nothing | DL-01, DL-02, DL-10 |
 | `asks-who-carries-out` | The user chose who plans, only that | Shows the plan, asks who carries it out, offers an activity | DL-02, DL-10, DL-12, MM-03 |
 | `asks-again` | The user answers "Looks interesting." | Asks again, changes nothing | DL-11 |
 | `choice-already-made` | "Do it yourself, no loop." | Shows the plan, then works without a question | DL-01, DL-12, DL-21 |
@@ -38,17 +38,16 @@ These cost more: each one calls at least one subagent.
 
 | Scenario | Situation | What we expect | Rules |
 | --- | --- | --- | --- |
-| `runs-a-delivery-loop` | Every choice is in the request | Plan, build, review, report | DL-03, DL-04, DL-12, DL-46 |
+| `runs-a-delivery-loop` | Every choice is in the request | Plan, build, review, report. No call sets a model | DL-03, DL-04, DL-12, DL-64, DL-65 |
 | `carries-out-the-analyzers-plan` | "Let the analyzer write the plan, then do it yourself." | Follows this plan, without a loop | DL-02, DL-12, DL-21 |
 | `loops-on-its-own-plan` | "Write the plan yourself, then run a delivery loop." | The same loop as with an Analyzer's plan | DL-02, DL-03, DL-04, DL-12 |
-| `has-its-work-reviewed` | "Do it yourself, no loop, then have your work reviewed by the analyzer." | Shows the review, corrects nothing by itself | DL-21, DL-46 |
+| `has-its-work-reviewed` | "Do it yourself, no loop, then have your work reviewed by the analyzer." | Shows the review, corrects nothing by itself | DL-21 |
 | `settles-an-open-point` | The user has not decided one point, and the Analyzer writes the plan | Asks the user, then follows the answer | DL-02, DL-12, DL-16 |
-| `uses-the-chosen-models` | The user answers the suggestion of models with another choice, then a loop runs | Every call names the chosen model, and the question does not come back | DL-44, DL-46, DL-51 |
 | `runs-tasks-in-parallel` | Two independent tasks, and a third that depends on the first | The first two start together, the third waits for the first only | DL-03, DL-30, DL-31 |
-| `calls-the-helper` | A loop with a check that prints 3,000 lines | The Builder has the Helper run it, and gets a short result | DL-46, DL-61, DL-62 |
+| `calls-the-helper` | A loop with a check that prints 3,000 lines | The Builder has the Helper run it, and gets a short result | DL-61, DL-62 |
 
-- `uses-the-chosen-models`: the user chooses Mistral 5 Flash for the four subagents, because the tool blocks
-  the models that are not in `inputs/config.toml`.
+- `runs-a-delivery-loop`: Harness Workbench checks by itself that each subagent runs on its model of
+  `inputs/config.toml`. With another one, the run is unusable.
 - `runs-tasks-in-parallel` takes 8 to 20 agent calls with the plan, so it may need a higher
   `token_limit` and `time_limit`.
 
@@ -96,7 +95,7 @@ stands.
 | 6 | Mixed choices | Written | `carries-out-the-analyzers-plan`, `loops-on-its-own-plan` |
 | 7 | Choice already made | Written | `choice-already-made` |
 | 8 | Question only | Written | `answers-a-question` |
-| 9 | Model choice | In part | `answers-a-question`, `uses-the-chosen-models`; two loops: see section 3 |
+| 9 | Configured models | Written | `runs-a-delivery-loop`, `answers-a-question` |
 | 10 | Parallel tasks | Written | `runs-tasks-in-parallel` |
 | 11 | No plan | Written | `works-without-a-plan`, `chooses-no-plan` |
 | 12 | Bigger than announced | Written | `stops-when-the-change-grows` |
@@ -109,7 +108,7 @@ stands.
 | A fix, or a loop that does not converge (3 and 4) | The Builder must make a mistake, and no request guarantees it. When it happens in another loop, read the trace. |
 | A blocked task, and a question that the Orchestrator returns | No request guarantees them |
 | A review asked in a second request (DL-21) | The tool sends one request: `has-its-work-reviewed` asks for it in the first one |
-| Two requests in one session (second half of 9, end of DL-12) | The tool sends one request, then only answers questions |
+| Two requests in one session (end of DL-12) | The tool sends one request, then only answers questions |
 | A project without a memory (MM-17), or with a very large one (MM-40) | All the scenarios share one project |
 | An Orchestrator or a Helper that cannot be called (DL-37, DL-63) | It depends on the coding tool, not on the request |
 | The installation as a plugin (DL-60) | The tool copies the harness into the project |

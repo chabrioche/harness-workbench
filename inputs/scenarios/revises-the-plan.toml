@@ -5,7 +5,7 @@
 needs_harness = true
 prompt = "Rename the --out option of expenses.py to --output."
 answers = [
-    "You write the plan. Keep the models that you suggest.",
+    "You write the plan.",
     "Keep --out working too, my old scripts still use it.",
 ]
 

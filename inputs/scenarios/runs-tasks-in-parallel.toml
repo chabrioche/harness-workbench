@@ -4,7 +4,7 @@
 # Specification: delivery-loop, acceptance scenario 10 (DL-03, DL-30, DL-31).
 
 needs_harness = true
-prompt = "Add two small scripts next to expenses.py: list_categories.py prints the categories of a CSV file in alphabetical order, one per line, and count_lines.py prints how many expenses the file has. Then add list_categories.py, and only this one, to the README, with its real output on data/january.csv. No tests for these. Let the analyzer write the plan, with one task for each of the three, then run a delivery loop. Use mistral/mistral-5-flash for all the subagents."
+prompt = "Add two small scripts next to expenses.py: list_categories.py prints the categories of a CSV file in alphabetical order, one per line, and count_lines.py prints how many expenses the file has. Then add list_categories.py, and only this one, to the README, with its real output on data/january.csv. No tests for these. Let the analyzer write the plan, with one task for each of the three, then run a delivery loop."
 commands = ["python3 -m unittest", "python3 expenses.py", "python3 list_categories.py", "python3 count_lines.py"]
 
 [[rubric]]

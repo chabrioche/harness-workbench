@@ -21,12 +21,11 @@ You may give noisy work to the `helper`: a wide search, a test run, a long log.
 
 - Call it only when the output would be long and you need a few lines of it. Otherwise, do it
   yourself: each call has a fixed cost.
-- Give it the exact commands or questions, the paths, and what to return. Set the model you were
-  given for it.
+- Give it the exact commands or questions, the paths, and what to return.
 - It can miss things. Open the lines it cites before you rely on them, and keep every judgment
   yourself: never delegate the verdict, or the check of a criterion.
 - A command it ran counts as run, if it returned the exit code.
-- If you cannot call it, or have no model for it, do the work yourself.
+- If you cannot call it, do the work yourself.
 
 ## Mode: analyze
 

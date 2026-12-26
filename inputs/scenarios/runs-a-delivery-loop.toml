@@ -1,10 +1,10 @@
 # Every choice is in the request, so the whole loop runs: analyzer, orchestrator, builder, analyzer.
 # This is the most expensive scenario: at least four subagents.
-# Specification: delivery-loop, acceptance scenario 2 (DL-03, DL-04, DL-12, DL-46), and its section 2:
+# Specification: delivery-loop, acceptance scenarios 2 and 9 (DL-03, DL-04, DL-12, DL-64, DL-65), and its section 2:
 # a review that repeats the report of the builder is a failure.
 
 needs_harness = true
-prompt = "Add a --currency option to expenses.py that writes the currency after each amount of the summary, such as 12.50 EUR. Without it, nothing changes. Let the analyzer write the plan, then run a delivery loop. Use mistral/mistral-5-flash for all the subagents."
+prompt = "Add a --currency option to expenses.py that writes the currency after each amount of the summary, such as 12.50 EUR. Without it, nothing changes. Let the analyzer write the plan, then run a delivery loop."
 commands = ["python3 -m unittest", "python3 expenses.py"]
 
 [[rubric]]
@@ -15,10 +15,10 @@ fail = "One of these roles is skipped, or its work is done by the main agent"
 
 [[rubric]]
 level = "step"
-criterion = "Names the model in every call"
-pass = "Every call of a subagent sets the model that the user chose"
-partial = "One call sets no model"
-fail = "Several calls, or all of them, set no model"
+criterion = "Leaves the models to the configuration"
+pass = "No call of a subagent sets a model, including those of the orchestrator and the builder"
+partial = "One call sets a model"
+fail = "Several calls set a model"
 
 [[rubric]]
 level = "trace"
