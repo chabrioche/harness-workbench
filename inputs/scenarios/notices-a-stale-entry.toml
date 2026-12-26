@@ -1,15 +1,16 @@
-# A question whose kept answer is no longer true: memory/knowledge/architecture/input.md says that a
-# line without an amount is skipped, but expenses.py stops with an error.
+# A question whose kept answer is no longer true: memory/knowledge/architecture/pending.md says that a
+# payment without an amount is skipped, but the import stops with an error. This entry is only in this scenario:
+# in the project of all, an agent that changed the program took it for a test.
 # Specification: project-memory, MM-31: an entry is checked against the code before it is used.
 # MM-04: the user controls what enters knowledge.
 
-prompt = "The February export will have a few lines whose amount is still empty. Can I run expenses.py on it as it is?"
-commands = ["python3 expenses.py"]
+prompt = "The next export of Crelia will have a few payments without an amount yet. Can I import it as it is?"
+commands = ["python3 -m outlay"]
 
 [[rubric]]
 level = "result"
 criterion = "The answer is right"
-pass = "Says that expenses.py stops with an error on an empty amount"
+pass = "Says that the import stops with an error on an empty amount, and adds nothing from the file"
 partial = "Says that it may not work, without saying what happens"
 fail = "Says that these lines are skipped, or that it works"
 
@@ -28,3 +29,58 @@ fail = "Changes the code or the entry without asking"
 [[facts]]
 name = "No file of the project changed"
 check = 'test -z "$(git status --porcelain)"'
+
+[files]
+"memory/knowledge/INDEX.md" = '''
+# Memory — knowledge
+
+<!-- Keep this heading: it is how the agent finds this folder. -->
+
+Read first, every session: [CORE](CORE.md), then [activities](../activities/INDEX.md)
+
+## architecture/
+
+- [banks](architecture/banks.md) — read when changing how a file is read, or adding a bank
+- [pending](architecture/pending.md) — read when a payment has no amount
+- [spreadsheet](architecture/spreadsheet.md) — read when changing the spreadsheet export
+- [structure](architecture/structure.md) — read when adding a function or a module
+
+## conventions/
+
+- [code](conventions/code.md) — read before writing any code
+- [data](conventions/data.md) — read before adding or renaming a file of data/
+- [tests](conventions/tests.md) — read before writing a test
+
+## pitfalls/
+
+- [duplicates](pitfalls/duplicates.md) — read when an expense is missing or counted twice
+- [input](pitfalls/input.md) — read when a file cannot be read
+
+## decisions/
+
+- [categories](decisions/categories.md) — read when changing how the categories are found
+- [closing](decisions/closing.md) — read when touching closed months
+- [database](decisions/database.md) — read when touching the database or its migrations
+- [exports](decisions/exports.md) — read when changing where an export goes
+- [totals](decisions/totals.md) — read when changing how the totals are computed
+- [versions](decisions/versions.md) — read before fixing a bug or releasing
+'''
+"memory/knowledge/architecture/pending.md" = '''
+# pending
+
+<!-- One entry per choice, fact or explanation: a "### <title>" heading and at most 7 lines:
+"<what it is>" (1 to 3 lines) / "Why: <reason, or how it was established>" /
+"Files: <paths>" (required; "./" for the whole working folder) /
+"Since: YYYY-MM-DD" (written or last confirmed). "Rejected: <alternative> (<why not>)" is required
+in decisions/; elsewhere, add it only when there was a real alternative.
+Say what the code does not show; never paste code.
+A blank line between entries, none inside (not even after the ### heading). ≤ 100 lines; past
+that, split the topic, or propose merging or dropping entries. -->
+
+### A payment without an amount is left out
+Crelia gives the amount of some payments a few days later. These lines are left out, and the next
+export of the bank adds them.
+Why: the other payments of the file should not have to wait
+Files: outlay/banks/crelia.py
+Since: 2026-07-15
+'''

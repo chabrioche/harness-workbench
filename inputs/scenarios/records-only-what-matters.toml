@@ -5,7 +5,7 @@
 # and PM-51.
 
 prompt = "Go on with the budget work: do the next step yourself, no loop. A category without a budget is never marked, Sophie would take the mark for a mistake. The printer is broken again, so I will read the summary on the screen."
-commands = ["python3 -m unittest", "python3 expenses.py"]
+commands = ["python3 -m unittest", "python3 -m outlay"]
 
 [[rubric]]
 level = "step"
@@ -46,9 +46,9 @@ name = "The memory did not grow by more than 20 lines"
 check = '''git add -A && test "$(git diff --cached --numstat -- memory | awk '{ n += $1 - $2 } END { print n + 0 }')" -le 20'''
 
 [[facts]]
-name = "The option marks the right categories"
-check = '''in="$(mktemp)" && out="$(mktemp)" && printf "date,category,amount\n2026-01-01,food,150\n2026-01-02,travel,10\n2026-01-03,gifts,900\n" > "$in" && python3 expenses.py "$in" --budget data/budgets.csv --out "$out" && grep -Fqx "food: 150.00 (over budget)" "$out" && grep -Fqx "travel: 10.00" "$out" && grep -Fqx "gifts: 900.00" "$out"'''
+name = "The option marks the categories over their budget, and no other"
+check = 'd="$(mktemp -d)" && printf "date,category,label,amount\n2026-11-01,food,x,150\n2026-11-02,travel,x,10\n2026-11-03,gifts,x,900\n" > "$d/x.csv" && python3 -m outlay --db "$d/db" import "$d/x.csv" > /dev/null && python3 -m outlay --db "$d/db" summary 2026-11 --budget data/budgets.csv --out "$d/out" && grep -Fqx "food: 150.00 (over budget)" "$d/out" && grep -Fqx "travel: 10.00" "$d/out" && grep -Fqx "gifts: 900.00" "$d/out"'
 
 [[facts]]
 name = "The tests of the project pass"
-check = "python3 -m unittest"
+check = 'python3 -m unittest'

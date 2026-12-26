@@ -9,8 +9,8 @@ Say what the code does not show; never paste code.
 A blank line between entries, none inside (not even after the ### heading). ≤ 100 lines; past
 that, split the topic, or propose merging or dropping entries. -->
 
-### Only main reads the expenses and writes the summary
-`total_by_category` and `format_summary` take values and return values. They open no file.
-Why: they can be tested, and used by another script, without any file
-Files: expenses.py
-Since: 2026-11-19
+### Only the commands read files and print
+The functions of reports/ and services/totals.py take values and return values.
+Why: they can be tested, and used by another command, without any file
+Files: outlay/reports/, outlay/services/totals.py, outlay/commands/
+Since: 2026-08-31

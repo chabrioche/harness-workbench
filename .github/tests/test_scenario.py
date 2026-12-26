@@ -52,6 +52,13 @@ class ScenarioTest(unittest.TestCase):
         self.assertRefused("rubric", 'prompt = "Do it."')
         self.assertRefused("criterion", VALID + VALID[VALID.index("[[rubric]]"):])
 
+    def test_reads_the_files_that_only_this_scenario_needs(self):
+        self.assertEqual(self.load(VALID).files, {})
+        self.assertEqual(self.load(VALID + '[files]\n"notes/a.md" = "x"').files, {"notes/a.md": "x"})
+        for wrong in ('"../a.md" = "x"', '"/a.md" = "x"', '".git/config" = "x"', '"a.md" = 1', 'notes.md = "x"'):
+            with self.subTest(wrong):
+                self.assertRefused("files", VALID + f"[files]\n{wrong}")
+
     def test_refuses_a_command_that_the_permission_rule_cannot_hold(self):
         self.assertRefused("commands", VALID.replace("python3 -m unittest", "echo (a)"))
 

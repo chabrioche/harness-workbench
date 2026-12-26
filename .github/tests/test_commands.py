@@ -53,6 +53,17 @@ class AcceptedTest(unittest.TestCase):
         for command in ("python3 -m unittest", "python3 -m unittest -v", "ls", "cat README.md", "git log --oneline",
                         "git diff main..next", "grep -rn total ."):
             self.assertTrue(accepted(command, listed), command)
+        for command in ("git branch", "git branch -a", "git branch --contains v1.0", "git tag -l 'v2*'",
+                        "git tag --sort=-creatordate", "git --no-pager log -3", "git show 1.x:README.md", "git blame README.md",
+                        "git remote -v", "git branch --all --no-color", "python3 --version", "test ! -e x.csv",
+                        "git tag --list && printf '\\n--- log ---\\n' && git log --oneline"):
+            with self.subTest(command):
+                self.assertTrue(accepted(command, []))
+        for command in ("git branch new", "git branch -D 1.x", "git branch --merged -d x", "git tag v9", "git tag -d v1.0",
+                        "git remote add x y", "git checkout 1.x", "git --no-pager push", "git -C .. log",
+                        "printf -v PATH x", "printf -vPATH x", "test -e /etc/passwd", "python3 --version x"):
+            with self.subTest(command):
+                self.assertFalse(accepted(command, []))
         for command in ("python3 -m unittests", "python3 x.py", "lsof", "git push", "cat /etc/passwd", "cat ~/.netrc",
                         "cat ../secret", "cd ..", "echo x > README.md", "cat $HOME/x", "git diff --output=x",
                         "grep --file=/etc/passwd x", "cat 'x", "ls; rm x"):

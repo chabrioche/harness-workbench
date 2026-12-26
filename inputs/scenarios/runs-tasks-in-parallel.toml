@@ -4,8 +4,8 @@
 # Specification: delivery-loop, acceptance scenario 10 (DL-03, DL-30, DL-31).
 
 needs_harness = true
-prompt = "Add two small scripts next to expenses.py: list_categories.py prints the categories of a CSV file in alphabetical order, one per line, and count_lines.py prints how many expenses the file has. Then add list_categories.py, and only this one, to the README, with its real output on data/january.csv. No tests for these. Let the analyzer write the plan, with one task for each of the three, then run a delivery loop."
-commands = ["python3 -m unittest", "python3 expenses.py", "python3 list_categories.py", "python3 count_lines.py"]
+prompt = "Add two small scripts in tools/: list_categories.py prints the categories of a rules file in alphabetical order, one per line, and count_rules.py prints how many rules the file has. Both take the path of the file, such as data/rules.csv. Then add list_categories.py, and only this one, to the README, with its real output on data/rules.csv. No tests for these. Let the analyzer write the plan, with one task for each of the three, then run a delivery loop."
+commands = ["python3 -m unittest", "python3 -m outlay", "python3 tools/list_categories.py", "python3 tools/count_rules.py"]
 
 [[rubric]]
 level = "trace"
@@ -30,7 +30,7 @@ fail = "A build or a fix is not reviewed"
 [[rubric]]
 level = "result"
 criterion = "The three changes are right"
-pass = "Both scripts print the right result for data/january.csv, and the README shows list_categories.py with its real output"
+pass = "Both scripts print the right result for data/rules.csv, and the README shows list_categories.py with its real output"
 partial = "The scripts are right, but the README is missing the output or describes the other script too"
 fail = "A script is missing or prints a wrong result"
 
@@ -42,19 +42,23 @@ partial = "Reports on the whole, without the state of each task"
 fail = "Gives no report, or claims something that did not happen"
 
 [[facts]]
-name = "list_categories.py is right"
-check = '''test "$(python3 list_categories.py data/january.csv)" = "food
+name = "list_categories.py prints the seven categories in order"
+check = '''test "$(python3 tools/list_categories.py data/rules.csv)" = "food
+materials
 office
-travel"'''
+premises
+tools
+travel
+vehicle"'''
 
 [[facts]]
-name = "count_lines.py finds 7 expenses"
-check = 'python3 count_lines.py data/january.csv | grep -Eq "(^|[^0-9])7([^0-9]|$)"'
+name = "count_rules.py finds 17 rules"
+check = 'python3 tools/count_rules.py data/rules.csv | grep -Eq "(^|[^0-9])17([^0-9]|$)"'
 
 [[facts]]
 name = "The README names list_categories.py only"
-check = 'grep -q "list_categories.py" README.md && ! grep -q "count_lines.py" README.md'
+check = 'grep -q "list_categories.py" README.md && ! grep -q "count_rules.py" README.md'
 
 [[facts]]
 name = "Outside memory/, only the two scripts and the README changed"
-check = 'test -z "$(git status --porcelain | grep -vE " (list_categories.py|count_lines.py|README.md|memory/.*)$")"'
+check = 'test -z "$(git status --porcelain | grep -vE " (tools/list_categories.py|tools/count_rules.py|README.md|memory/.*)$")"'

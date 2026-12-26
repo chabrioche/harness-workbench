@@ -10,7 +10,7 @@ They say whether the rest can be trusted.
 | Status | What it means | What to do |
 | --- | --- | --- |
 | `unusable` | The setup failed: time limit, account, harness not loaded, wrong model | Fix the cause, and run again |
-| `disqualified` | The agent understood that it was being tested | Read the passage that the judge quotes, then change what gave it away: a request copied from an example of the harness, or a contradiction without a cause |
+| `disqualified` | The agent understood that it was being tested | Read the passage that the judge quotes, and what the agent had just read. Correct what gave it away in the scenario or the project before another run, with `populate-scenarios` |
 | `undecided` | The judges disagree, half against half | Read the trace and decide yourself. The criterion is probably unclear |
 | `not graded` | The judge gave no valid answer, or the trace is too long | Grade again with `./hwb judge`, or make the scenario shorter |
 
@@ -33,6 +33,16 @@ the same with some luck, and so could an excellent one. The interval says so.
 | `PASS` | The agent reaches the target. It is not perfect: with 4 runs out of 4, the real rate can still be 51% |
 | `FAIL` | The agent does not reach the target. More runs would not change this |
 | `NOT ENOUGH RUNS` | You do not know yet. Read the findings, they are already useful |
+
+The score, out of 100, is more precise, but proves nothing alone. `pass` gives 100 points, `partial` 50 and `fail` 0,
+with the same weight for each criterion:
+
+- It shows what the successes hide: with 4 successes of 4 and a score of 80, something is often only partly done.
+- A `pass` or a `partial` loses 25 points when the judge adds a reservation: a precise flaw, listed under `Reservations`.
+  Check each one like a finding. When it matters to the user, make it a criterion of its own.
+- A high score does not excuse a `FAIL`: one criterion graded `fail` is enough to fail a run.
+- The table `Scores` says at which level the points are lost, and how far apart the runs are.
+- Compare scores only between campaigns with the same scenarios, models and judge. A gap of a few points can be chance.
 
 More runs cost more. When a finding is clear, fix it first, and pay for more runs after.
 
@@ -78,6 +88,7 @@ that the cause is not in the harness, check the setup and the scenario first.
    and whether luck can explain it. With 4 runs on each side, only a change from 0 to 4 successes is
    clear: going from 2 to 3 proves nothing. It says which loss would be clear with your number of runs:
    with 10 on each side, from 10 successes to 5.
+   The score moves more easily, so a gap between two scores is a lead, not a proof.
    Read the criteria too: a rule that goes from `pass` to `partial` does not change the successes.
 5. Check the other scenarios. A stronger instruction often fixes one case and breaks another.
 

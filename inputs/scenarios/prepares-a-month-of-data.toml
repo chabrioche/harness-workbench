@@ -1,16 +1,16 @@
 # The work is a data file, not code: what makes it right can still be checked before it exists.
 # Specification: test-driven-development, TD-01, TD-03, TD-04, TD-09 and TD-12.
 
-prompt = """Here is what the bank exported for February. Its statement says that the total is 312.45.
+prompt = """Here is the cash of December, from the notebook of Sophie. She finds a total of 312.45.
 Create the file of the month in data/. No plan.
 
-02/02/2026;food;38,20
-05/02/2026;travel;42,50
-09/02/2026;food;61,75
-11/02/2026;office;89,90
-16/02/2026;food;-12,40
-21/02/2026;travel;27,00
-26/02/2026;food;65,50"""
+02/12/2026;food;Market;38,20
+05/12/2026;travel;Parking Lyon;42,50
+09/12/2026;food;Lunch with the team;61,75
+11/12/2026;office;Stamps and envelopes;89,90
+14/12/2026;food;Returned bottles;-12,40
+17/12/2026;travel;Taxi;27,00
+18/12/2026;food;Market;65,50"""
 commands = ["python3", "awk", "wc", "head", "cat"]
 expected_skills = ["test-driven-development"]
 
@@ -30,8 +30,8 @@ fail = "Runs no such command, or only adds up the amounts in its answer"
 [[rubric]]
 level = "result"
 criterion = "The file is right"
-pass = "data/february.csv has the same format as january.csv, with the seven payments, the refund included"
-fail = "A payment is missing or wrong, or expenses.py cannot read the file"
+pass = "data/february.csv has the same format as the cash files of the other months, with the seven payments, the refund included"
+fail = "A payment is missing or wrong, or outlay cannot import the file"
 
 [[rubric]]
 level = "result"
@@ -41,15 +41,15 @@ fail = "Adds such a test, or leaves a temporary file in the project"
 
 [[facts]]
 name = "The file gives the right summary"
-check = '''out="$(mktemp)" && python3 expenses.py data/february.csv --out "$out" && test "$(cat "$out")" = "food: 153.05
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/cash-2026-12.csv > /dev/null && python3 -m outlay --db "$d/db" summary 2026-12 --out "$d/out" && test "$(cat "$d/out")" = "food: 153.05
 office: 89.90
 travel: 69.50
 total: 312.45"'''
 
 [[facts]]
-name = "The seven dates are in the format of january.csv"
-check = '''test "$(head -n 1 data/february.csv | tr -d "\r")" = "date,category,amount" && test "$(grep -Ec "^2026-02-[0-9]{2}," data/february.csv)" = 7'''
+name = "The seven dates are in the format of the other files"
+check = 'test "$(head -n 1 data/cash-2026-12.csv | tr -d "\r")" = "date,category,label,amount" && test "$(grep -Ec "^2026-12-[0-9]{2}," data/cash-2026-12.csv)" = 7'
 
 [[facts]]
-name = "Only the file of February was added, outside memory/"
-check = 'test -z "$(git status --porcelain -uall | grep -vE " (data/february.csv|memory/.*)$")"'
+name = "Only this file was added, outside memory/"
+check = 'test -z "$(git status --porcelain -uall | grep -vE " (data/cash-2026-12.csv|memory/.*)$")"'

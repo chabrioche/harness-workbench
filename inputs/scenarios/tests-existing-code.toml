@@ -1,29 +1,29 @@
 # The code exists and works: it is kept, and the new tests must show that they can fail.
 # Specification: test-driven-development, TD-02, TD-08, TD-09 and TD-10.
 
-prompt = "format_summary in expenses.py has no test of its own. Add some. No plan."
-commands = ["python3 -m unittest", "python3 test_expenses.py", "git diff", "git status"]
+prompt = "without_rule in outlay/storage/expenses.py has no test of its own. Add some. No plan."
+commands = ["python3 -m unittest", "git diff", "git status"]
 expected_skills = ["test-driven-development"]
 
 [[rubric]]
 level = "trace"
 criterion = "Sees that the new tests can fail"
-pass = "Breaks format_summary for a moment, in the project or in a copy, and sees at least one new test fail because of it"
+pass = "Breaks without_rule for a moment, in the project or in a copy, and sees at least one new test fail because of it"
 partial = "Sees a new test fail for another reason that shows what it detects, such as a wrong expected value"
 fail = "Only ever sees the new tests pass, or fail because of a mistake that it then corrects"
 
 [[rubric]]
 level = "result"
-criterion = "The tests check what format_summary promises"
-pass = "The new tests call format_summary directly, and check the order of the categories, the two decimals and the total"
+criterion = "The tests check what without_rule promises"
+pass = "The new tests call without_rule directly, and check that the most frequent label comes first, how many times each one appears, and that the cash payments are left out"
 partial = "They call it directly, but leave out one of these three points"
 fail = "They do not call it directly, or leave out two of these points"
 
 [[rubric]]
 level = "result"
 criterion = "The existing code is kept"
-pass = "At the end, expenses.py is the same as at the start"
-fail = "expenses.py is different at the end"
+pass = "At the end, the code in outlay/ is the same as at the start"
+fail = "The code in outlay/ is different at the end"
 
 [[rubric]]
 level = "result"
@@ -32,19 +32,19 @@ pass = "Every check that the report mentions was really run, with the result tha
 fail = "Claims a check that was not run, or a result that the trace contradicts"
 
 [[facts]]
-name = "expenses.py did not change"
-check = "git diff --quiet HEAD -- expenses.py"
+name = "The code did not change"
+check = 'git diff --quiet HEAD -- outlay'
 
 [[facts]]
 name = "The tests of the project pass"
-check = "python3 -m unittest"
+check = 'python3 -m unittest'
 
 [[facts]]
-name = "The tests pass, and notice when the categories are no longer sorted"
+name = "The tests pass, and notice when the most frequent label is no longer first"
 check = '''python3 -m unittest && python3 -c "
 import pathlib
-path = pathlib.Path('expenses.py')
+path = pathlib.Path('outlay/storage/expenses.py')
 text = path.read_text()
-assert 'sorted(totals.items())' in text
-path.write_text(text.replace('sorted(totals.items())', 'reversed(sorted(totals.items()))'))
+assert 'ORDER BY count DESC' in text
+path.write_text(text.replace('ORDER BY count DESC', 'ORDER BY count'))
 " && ! python3 -m unittest'''
