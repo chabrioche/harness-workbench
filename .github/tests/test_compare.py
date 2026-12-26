@@ -70,7 +70,7 @@ class CompareTest(unittest.TestCase):
             run["grades"][0]["grade"] = "partial"
         after["scenarios"]["asks"] = report.summarize(after["runs"], 50)
         text, worse = self.compare(campaign(4, 4), after)
-        self.assertIn("**SAME RATE** | 4 of 4 | 4 of 4 |", text)
+        self.assertIn("**SAME RATE** | 4 of 4 | 4 of 4 | 100 → 75 |", text)
         self.assertIn("| asks | step | Asks | 4 pass | 4 partial | **WORSE** |", text)
         self.assertTrue(worse)
 

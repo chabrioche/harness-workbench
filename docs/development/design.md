@@ -42,7 +42,7 @@ harness-workbench/
 │   ├── facts.py                    runs the checks and measures the trace
 │   ├── judge.py                    has one run graded by the judge, and checks its answer
 │   ├── cost.py                     says what earlier runs really cost
-│   ├── report.py                   computes the verdict, writes results.json, then report.md
+│   ├── report.py                   computes the verdict and the score, writes results.json, then report.md
 │   ├── terminal.py                 shows the progress and the summary in the terminal
 │   ├── compare.py                  compares two campaigns, and the copies of their harness
 │   ├── card.py                     writes the card of a harness
@@ -88,7 +88,8 @@ For each run, `runner.py`:
 2. Copies `inputs/workspace/`, then the harness into it. If both contain the same file, the run is
    refused. Links are replaced by the files they point to, and personal files such as
    `settings.local.json` are left out. A file that contains the path of the clone is refused.
-3. Creates a git repository there, with one ordinary commit. It is the reference for `changes.diff`.
+3. Creates a git repository there, with the history that `inputs/workspace/.history` gives, if there is one, and
+   one ordinary commit for the rest. This last commit is the reference for `changes.diff`.
 4. Launches the coding tool, and records each step in `trace.jsonl` as it arrives.
 5. Answers in the place of the user: accepts the listed commands, refuses the others, and gives the
    next of the `answers` of the scenario to each question. The run ends at the first question without
@@ -170,9 +171,9 @@ client: it sends the request, follows the events and answers.
 | --- | --- |
 | Nothing personal | The server gets an empty home folder, so it finds none of the user's instructions, agents, skills, plugins or MCP servers. The account and the providers that the user added are kept |
 | The variables of the agent | Its commands get those of the user, with the real home folder |
-| The requests for approval | OpenCode allows everything by default. Commands, the web, and files outside the project must ask, and the script answers: it accepts the commands of the scenario, those that only read the project, and chains of them. It does the same for Claude Code |
+| The requests for approval | OpenCode allows everything by default. Commands, the web, and files outside the project must ask, and the script answers: it accepts the commands of the scenario, those that only read the project, and chains of them. It does the same for Claude Code. OpenCode refuses with a command all those that wait in the same session, so the script accepts the others first |
 | The models | The providers and the models that are not assigned are disabled. The model of each subagent is written in the copy of its file, or of `opencode.json` |
-| The subagents | They always run in the background, each in its own session. The run ends when none is working and no message waits |
+| The subagents | They always run in the background, each in its own session. The run ends when none is working and no message waits, for 2 seconds: a subagent ends just before its result reaches the main agent |
 | The cost | OpenCode gives the exact number of tokens of each session after each answer. A run can go over its limit by one answer |
 | The history of the user | The session is deleted at the end |
 

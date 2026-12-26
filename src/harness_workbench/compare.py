@@ -5,7 +5,7 @@ import re
 from math import comb
 from pathlib import Path
 
-from .report import judged_with
+from .report import judged_with, show_score
 from .scenario import GRADES
 
 SURE = 0.05
@@ -34,8 +34,8 @@ def write_markdown(old_folder, old, new_folder, new):
         lines += ["**Something else than the harness changed**, and can explain a difference:", ""]
         lines += [*(f"- {change}" for change in others), ""]
 
-    lines += ["## Scenarios", "", "| Scenario | Change | Before | After | Tokens per run |",
-              "| --- | --- | --- | --- | --- |"]
+    lines += ["## Scenarios", "", "| Scenario | Change | Before | After | Score | Tokens per run |",
+              "| --- | --- | --- | --- | --- | --- |"]
     verdicts = []
     for name in common:
         before, after = old["scenarios"][name], new["scenarios"][name]
@@ -43,7 +43,10 @@ def write_markdown(old_folder, old, new_folder, new):
         verdicts.append(_verdict(before, after) if same_request else "NOT COMPARABLE")
         lines.append(f"| {name} | **{verdicts[-1]}** | {before['successes']} of {before['counted']} "
                      f"| {after['successes']} of {after['counted']} "
+                     f"| {_score(before)} → {_score(after)} "
                      f"| {tokens(old, name)} → {tokens(new, name)} |")
+    if common:
+        lines += ["", "The score, out of 100, only describes the runs: `Change` does not use it."]
     for label, here, there in ((old_name, old, new), (new_name, new, old)):
         if alone := [name for name in here["scenarios"] if name not in there["scenarios"]]:
             lines += ["", f"Only in `{label}`: {', '.join(alone)}"]
@@ -107,6 +110,10 @@ def _verdict(before, after):
     if chance(*counts) >= SURE:
         return "NOT ENOUGH RUNS"
     return "BETTER" if gap > 0 else "WORSE"
+
+
+def _score(summary):
+    return show_score(summary["score"] and summary["score"]["total"])
 
 
 def _clear_loss(before, after):

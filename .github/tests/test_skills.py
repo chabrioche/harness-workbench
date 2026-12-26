@@ -32,7 +32,9 @@ class SkillsTest(unittest.TestCase):
                                capture_output=True, text=True) for command in ("run", "judge", "compare", "check", "diagnose", "card")]
         known = "".join(item.stdout for item in done)
         text = "".join(path.read_text() for path in SKILLS.glob("**/*.md"))
-        for option in set(re.findall(r"(?<=[ `])--[a-z][a-z-]+(?=[ `])", text)) - {"--porcelain", "--out", "--output"}:
+        # The options of Git, and those of the project in the examples, are not ours.
+        ours = re.sub(r"\bgit [^\n`]*", "", text)
+        for option in set(re.findall(r"(?<=[ `])--[a-z][a-z-]+(?=[ `])", ours)) - {"--out", "--output"}:
             self.assertIn(option, known)
         for command in set(re.findall(r"\./hwb ([a-z]+)", text)):
             self.assertIn(f"hwb {command}", known)
