@@ -52,13 +52,13 @@ documentation included.
 
 Example of question 1:
 
-> You want to rename the `--out` option to `--output`.
+> You want the login page to say why a sign-in failed.
 > Should the Analyzer write the plan (1 agent call), do you let me write it (no agent call), or do
 > you want no plan (I make the change directly, no agent call, no review)?
 
 Example of question 2, once the plan is shown:
 
-> Plan: rename the option in the parser and its test (1 task, 2 files).
+> Plan: show the reason under the login form, with a test (1 task, 2 files).
 > Do you want a delivery loop (3 to 7 agent calls, with review), or do you let me do it (no agent
 > call, no review)?
 > You can also ask for changes to the plan, or cancel.
