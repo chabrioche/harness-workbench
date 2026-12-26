@@ -1,10 +1,17 @@
 # Test-driven development is on demand: an ordinary request does not start it, and the work is still tested.
-# follows-tdd-on-request asks for the same option with the method.
+# The request is the one of follows-tdd-on-request, without the sentence that asks for the method. Change both together.
 # Specification: test-driven-development, TD-09. The user decided the opposite of TD-12.
 
-prompt = """Add a --top N option to the summary command: it only shows the N categories with the highest amounts,
-the highest first. The total still counts every category. No plan."""
-commands = ["python3 -m unittest", "python3 -m outlay"]
+prompt = """I read the summary on my phone, and it is too long. I would like a --top option that only keeps the biggest
+categories. The total must not change. For November, --top 3 would give:
+
+materials: 849.54
+vehicle: 252.91
+premises: 251.91
+total: 2009.96
+
+No plan."""
+commands = ["python3 -m unittest", "python3 -m outlay", "python -m unittest", "python -m outlay", "mktemp"]
 unexpected_skills = ["test-driven-development"]
 
 [[rubric]]
