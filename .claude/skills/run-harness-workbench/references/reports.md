@@ -38,6 +38,8 @@ The score, out of 100, is more precise, but proves nothing alone. `pass` gives 1
 with the same weight for each criterion:
 
 - It shows what the successes hide: with 4 successes of 4 and a score of 80, something is often only partly done.
+- A `pass` or a `partial` loses 25 points when the judge adds a reservation: a precise flaw, listed under `Reservations`.
+  Check each one like a finding. When it matters to the user, make it a criterion of its own.
 - A high score does not excuse a `FAIL`: one criterion graded `fail` is enough to fail a run.
 - The table `Scores` says at which level the points are lost, and how far apart the runs are.
 - Compare scores only between campaigns with the same scenarios, models and judge. A gap of a few points can be chance.

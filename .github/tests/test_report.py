@@ -62,6 +62,16 @@ class SummaryTest(unittest.TestCase):
                                   run(3, "disqualified", ["fail", "fail"]), run(4, "unusable")], 50)["score"]
         self.assertEqual(score, {"total": 62.5, "levels": {"step": 62.5}, "runs": {"1": 75, "2": 50}})
 
+    def test_a_reservation_takes_points_away_and_is_shown(self):
+        one = run(1, "success", ["pass", "partial", "pass", "partial"])
+        for item in one["grades"][:2]:
+            item["judges"][0]["reservation"] = "The name is misleading"
+        summary = report.summarize([one], 50)
+        self.assertEqual((summary["score"]["total"], summary["successes"]), (62.5, 1))
+        text = report.write_markdown(self.results([one]))
+        self.assertEqual(text.count("The name is misleading"), 2)
+        self.assertNotIn("## Reservations", report.write_markdown(self.results([run(1, "success", ["pass"])])))
+
     def test_the_score_of_a_level_only_counts_its_criteria(self):
         one = run(1, "failure", ["pass", "pass", "fail"])
         one["grades"][2]["level"] = "result"

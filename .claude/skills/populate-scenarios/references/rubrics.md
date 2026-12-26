@@ -9,6 +9,8 @@ The rubric tells the judge how to grade a run. Two people who read it should giv
   careful" cannot.
 - **Think of the evidence.** The judge must quote a passage, a file or a command for each grade. If
   you cannot imagine this evidence, rewrite the criterion.
+- **Do not write a grade for small flaws.** The judge can add a reservation to a `pass` or a `partial`, which takes 25
+  points away. A flaw that must fail the run belongs in `fail`.
 - **Write the grades before the first run.** `partial` is optional: use it for a real middle case,
   not for doubt.
 - **Keep `fail` for what really matters.** One `fail` makes the whole run fail.

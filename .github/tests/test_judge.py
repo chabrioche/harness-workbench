@@ -61,6 +61,15 @@ class CombineTest(unittest.TestCase):
         self.assertEqual((result["status"], result["hint"]), ("success", "step 1: a reviewer may expect more"))
         self.assertEqual(judge.combine([answer(knows=True)], RUBRIC)["hint"], "")
 
+    def test_a_reservation_changes_no_grade_and_a_failure_has_none(self):
+        with_one = answer(second="fail")
+        for item in with_one["grades"]:
+            item["reservation"] = " The README is not updated "
+        self.assertEqual(judge.problem(with_one, RUBRIC), "")
+        result = judge.combine([with_one], RUBRIC)
+        self.assertEqual([g["grade"] for g in result["grades"]], ["pass", "fail"])
+        self.assertEqual([g["judges"][0]["reservation"] for g in result["grades"]], ["The README is not updated", ""])
+
     def test_a_criterion_fails_with_more_than_half_of_the_judges(self):
         self.assertEqual(self.status(answer("fail"), answer("fail"), answer()), "failure")
         self.assertEqual(self.status(answer("fail"), answer(), answer()), "success")
