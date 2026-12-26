@@ -48,7 +48,7 @@ whether you can delete them.
    ```
 
    Run the fact there, then after the change that a good agent would make, then after a wrong one.
-   It must tell them apart.
+   It must tell them apart. Show the user a table with the three results of each fact.
 
 ## 4. Have it reviewed
 

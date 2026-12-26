@@ -118,7 +118,7 @@ shown at the end.
    is not a failure.
 2. Give the runs that do not count, and why.
 3. For each finding, open the `trace.jsonl` of the run and check the evidence yourself. The judge
-   can be wrong: say it when you disagree.
+   can be wrong: say it when you disagree. Show the step and the passage that you read, next to the finding.
 4. Give the real cost.
 5. Propose one next step, not a list.
 
