@@ -62,6 +62,10 @@ def skills_used(trace, prompt, known, tool):
     return [{"skill": skill, "evidence": evidence} for skill, evidence in used.items()]
 
 
+def skill_criterion(skill, expected):
+    return f"{'Uses' if expected else 'Does not use'} the skill {skill}"
+
+
 def skill_grades(scenario, used):
     """Grades the expected and unexpected skills. No judge is needed: the trace says it."""
     evidence = {item["skill"]: item["evidence"] for item in used}
@@ -71,7 +75,7 @@ def skill_grades(scenario, used):
             grade = "pass" if (skill in evidence) == expected else "fail"
             grades.append({
                 "level": "step",
-                "criterion": f"{'Uses' if expected else 'Does not use'} the skill {skill}",
+                "criterion": skill_criterion(skill, expected),
                 "grade": grade,
                 "judges": [{
                     "grade": grade,

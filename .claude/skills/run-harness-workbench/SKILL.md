@@ -19,10 +19,12 @@ The user talks to you, and you run the commands. Four rules hold all the time:
 | `./hwb check` | Validates the settings, the scenarios, the harness and the setup | No |
 | `./hwb run` | Runs the scenarios, grades them and writes the report | Yes |
 | `./hwb run --baseline` | Runs the scenarios without the harness, to see what it brings | Yes |
+| `./hwb run --without-skill <skill>` | Runs the scenarios with the harness, except this skill | Yes |
 | `./hwb judge` | Grades recorded runs again, without running the agent | Yes, the judge only |
 | `./hwb diagnose` | Looks for the instruction behind each finding | Yes, one call |
 | `./hwb compare` | Shows what changed between two campaigns | No |
 | `./hwb compare --baseline` | Shows what the harness changes, compared with no harness | No |
+| `./hwb compare --without-skill <skill>` | Shows what this skill changes | No |
 | `./hwb card` | Runs the scenarios, then writes a one-page card to share with the harness | Yes, like `run` |
 | `./hwb card --from` | Writes this card from a finished campaign | No |
 
@@ -139,7 +141,7 @@ shown at the end.
 To know what the harness brings, use `./hwb run --baseline`, then `./hwb compare --baseline`. The first one
 is a new expense: go back to step 2. Do it once: it is used again when only the harness changes. After
 `./hwb judge` with a changed rubric, also grade the baseline again, by its name:
-`./hwb judge <its folder>`.
+`./hwb judge <its folder>`. To know what one skill is worth, read [these steps](references/reports.md#compare-without-a-skill).
 
 If a rubric was unclear, fix it with the user, then use `./hwb judge`: the agent does not run again,
 but the judge has a cost, so go back to step 2.

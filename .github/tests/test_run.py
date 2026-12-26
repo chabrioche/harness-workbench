@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -258,6 +259,27 @@ class RunTest(unittest.TestCase):
         self.assertTrue(facts["checks"][0]["holds"])
         self.assertTrue((folder.parent.parent / "report.md").is_file())
 
+    def test_the_agent_works_in_the_folder_of_the_settings(self):
+        path, place = self.clone / "inputs/config.toml", self.base.resolve() / "Work/shops"
+        settings = path.read_text()
+        _, before = self.run_one()
+        path.write_text(f'project_folder = "{place}/outlay"\n' + settings)
+        _, after = self.run_one()
+        self.assertEqual(self.seen(after)["cwd"], f"{place}/outlay")
+        self.assertFalse(place.parent.exists())
+        # A folder that exists is left as it is.
+        (place / "outlay").mkdir(parents=True)
+        (place / "outlay/mine.txt").write_text("x")
+        _, other = self.run_one()
+        self.assertEqual(self.seen(other)["cwd"], f"{place}/outlay-2")
+        self.assertEqual([p.name for p in place.rglob("*")], ["outlay", "mine.txt"])
+        path.write_text(f'project_folder = "{self.clone}/work"\n' + settings)
+        self.assertIn("is inside the clone", self.command("check").stderr)
+        self.assertFalse((self.clone / "work").exists())
+        old, new = (json.loads((folder.parent.parent / "results.json").read_text())["versions"]["workspace"]
+                    for folder in (before, after))
+        self.assertNotEqual(old, new)
+
     def test_what_the_agent_sees_looks_like_a_normal_project(self):
         _, folder = self.run_one()
         seen = self.seen(folder)
@@ -296,7 +318,7 @@ class RunTest(unittest.TestCase):
         (old / "gone.txt").unlink()
         git("commit", "-q", "-a", "-m", "Clean")
         (workspace / ".history").write_bytes(git("fast-export", "--all"))
-        with runner.project(self.clone / "inputs", claude_code, unittest.mock.Mock(baseline=True), []) as folder:
+        with runner.project(self.clone / "inputs", claude_code, unittest.mock.Mock(baseline=True, project_folder=None), []) as folder:
             def seen(*args):
                 return subprocess.run(["git", *args], cwd=folder, capture_output=True, text=True).stdout
             self.assertEqual(seen("log", "--format=%an %s").splitlines(), ["Ada Clean", "Ada Start"])
@@ -909,6 +931,78 @@ class RunTest(unittest.TestCase):
             path.write_text(path.read_text() + "\nx\n")
             self.run_one()
             self.assertEqual(self.command("compare", "--baseline").returncode, code)
+
+    def without_skill(self, *args, **env):
+        return self.command("run", "answers-a-question", "--without-skill", "add-month", "--runs", "1", "--yes", *args, **env)
+
+    def test_a_run_without_a_skill_keeps_the_rest_of_the_harness(self):
+        self.use_skill("expected_skills")
+        other = self.clone / "inputs/harness/.claude/skills/other/SKILL.md"
+        other.parent.mkdir()
+        other.write_text("---\nname: other\ndescription: Another one. See add-month.\n---\nSteps\n")
+        before = sorted((self.clone / "inputs/harness").rglob("*"))
+        done = self.without_skill()
+        folder, results = self.outputs()[-1], self.results()
+        run, = results["runs"]
+        files = self.seen(folder / run["folder"])["files"]
+        self.assertFalse([name for name in files if "add-month" in name])
+        self.assertIn(".claude/skills/other/SKILL.md", files)
+        self.assertIn("CLAUDE.md", files)
+        self.assertFalse((folder / "harness/.claude/skills/add-month").exists())
+        self.assertTrue((folder / "harness/.claude/skills/other").is_dir())
+        # The harness of the user is not touched.
+        self.assertEqual(sorted((self.clone / "inputs/harness").rglob("*")), before)
+        self.assertEqual(run["status"], "success", done.stderr)
+        self.assertNotIn("add-month", json.dumps(run["grades"]))
+        self.assertEqual(results["versions"]["without_skills"], ["add-month"])
+        self.assertIn("without add-month", done.stdout)
+        self.assertRegex(done.stdout, r"still names it in: .*skills/other/SKILL.md")
+        self.assertIn("add-month", (folder / "report.md").read_text())
+
+    def test_a_skill_that_cannot_be_removed_is_refused(self):
+        self.assertIn("no skill named add-mont ", self.command("run", "--without-skill", "add-mont").stderr)
+        self.assertIn("--baseline", self.command("run", "--baseline", "--without-skill", "add-month").stderr)
+        path = self.clone / "inputs/scenarios/answers-a-question.toml"
+        path.write_text(re.sub(r'prompt = "+', lambda found: found[0] + "/add-month ", path.read_text(), count=1))
+        self.assertIn("call the skill by its name", self.without_skill().stderr)
+        self.assertEqual(self.outputs(), [])
+
+    def test_the_comparison_shows_what_a_skill_brings(self):
+        self.use_skill("expected_skills")
+        # The skill is expected, and this agent does not use it: this alone must not make a difference.
+        self.run_one()
+        tested = self.outputs()[-1]
+        self.assertEqual(self.results()["runs"][0]["status"], "failure")
+        self.assertIn("run --without-skill add-month", self.command("compare", "--without-skill", "add-month").stderr)
+        shown = self.command("run", "answers-a-question", "--without-skill", "add-month").stdout
+        self.assertRegex(shown, "answers-a-question +unknown")
+        self.without_skill(FAKE_JUDGE="fail")
+        without = self.outputs()[-1]
+        done = self.command("compare", "--without-skill", "add-month")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn(f"# From {without.name} to {tested.name}", done.stdout)
+        self.assertIn("0 of 1 | 1 of 1", done.stdout)
+        self.assertNotIn("Uses the skill", done.stdout)
+        self.assertIn("The rest of the harness is the same.", done.stdout)
+        # It is neither a baseline nor the latest campaign of the harness.
+        self.assertEqual(self.command("compare", "--baseline").returncode, 2)
+        self.assertIn("two", self.command("compare").stderr)
+        self.assertIn("no card", self.command("card", "--from", without.name).stderr)
+        # The rest of the harness must be the same.
+        (self.clone / "inputs/harness/CLAUDE.md").write_text("Changed.")
+        self.run_one()
+        self.assertEqual(self.command("compare", "--without-skill", "add-month").returncode, 2)
+
+    def test_a_campaign_without_a_skill_continues_and_is_graded_again_without_it(self):
+        self.use_skill("expected_skills")
+        self.command("run", "answers-a-question", "--without-skill", "add-month", "--runs", "2", "--yes")
+        self.assertIn("--without-skill", self.command("run", "--continue", "--without-skill", "add-month").stderr)
+        self.command("run", "--continue", "--yes")
+        self.command("judge", self.outputs()[-1].name, "--yes")
+        self.assertEqual(len(self.outputs()), 2)
+        results = self.results()
+        self.assertEqual(results["versions"]["without_skills"], ["add-month"])
+        self.assertEqual([run["status"] for run in results["runs"]], ["success"] * 2)
 
     def test_a_campaign_that_cannot_be_read_does_not_block_the_others(self):
         self.run_one()

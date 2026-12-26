@@ -167,7 +167,7 @@ REPLY = "the user replies"
 class Server:
     """Plays recorded events, and keeps the requests that it receives."""
 
-    variables, folder = {}, "/project"
+    variables, folder = {"TMPDIR": "/temporary"}, "/project"
 
     def __init__(self, *events):
         self.events, self.calls, self.later = queue.Queue(), [], list(events)

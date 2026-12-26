@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import UserError, facts, judge
+from .shared import remove_skills
 from .tools import TOOLS
 
 GIT = ["git", "-c", "user.name=Developer", "-c", "user.email=developer@example.com",
@@ -18,24 +19,62 @@ HISTORY = ".history"
 
 
 @contextmanager
+def _place(wanted):
+    """An empty folder for a run, removed at the end: a temporary one, or the one that the settings name.
+
+    A folder that exists is never used nor removed: a number is added to the name, as for two runs at the same time.
+    """
+    if wanted is None:
+        base = Path(tempfile.mkdtemp()).resolve()
+        folder = base / "project"
+        folder.mkdir()
+        made = [base]
+    else:
+        wanted = Path(wanted).expanduser().resolve()
+        made, number = [], 1
+        while not made:
+            folder = wanted if number == 1 else wanted.with_name(f"{wanted.name}-{number}")
+            missing = [parent for parent in folder.parents if not parent.exists()]
+            try:
+                folder.mkdir(parents=True)
+                made = [folder, *missing]
+            except FileExistsError:
+                number += 1
+            except FileNotFoundError:
+                pass  # another run has just removed the parent folder
+            except OSError as error:
+                raise UserError(f"`project_folder` cannot be created: {error}") from None
+    try:
+        yield folder
+    finally:
+        shutil.rmtree(made[0], ignore_errors=True)
+        for parent in made[1:]:
+            try:
+                parent.rmdir()  # only when it is empty
+            except OSError:
+                break
+
+
+@contextmanager
 def project(inputs, tool, settings, hidden, files=None):
-    """A temporary project: a copy of workspace/ and of the harness, except for a baseline.
+    """The project of one run: a copy of workspace/ and of the harness, except for a baseline.
 
     It has the history that workspace/ gives, or a single commit.
 
     `files` gives the texts that the scenario adds to the project, or replaces in it.
     """
-    base = Path(tempfile.mkdtemp()).resolve()
-    try:
-        if any(base.is_relative_to(folder) for folder in hidden):
-            raise UserError(f"The temporary folder is inside the clone: {base}. Change TMPDIR.")
-        folder = base / "project"
+    wanted = settings.project_folder
+    if wanted and any(Path(wanted).expanduser().resolve().is_relative_to(path) for path in hidden):
+        raise UserError(f"`project_folder` is inside the clone: {wanted}. Choose another place.")
+    with _place(wanted) as folder:
+        if any(folder.is_relative_to(path) for path in hidden):
+            raise UserError(f"The temporary folder is inside the clone: {folder.parent}. Change TMPDIR.")
         workspace, harness = Path(inputs) / "workspace", Path(inputs) / "harness"
         for source in (workspace, harness):
             if not source.is_dir():
                 raise UserError(f"The folder inputs/{source.name}/ is missing.")
         ignored = shutil.ignore_patterns(".git", "__pycache__", ".DS_Store", HISTORY)
-        shutil.copytree(workspace, folder, ignore=ignored)
+        shutil.copytree(workspace, folder, ignore=ignored, dirs_exist_ok=True)
         for name, text in (files or {}).items():
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
             (folder / name).write_text(text, encoding="utf-8")
@@ -44,14 +83,13 @@ def project(inputs, tool, settings, hidden, files=None):
                 raise UserError(f"{name} is in both workspace/ and harness/. Keep only one.")
         if not settings.baseline:
             tool.install_harness(harness, folder, settings.agent_models)
+            remove_skills(folder, tool.SKILLS, settings.without_skills)
         for path in [*folder.rglob("*"), workspace / HISTORY]:
             if path.is_file() and any(str(h).encode() in path.read_bytes() for h in hidden):
                 raise UserError(f"{path.relative_to(folder if path.is_relative_to(folder) else workspace)} contains the path of this clone. "
                                 "The agent would see it: remove it.")
         _commit(folder, workspace / HISTORY)
         yield folder
-    finally:
-        shutil.rmtree(base, ignore_errors=True)
 
 
 def _commit(folder, history):

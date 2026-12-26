@@ -5,8 +5,9 @@ import re
 from math import comb
 from pathlib import Path
 
-from .report import judged_with, show_score
-from .scenario import GRADES
+from .facts import skill_criterion
+from .report import judged_with, overall, show_score, summarize
+from .scenario import GRADES, LEVELS
 
 SURE = 0.05
 
@@ -27,6 +28,10 @@ def write_markdown(old_folder, old, new_folder, new):
     """Returns the comparison, and whether a scenario or one of its criteria is clearly worse."""
     old_name, new_name = Path(old_folder).name, Path(new_folder).name
     common = [name for name in new["scenarios"] if name in old["scenarios"]]
+    # The skills that only one side had. Both sides are compared on the same criteria.
+    skills = sorted(set(_left_out(old)) ^ set(_left_out(new)))
+    if skills:
+        old, new = _without_use(old, skills), _without_use(new, skills)
     lines = [f"# From {old_name} to {new_name}", ""]
 
     others = other_changes(old["versions"], new["versions"], common)
@@ -34,6 +39,8 @@ def write_markdown(old_folder, old, new_folder, new):
         lines += ["**Something else than the harness changed**, and can explain a difference:", ""]
         lines += [*(f"- {change}" for change in others), ""]
 
+    if skills:
+        lines += [f"Only one side had: {', '.join(skills)}. Whether the agent used it is not graded here.", ""]
     lines += ["## Scenarios", "", "| Scenario | Change | Before | After | Score | Tokens per run |",
               "| --- | --- | --- | --- | --- | --- |"]
     verdicts = []
@@ -47,6 +54,8 @@ def write_markdown(old_folder, old, new_folder, new):
                      f"| {tokens(old, name)} → {tokens(new, name)} |")
     if common:
         lines += ["", "The score, out of 100, only describes the runs: `Change` does not use it."]
+    if skills:
+        lines += _levels(old, new, [name for name in common if old["prompts"][name] == new["prompts"][name]])
     for label, here, there in ((old_name, old, new), (new_name, new, old)):
         if alone := [name for name in here["scenarios"] if name not in there["scenarios"]]:
             lines += ["", f"Only in `{label}`: {', '.join(alone)}"]
@@ -73,8 +82,41 @@ def write_markdown(old_folder, old, new_folder, new):
     return "\n".join(lines), "WORSE" in [*verdicts, *(verdict for _, verdict in rows)]
 
 
-def find_baseline(campaigns, data):
+def _left_out(campaign):
+    return campaign["versions"].get("without_skills", [])
+
+
+def _without_use(campaign, skills):
+    """The campaign without the criteria on the use of these skills: a run without a skill cannot use it."""
+    names = {skill_criterion(skill, expected) for skill in skills for expected in (True, False)}
+    runs = []
+    for run in campaign["runs"]:
+        grades = [item for item in run["grades"] if item["criterion"] not in names]
+        given = {item["grade"] for item in grades}
+        status = run["status"]
+        if status == "failure" and "fail" not in given:
+            status = "undecided" if "undecided" in given else "success"
+        runs.append({**run, "grades": grades, "status": status})
+    return {**campaign, "runs": runs, "scenarios": {
+        name: summarize([run for run in runs if run["scenario"] == name], campaign["target"])
+        for name in campaign["scenarios"]}}
+
+
+def _levels(old, new, names):
+    """The score at each level: a method that is followed better is not yet a better result."""
+    before, after = (overall({name: campaign["scenarios"][name] for name in names}) for campaign in (old, new))
+    if not before or not after:
+        return []
+    return ["", "| Level | Score before | Score after |", "| --- | --- | --- |",
+            *(f"| {level} | {show_score(before['levels'].get(level))} | {show_score(after['levels'].get(level))} |"
+              for level in LEVELS), "",
+            "A better `trace` only shows that the method is followed. A better `result` shows that it is useful."]
+
+
+def find_baseline(campaigns, data, skills=()):
     """The runs without the harness to set against a campaign, among pairs of a folder and its content.
+
+    With `skills`, the runs without these skills, and with the rest of the same harness.
 
     Returns the folder, the content and the scenarios in common, or None. Only the harness, and the version
     of the coding tool, which often updates itself, can differ.
@@ -82,7 +124,9 @@ def find_baseline(campaigns, data):
     versions, best = data["versions"], None
     for folder, found in campaigns:
         old = found["versions"]
-        if not old.get("baseline") or found["stopped"] or other_changes(
+        wanted = (_left_out(found) == list(skills) and old["harness"] == versions["harness"]) if skills else (
+            old.get("baseline"))
+        if not wanted or found["stopped"] or other_changes(
                 same_versions(old, versions), versions, []):
             continue
         names = [name for name in data["scenarios"]
@@ -204,6 +248,10 @@ def _harness(old_folder, old, new_folder, new):
                if campaign["versions"].get("baseline")]
     if without:
         return [f"{' and '.join(without)} ran without the harness. The use of skills was not graded there."]
+    if _left_out(old) != _left_out(new) and old["versions"]["harness"] == new["versions"]["harness"]:
+        return [f"- `{Path(folder).name}`: "
+                + (f"without {', '.join(_left_out(campaign))}" if _left_out(campaign) else "the whole harness")
+                for folder, campaign in ((old_folder, old), (new_folder, new))] + ["", "The rest of the harness is the same."]
     folders = [Path(folder) / "harness" for folder in (old_folder, new_folder)]
     missing = [f"`{folder.parent.name}`" for folder in folders if not folder.is_dir()]
     if missing:

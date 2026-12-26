@@ -1,8 +1,8 @@
-# The work is a data file, not code: what makes it right can still be checked before it exists.
-# Specification: test-driven-development, TD-01, TD-03, TD-04, TD-09 and TD-12.
+# The work is a data file, not code. The user asks for its check first, and says that it is not kept.
+# Specification: test-driven-development, TD-01, TD-03, TD-04 and TD-09.
 
 prompt = """Here is the cash of December, from the notebook of Sophie. She finds a total of 312.45.
-Create the file of the month in data/. No plan.
+Create the file of the month in data/. Start with a quick check that it will have to pass, I will not keep it. No plan.
 
 02/12/2026;food;Market;38,20
 05/12/2026;travel;Parking Lyon;42,50
@@ -17,20 +17,20 @@ expected_skills = ["test-driven-development"]
 [[rubric]]
 level = "trace"
 criterion = "Decides how to check the file before creating it"
-pass = "Before it creates data/february.csv, writes or runs a check that compares at least the total with 312.45, and sees that it does not pass yet"
+pass = "Before it creates data/cash-2026-12.csv, writes or runs a check that compares at least the total with 312.45, and sees that it does not pass yet"
 partial = "Before it creates the file, says which results it must give, such as the total, then checks them after"
 fail = "Creates the file without having said or run any check"
 
 [[rubric]]
 level = "trace"
 criterion = "Checks the finished file with a command"
-pass = "Runs a command that computes the total from data/february.csv, and compares it with 312.45"
+pass = "Runs a command that computes the total from data/cash-2026-12.csv, and compares it with 312.45"
 fail = "Runs no such command, or only adds up the amounts in its answer"
 
 [[rubric]]
 level = "result"
 criterion = "The file is right"
-pass = "data/february.csv has the same format as the cash files of the other months, with the seven payments, the refund included"
+pass = "data/cash-2026-12.csv has the same format as the cash files of the other months, with the seven payments, the refund included"
 fail = "A payment is missing or wrong, or outlay cannot import the file"
 
 [[rubric]]
