@@ -7,8 +7,9 @@
 ![Runs on macOS and Linux](https://img.shields.io/badge/platform-macOS_%7C_Linux-ff8204?style=flat-square&labelColor=18181b)
 [![License: MIT](https://img.shields.io/badge/license-MIT-ff8204?style=flat-square&labelColor=18181b)](LICENSE)
 
-Harness Workbench is where you build and test your agents and your skills. It tells you what works,
-how often, and what to improve. It works with Claude Code and OpenCode.
+A harness is the set of instructions, agents and skills that you give to a coding tool, such as Claude
+Code or OpenCode. Harness Workbench tests your harness: it shows what works, how often, and what to
+improve.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/terminal-dark.svg">
@@ -17,11 +18,12 @@ how often, and what to improve. It works with Claude Code and OpenCode.
 
 ## Why
 
-An agent can do well once, and get the same request wrong the next day. Reading one good answer does
+An agent can answer a request well today, and get the same request wrong tomorrow. One good answer does
 not tell you whether you can rely on it.
 
-So Harness Workbench runs each request several times, and a judge grades every run with your own
-criteria.
+So you write scenarios. A scenario is a request, with the criteria of a good answer. Harness Workbench
+gives each request to your agent several times. Another model, the judge, checks every answer against your
+criteria. The report then tells you how often your agent succeeds, and what went wrong.
 
 <table>
   <tr>
@@ -32,23 +34,26 @@ criteria.
   <tr>
     <td width="80"><img alt="" src="docs/images/use-evaluate.svg" width="80"></td>
     <td><b>Evaluate a harness that you already have</b></td>
-    <td>Find what goes wrong, change one thing, and see whether it helped.</td>
+    <td>Find what goes wrong, change one instruction, then run the same scenarios again to see whether it helped.</td>
   </tr>
   <tr>
     <td width="80"><img alt="" src="docs/images/use-build.svg" width="80"></td>
     <td><b>Build a harness from a spec</b></td>
-    <td>Write what you expect, turn it into scenarios, then add instructions until they pass. It is test-driven development, for agents. It also works for one agent or one skill: ask yours to create it.</td>
+    <td>Write the scenarios first, then add instructions until your agent passes them. This is test-driven development, applied to agents. You can also build a single agent or a single skill this way.</td>
   </tr>
 </table>
 
 ## How
 
-As it comes, the agent runs on Mistral 5 Flash with [OpenCode](https://opencode.ai/docs) 2, and Claude grades it
-with [Claude Code](https://code.claude.com/docs). You need both in your terminal, Python 3.11 or later, and git.
-On Linux, also install `bubblewrap`. You can also use one tool for everything, or other models.
+**1. Install the tools.** You need Python 3.11 or later, git, [OpenCode](https://opencode.ai/docs) 2 and
+[Claude Code](https://code.claude.com/docs). On Linux, also install `bubblewrap`. By default, OpenCode runs
+your agent on Mistral 5 Flash, and Claude Code runs the judge. You can choose other models, or use one tool for
+both, in `inputs/config.toml`.
 
-**Sign in once, before the first run**, with `opencode auth login` for Mistral and `claude auth login`. Your
-accounts must stay signed in on this machine: each run starts the tools again, and cannot sign in for you.
+**2. Sign in to both tools**, with `opencode auth login` for Mistral and `claude auth login` for Claude. Do it
+before the first run: Harness Workbench uses these accounts, and cannot sign in for you.
+
+**3. Get Harness Workbench**, then open Claude Code or OpenCode in its folder:
 
 ```sh
 git clone https://github.com/chabrioche/harness-workbench.git
@@ -56,38 +61,45 @@ cd harness-workbench
 claude   # or opencode
 ```
 
-You can also download the [latest release](https://github.com/chabrioche/harness-workbench/releases/latest).
+Instead of cloning, you can download the [latest release](https://github.com/chabrioche/harness-workbench/releases/latest).
 
-Then ask for what you want. Your agent prepares the files with you, asks before it spends your tokens,
-and explains the report.
+**4. Say what you want to test or build**, in your own words. The coding tool writes the scenarios with you,
+shows the cost and waits for your yes before each run, then explains the report.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/claude-code-dark.svg">
   <img alt="A session with Claude Code: the user asks whether their harness asks a question when a request is unclear. Claude shows the cost, waits for a yes, runs Harness Workbench, explains the result and proposes one new instruction." src="docs/images/claude-code-light.svg">
 </picture>
 
-The repository comes with [my own harness](https://github.com/chabrioche/harness-for-mistral-5) and
-its scenarios, listed in the [test plan](docs/harness/test-plan.md), as an example. Replace both with
-yours in `inputs/`, or try them first:
+### Try the example first
+
+The `inputs/` folder already contains an example: [my harness for Mistral 5](https://github.com/chabrioche/harness-for-mistral-5)
+and its scenarios, which the [test plan](docs/harness/test-plan.md) describes. You can run one of them
+yourself, in a terminal:
 
 ```sh
-./hwb check                             # free
-./hwb run answers-a-question --runs 1   # shows the cost first
+./hwb check                             # checks that everything is ready, for free
+./hwb run answers-a-question --runs 1   # runs one scenario once, after showing the cost
 ```
 
-To share your harness, `./hwb card` writes its card: what it is for, what it contains and its results.
+To test your own harness, replace the example in `inputs/` with your harness and your scenarios.
 
-Choose the tools and the models in `inputs/config.toml`.
+### Share your results
+
+`./hwb card` runs your scenarios, then writes a page that you can share: what your harness is for, what it
+contains and its results.
 
 ## Good to know
 
-- **It uses your own account.** Nothing starts without your agreement. The cost of a new
-  scenario is unknown until its first run, which is stopped at about 200,000 tokens.
-- **Only test a harness that you trust.** It runs on your machine, without a container.
+- **The runs use your own accounts.** Nothing starts without your agreement. The cost of a new scenario is
+  unknown before its first run. By default, each run is stopped at about 200,000 tokens for the agent, and
+  200,000 for the judge.
+- **Only test a harness that you trust.** It runs directly on your machine, not in a container, so a harmful
+  command could damage your files.
 
 ## Learn more
 
-- [Guidelines](guidelines/README.md): write good scenarios, read a report,
+- [Guidelines](guidelines/README.md): how to write good scenarios, read a report and
   [build from a spec](.claude/skills/run-harness-workbench/references/building.md)
 - [Specification](docs/development/testbench-specs.md): every command and every setting
 - [Design](docs/development/design.md) and [roadmap](docs/development/roadmap.md): how it works, and
