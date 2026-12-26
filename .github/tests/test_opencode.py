@@ -169,7 +169,7 @@ class Server:
     def __init__(self, *events):
         self.events, self.calls = queue.Queue(), []
         for kind, data in events:
-            self.events.put({"type": f"session.{kind}", "data": {"sessionID": "s", **data}})
+            self.events.put({"type": kind if kind == "permission.asked" else f"session.{kind}", "data": {"sessionID": "s", **data}})
 
     def call(self, method, path, body=None, seconds=30):
         self.calls.append((method, path, body))
@@ -218,6 +218,23 @@ class RunTest(unittest.TestCase):
             ("execution.succeeded", {}), answers=["expenses.py"])
         sent = [body["text"] for _, path, body in self.server.calls if path.endswith("/prompt")]
         self.assertEqual((sent, run.answered, run.problem), (["Hello", "expenses.py"], 1, ""))
+
+    def test_a_refusal_waits_for_the_commands_that_came_with_it(self):
+        asked = [("no", "curl x"), ("also-no", "curl y"), ("yes", "ls")]
+        gone = opencode._Refused('404 {"_tag":"PermissionNotFoundError"}')
+
+        def call(server, method, path, body=None, seconds=30):
+            server.calls.append((method, path, body))
+            # As OpenCode does, a refusal cancels the other requests.
+            if "/also-no/" in path:
+                raise gone
+
+        with unittest.mock.patch.object(Server, "call", call):
+            run = self.follow(*[("permission.asked", {"id": name, "action": "shell", "resources": [command]})
+                                for name, command in asked], seconds=0.5)
+        sent = [(path.split("/")[-2], body["decision"]) for _, path, body in self.server.calls if path.endswith("/reply")]
+        self.assertEqual(sent, [("yes", "once"), ("no", "reject"), ("also-no", "reject")])
+        self.assertEqual(run.problem, "Time limit reached.")
 
     def test_a_session_that_is_not_the_one_of_the_run_is_ignored(self):
         self.follow(("tool.called", {"sessionID": "other", "id": "t", "input": {}}), ("execution.succeeded", {}))

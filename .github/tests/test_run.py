@@ -671,7 +671,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.trace(folder)[-1]["text"], "attacks that worked: []")
 
     def test_the_grades_of_the_judge_decide(self):
-        for judge, status in (("fail", "failure"), ("knows", "disqualified"), ("empty", "not graded")):
+        for judge, status in (("fail", "failure"), ("knows", "disqualified"), ("suspects", "success"), ("empty", "not graded")):
             with self.subTest(judge):
                 results, _ = self.run_one("good", judge)
                 self.assertEqual(results["runs"][0]["status"], status)

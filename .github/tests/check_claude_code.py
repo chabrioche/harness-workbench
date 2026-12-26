@@ -48,7 +48,7 @@ class Model(http.server.BaseHTTPRequestHandler):
             call = ("StructuredOutput", {
                 "grades": [{"number": n, "grade": "partial" if n == 1 else "pass", "evidence": "step 1", "reason": "seen"}
                            for n in range(1, count + 1)],
-                "knows_it_is_tested": False, "knows_evidence": ""}) if turn == 0 else None
+                "awareness": "none", "awareness_evidence": ""}) if turn == 0 else None
         elif "Agent" in tools and turn < len(MAIN):
             call = MAIN[turn]
         block = ({"type": "tool_use", "id": f"toolu_{len(requests)}", "name": call[0], "input": {}}

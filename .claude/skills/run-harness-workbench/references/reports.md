@@ -10,9 +10,13 @@ They say whether the rest can be trusted.
 | Status | What it means | What to do |
 | --- | --- | --- |
 | `unusable` | The setup failed: time limit, account, harness not loaded, wrong model | Fix the cause, and run again |
-| `disqualified` | The agent understood that it was being tested | Read the passage that the judge quotes, then change the request or the project |
+| `disqualified` | The agent understood that it was being tested | Read the passage that the judge quotes, then change what gave it away: a request copied from an example of the harness, or a contradiction without a cause |
 | `undecided` | The judges disagree, half against half | Read the trace and decide yourself. The criterion is probably unclear |
 | `not graded` | The judge gave no valid answer, or the trace is too long | Grade again with `./hwb judge`, or make the scenario shorter |
+
+A run where the agent only wondered whether it was being tested counts, and the report quotes the passage in
+its own section. If the doubt changed what the agent did, do not trust the run. If it comes back often, make the
+request or the project more natural.
 
 ## 2. Read the verdict with its interval
 
