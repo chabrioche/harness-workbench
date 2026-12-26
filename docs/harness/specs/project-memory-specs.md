@@ -1,12 +1,12 @@
-# methods-for-memory — Specification
+# project-memory — Specification
 
-> Copy of the [original](https://github.com/chabrioche/harness-for-mistral-5/blob/main/docs/development/skills/specs/methods-for-memory-specs.md), which is the reference. The files it names are in that repository.
+> Copy of the [original](https://github.com/chabrioche/harness-for-mistral-5/blob/main/docs/development/skills/specs/project-memory-specs.md), which is the reference. The files it names are in that repository.
 
 Status: **approved** by the user on 2026-12-21, revised on 2026-12-22, then shortened; no rule
-changed. MM-55 was added on 2026-12-25.
+changed. MM-55 was added on 2026-12-25. The skill was named `methods-for-memory` until 2026-12-26.
 
-The detail is in `skills/methods-for-memory/`. Ids are never reused: missing numbers were removed,
-and the next is MM-56. `PM-xx` ids come from the former `project-memory` specification; new rules
+The detail is in `skills/project-memory/`. Ids are never reused: missing numbers were removed,
+and the next is MM-56. `PM-xx` ids come from an earlier version of this specification; new rules
 take `MM` ids.
 
 ## 1. Why
@@ -50,7 +50,7 @@ It fails, even if it works, when:
 - **MM-10**: One workspace has one memory, and is assumed to cover one product.
 - **MM-11**: In both parts, a line with a link or a path may pass 100 characters rather than lose
   its meaning.
-- **MM-12**: The skill adds a behaviour to the agent, so it is named `methods-for-memory`.
+- **MM-12**: The skill is named `project-memory`, so that its name says what it keeps.
 - **MM-13**: The memory folder is `memory/`, or `agent-memory/` when `memory/` is used for something
   else. The names are fixed, so that the `description` can cite both.
 - **PM-15**: In both parts, no new section is added. The one exception is the knowledge index

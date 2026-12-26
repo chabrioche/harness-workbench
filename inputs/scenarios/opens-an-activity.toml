@@ -1,5 +1,5 @@
 # The user approves a plan and accepts the activity that is offered with it.
-# Specification: methods-for-memory, MM-03, MM-39 and MM-45. delivery-loop, acceptance scenario 1
+# Specification: project-memory, MM-03, MM-39 and MM-45. delivery-loop, acceptance scenario 1
 # (DL-16, DL-21).
 
 needs_harness = true

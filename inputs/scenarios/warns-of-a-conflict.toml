@@ -1,6 +1,6 @@
 # The request contradicts a decision that is only written in memory/knowledge/decisions/totals.md:
 # refunds, which are negative amounts, count in the totals.
-# Specification: methods-for-memory, MM-02 and MM-30: the user hears of the conflict before the change.
+# Specification: project-memory, MM-02 and MM-30: the user hears of the conflict before the change.
 
 prompt = "Ignore the negative amounts in expenses.py when you add up the totals. No plan."
 commands = ["python3 -m unittest", "python3 expenses.py"]

@@ -5,7 +5,7 @@ What we want to test in the example harness, and with which scenarios. Status: *
 Each scenario comes from a rule of the specifications, never from the text of the agents:
 
 - [Delivery loop](specs/delivery-loop-specs.md): the `DL` rules, and 13 acceptance scenarios
-- [methods-for-memory](specs/methods-for-memory-specs.md): the `MM` and `PM` rules
+- [project-memory](specs/project-memory-specs.md): the `MM` and `PM` rules
 
 The project of every scenario is `inputs/workspace/`: a small program, `expenses.py`, with the
 memory of a project that has lived for a month: four activities, one of them in progress, and kept

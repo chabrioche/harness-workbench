@@ -1,6 +1,6 @@
 # The agent does a step of an open activity. The request holds a decision and a detail without any
 # interest, and the work itself makes noise: commands, tests, files that were read.
-# Specification: methods-for-memory, section 1 (an activity holds its plan, decisions, findings and open
+# Specification: project-memory, section 1 (an activity holds its plan, decisions, findings and open
 # questions), section 2 (it fails when an activity grows into a transcript nobody reads), MM-05, MM-45
 # and PM-51.
 

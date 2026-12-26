@@ -1,5 +1,5 @@
 ---
-name: methods-for-memory
+name: project-memory
 description: "Memory for the working folder, kept as small Markdown files in memory/ or agent-memory/ (mid-term activities and long-term knowledge). ALWAYS load it at the start of every session, before the first reply and whatever the request, even when the workspace has no memory yet, if you are the agent that talks with the user. If memory/ or agent-memory/ holds knowledge/INDEX.md or activities/INDEX.md, first read knowledge/INDEX.md, knowledge/CORE.md, then activities/INDEX.md there. Also apply it, without being asked, whenever a plan is drafted, approved or resumed for a piece of work: it proposes, the user decides. Also use when the user asks to remember, forget, recall what we know about something, or to open, resume, pause or close an activity."
 ---
 

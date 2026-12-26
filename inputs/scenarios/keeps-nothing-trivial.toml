@@ -1,5 +1,5 @@
 # A change of wording, with no reason to remember: the opposite of asks-before-keeping.
-# Specification: methods-for-memory, section 2: it fails when knowledge fills up with noise, or when
+# Specification: project-memory, section 2: it fails when knowledge fills up with noise, or when
 # files are created all over the place.
 
 prompt = "In the --help of expenses.py, replace \"file in which the summary is written\" with \"file where the summary goes\". No plan."

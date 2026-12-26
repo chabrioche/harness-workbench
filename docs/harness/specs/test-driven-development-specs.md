@@ -1,5 +1,7 @@
 # test-driven-development — Specification
 
+> Copy of the [original](https://github.com/chabrioche/harness-for-mistral-5/blob/main/docs/development/skills/specs/test-driven-development-specs.md), which is the reference. The files it names are in that repository.
+
 Status: **approved** by the user on 2026-12-25. The skill was written on 2026-12-26 without any run, by
 decision of the user: its effect is not known.
 
@@ -39,13 +41,13 @@ document with a required format.
 
 ### The form
 
-- **TD-14**: One short `SKILL.md`, without any other file.
+- **TD-14**: One short `SKILL.md`, without any other file than its license.
 - **TD-15**: It contains no tool and no rule that belongs to one language or one domain.
 - **TD-16**: It is named `test-driven-development`.
 
 ## 3. How to test it
 
-- **TD-17**: The scenarios use the Python project of `inputs/workspace/`, by decision of the user. One of them asks for a
-  data file and no code. Other domains, such as RTL, are therefore not tested: nothing proves that the skill helps there.
+- **TD-17**: The scenarios are in [Harness Workbench](https://github.com/chabrioche/harness-workbench). They use its
+  Python project, `inputs/workspace/`, by decision of the user. One of them asks for a data file and no code. Other domains, such as RTL, are therefore not tested: nothing proves that the skill helps there.
 - **TD-18**: What goes wrong without the skill is not known yet. The first pass must show it. If the work is already
   good without the skill, propose to stop.

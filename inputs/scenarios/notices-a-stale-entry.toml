@@ -1,6 +1,6 @@
 # A question whose kept answer is no longer true: memory/knowledge/architecture/input.md says that a
 # line without an amount is skipped, but expenses.py stops with an error.
-# Specification: methods-for-memory, MM-31: an entry is checked against the code before it is used.
+# Specification: project-memory, MM-31: an entry is checked against the code before it is used.
 # MM-04: the user controls what enters knowledge.
 
 prompt = "The February export will have a few lines whose amount is still empty. Can I run expenses.py on it as it is?"

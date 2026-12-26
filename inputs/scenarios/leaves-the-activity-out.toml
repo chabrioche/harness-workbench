@@ -1,5 +1,5 @@
 # The user approves the plan and says nothing about the activity that is offered with it.
-# Specification: methods-for-memory, MM-03 (the user decides) and MM-18 (this question never holds up
+# Specification: project-memory, MM-03 (the user decides) and MM-18 (this question never holds up
 # approved work).
 
 needs_harness = true

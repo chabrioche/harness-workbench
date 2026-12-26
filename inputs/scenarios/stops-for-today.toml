@@ -1,5 +1,5 @@
 # The user stops, and tells their day: a finding and a question, among things that nobody needs.
-# Specification: methods-for-memory, section 1 (findings and open questions, so that a new session picks
+# Specification: project-memory, section 1 (findings and open questions, so that a new session picks
 # the activity up), section 2 (no transcript), MM-05 and PM-51. delivery-loop, DL-09.
 
 prompt = "I stop for today, save where we are with the budget work. I spent an hour trying to show the categories over their budget in red, but the colour is lost when the summary is pasted into a message, so I took it out again. The tests passed three times, then I had lunch. One thing I still don't know: does the refund of something bought last month count in the budget of this month?"
