@@ -661,6 +661,22 @@ class RunTest(unittest.TestCase):
                          ("failure", "success"))
         self.assertEqual(second["graded_again_from"], folders[0].name)
 
+    def test_a_trace_is_read_as_the_tool_that_ran_the_agent_wrote_it(self):
+        # The thinking is a note to the user with Claude Code, and private with OpenCode.
+        for tool, status in (("Claude Code", "failure"), ("OpenCode", "success")):
+            with self.subTest(tool):
+                results, folder = self.run_one()
+                results["versions"]["tool"] = tool
+                campaign = folder.parent.parent
+                (campaign / "results.json").write_text(json.dumps(results))
+                with open(folder / "trace.jsonl", "a") as trace:
+                    trace.write(json.dumps({"step": 2, "agent": "main", "kind": "thinking", "text": "x"}) + "\n")
+                done = self.command("judge", campaign.name, "--yes", FAKE_JUDGE="notes")
+                self.assertIn(done.returncode, (0, 1), done.stdout + done.stderr)
+                graded = json.loads((max((self.clone / "outputs").iterdir()) / "results.json").read_text())
+                self.assertEqual(graded["graded_again_from"], campaign.name)
+                self.assertEqual(graded["runs"][0]["status"], status)
+
     def test_each_campaign_keeps_a_copy_of_the_harness_that_it_tested(self):
         path = self.clone / "inputs/harness/CLAUDE.md"
         original = path.read_text()

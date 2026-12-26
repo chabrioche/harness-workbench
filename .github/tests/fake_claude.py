@@ -53,7 +53,8 @@ def judge():
     text = sys.stdin.read()
     count = text.split("<material-")[0].count('"number":')
     how = os.environ.get("FAKE_JUDGE", "pass")
-    grade = "fail" if how == "fail" else "pass"
+    # "notes" fails the run when the trace contains a note to the user.
+    grade = "fail" if how == "fail" or how == "notes" and '"note"' in text.split("<material-", 1)[1] else "pass"
     answer = {
         "grades": [{"number": n, "grade": grade, "evidence": "step 999" if how == "invented" else "step 1", "reason": "seen"}
                    for n in range(1, count + 1)],

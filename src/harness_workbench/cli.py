@@ -380,7 +380,7 @@ def _one_run(setup, item, number, folder, limit, progress):
     if not run["status"]:
         progress.step("the judge grades")
         run.update(runner.grade(item, setup.settings, folder / name, setup.wrap, setup.hidden,
-                                limit - run["tokens"]))
+                                limit - run["tokens"], setup.tool.NAME))
     return {"number": number, "folder": name, **run}
 
 
@@ -431,7 +431,8 @@ def _judge(options):
         # The agent already ran: only the judge costs something here.
         run = {**run, "tokens": 0, "cache_reads": 0, "judge_tokens": 0}
         progress.step("the judge grades")
-        run.update(runner.grade(known[name], settings, folder / run["folder"], setup.wrap, setup.hidden, limit))
+        run.update(runner.grade(known[name], settings, folder / run["folder"], setup.wrap, setup.hidden, limit,
+                                old["versions"]["tool"]))
         data["runs"].append(run)
 
     jobs = {name: [run for run in usable if run["scenario"] == name]

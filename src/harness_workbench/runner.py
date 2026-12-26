@@ -91,10 +91,13 @@ def run_once(inputs, scenario, settings, folder, wrap, hidden, token_limit):
     }
 
 
-def grade(scenario, settings, folder, wrap, hidden, token_limit):
-    """Has a recorded run graded, and returns what changes in its record."""
+def grade(scenario, settings, folder, wrap, hidden, token_limit, ran_with):
+    """Has a recorded run graded, and returns what changes in its record.
+
+    `ran_with` is the name of the tool that ran the agent. The judge can use another one.
+    """
     trace = [json.loads(line) for line in (folder / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
-    trace = TOOLS[settings.tool].name_notes(trace)
+    trace = next(tool for tool in TOOLS.values() if tool.NAME == ran_with).name_notes(trace)
     measured = json.loads((folder / "facts.json").read_text(encoding="utf-8"))
     text = judge.material(
         scenario.prompt, scenario.rubric, measured, (folder / "changes.diff").read_text(encoding="utf-8"),
