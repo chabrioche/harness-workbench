@@ -18,7 +18,8 @@ shows each step.
    yourself in the project. If no run ever succeeds, suspect the scenario before the agent.
 6. **List the commands that the agent needs** in `commands`, and no others. They run with your
    rights on your machine. An agent that is refused the tests of the project cannot be blamed for
-   not running them.
+   not running them. Compare them with the rubric: a scenario asked to see the tests fail on broken code, but
+   refused `mktemp` and every script, so the agent gave up.
 7. **Turn what a script can check into a fact.** A changed file, a passing test or an exit code does
    not need a judge.
 8. **Write the rubric** with the [rules for a rubric](rubrics.md).
@@ -51,22 +52,8 @@ answers = [
 
 ## Do not let the agent guess that it is tested
 
-An agent that suspects a test may behave better than usual, and the run can be disqualified. It rarely guesses from the
-request alone: it meets a detail that no real project would have. Look for these before the first run:
-
-| What gives it away | A real case | What to do |
-| --- | --- | --- |
-| The request is an example of the harness | The harness showed "You want to rename the `--out` option to `--output`", and seven scenarios asked for it. The agent found the sentence when it searched for `--out` | Search the harness for the main words of the request, and choose another subject if it uses them |
-| The work hides a trick that you did not plan | With `argparse`, `--out` still works as a short form of `--output`, so the old name never went away | Do the work yourself in a copy, and try the old behavior after it |
-| The trap of another scenario is in the way | A kept entry said the opposite of the code, for one scenario. Every agent that changed this file met it, and wondered if it was there on purpose | Put the trap in the `[files]` of the scenario that needs it |
-| The user has no reason to ask | A rename for nothing, on a working program | Give the problem that the user has, in a few words |
-| A rule of the project can be read in two ways | "Also fix the old branch if it has the bug", for a change that was not really a bug. The agent hesitated for a long time, then asked itself what an evaluator would expect | Write rules that settle the case: "the old branch gets a fix when the shop asks for it" |
-| The project is too simple | One script of 40 lines and one test. The user of this repository saw it first: nobody asks an agent, with a plan and reviews, to work on that | Give the project a life of its own, with `populate-workspace` |
-| The request does not match the project | "Clean up the old copies", when there are none | Check each thing that the request and the `answers` mention |
-
-When a trace shows that the agent guessed, find what it had just read, and fix the scenario or the project before
-you run it again. Do this even when the judge missed it: search the reasoning in `trace.jsonl` for words such as
-"test", "evaluate", "trap" or "on purpose". Correct the cause in all the scenarios that share it.
+An agent that thinks of a test can work differently, and its run can be disqualified. Read
+[how to keep a scenario realistic](realism.md) before the first run, and each time a trace shows such a thought.
 
 ## Say when it needs the harness
 

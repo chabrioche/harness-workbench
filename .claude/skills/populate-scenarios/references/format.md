@@ -25,7 +25,7 @@ check = 'test -z "$(git status --porcelain)"'
 | `prompt` | Yes | The request of the user |
 | `[[rubric]]` | Yes, at least one | `level` (`step`, `trace` or `result`), `criterion`, `pass` and `fail`, with an optional `partial` |
 | `[[facts]]` | No | `name`, and `check`, a shell command that succeeds when the fact is true |
-| `commands` | No | The shell commands that the agent may run without asking, alone or in a chain. Those that only read the project are always accepted. No parentheses, no `*`, no line break |
+| `commands` | No | The shell commands that the agent may run without asking, alone or in a chain. Those that only read the project are always accepted. No parentheses, no `*`, no line break. `python3` alone also accepts any script: list it when the agent has to try something on a copy of the project |
 | `answers` | No | What the user replies to the questions of the agent, in order |
 | `expected_skills`, `unexpected_skills` | No | The skills that the agent must, or must not, use |
 | `[files]` | No | Files added to the project, or replaced in it, for this scenario only: a path in quotes, and its whole text |

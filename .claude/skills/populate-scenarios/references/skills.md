@@ -1,7 +1,13 @@
 # How to evaluate a skill
 
-A skill can fail in two ways: the agent does not use it when it should, or it uses it and the work
-is still wrong. These are two questions, and they need different scenarios.
+The question that matters is: **does the skill bring something to the agent?** Everything else follows from the answer:
+
+- **Yes.** Then ask what the agent knows already. Those instructions can go, and the skill keeps only what it teaches.
+- **No.** The skill is useless, and it does harm: it costs tokens in each session, and gives the agent more rules to
+  follow for the same work. Propose to remove it.
+
+[Section 2](#2-does-it-bring-something) answers this. A skill can also be good and never used: this is another question,
+with other scenarios, in section 1.
 
 To test a skill alone, put it in `inputs/harness/.claude/skills/<name>/`. The harness can contain
 nothing else. OpenCode reads this folder too.
@@ -40,23 +46,45 @@ scenario says little about the description: choose a request that needs what the
 To test a skill that only the user can call, write its name in the request:
 `prompt = "/add-month February: train 42.50 on the 12th"`.
 
-## 2. Is the work better with it?
+## 2. Does it bring something?
 
-Write the rubric about the result, as for any scenario. Look for what the skill brings. In the
-scenario `remembers-a-rule`, any agent could write the rule somewhere. With the skill, it is in the
-right folder, and an index leads to it.
+Compare the same work with and without the skill. Change nothing in `inputs/harness/`.
 
-To know what the skill is worth, compare with the same work without it. If the harness contains only this
-skill, use `./hwb run --baseline`, then `./hwb compare --baseline`. Otherwise:
+1. **Ask for the method in the request**, in a few plain words, such as "Work in test-driven development". The agent
+   then tries to follow it in both cases, and the difference is what the skill teaches. Do not name the skill itself.
+   Without these words, you only learn whether the skill makes the agent think of the method.
+2. **Choose work that is hard enough** for the method to matter: several behaviors, a limit, a wrong value. On easy work, any
+   agent succeeds, and the skill looks useless.
+3. **Write one criterion per instruction of the skill**, and at least one about the result. The grades then say which
+   instruction helps. An instruction without a criterion is not measured: say so to the user.
+4. **Run both**, with the same number of runs, at least four each: `./hwb run <scenarios>`, then
+   `./hwb run <scenarios> --without-skill <skill>`.
+5. **Compare** with `./hwb compare --without-skill <skill>`. It leaves out the use of the skill, which is impossible in the
+   second case.
 
-1. Run the scenarios with the skill.
-2. Remove it from `inputs/harness/`, and remove `expected_skills` and `unexpected_skills` from the
-   scenarios.
-3. Run them again, and compare the two reports: the grades, and the tokens.
-4. Put everything back.
+Read each criterion:
 
-If a criterion passes in both cases, it does not show what the skill brings. If they all do, ask
-yourself whether the skill is worth its tokens.
+| With the skill | Without it | What it means |
+| --- | --- | --- |
+| Succeeds | Fails | The instruction teaches something: keep it |
+| Succeeds | Succeeds | The agent knows this already: try to remove the instruction |
+| Fails | Fails | The instruction does not work: rewrite it, or check that the scenario allows success |
+| Fails | Succeeds | The instruction does harm: remove or correct it |
+
+Then conclude on the whole skill:
+
+- **Some criteria are better with it:** propose a shorter skill, without what the agent knows already. Remove one
+  instruction at a time, and run the same scenarios again: the grades must stay the same.
+- **None is better:** the skill brings nothing here. Before you propose to remove it, check that the scenarios are
+  hard enough, and that they cover what the skill is for.
+- **Only the method is better, not the result:** the user decides whether the method has a value of its own, such as
+  a proof that the work is right.
+
+Count the runs where the agent thought of a test, on both sides: the comparison is only fair when they are
+[about as many](realism.md#4-measure-what-is-left).
+
+A difference that `compare` does not call `BETTER` or `WORSE` can be chance. The answer also holds only for the model that
+ran: another one can know less.
 
 ## Reading the results
 

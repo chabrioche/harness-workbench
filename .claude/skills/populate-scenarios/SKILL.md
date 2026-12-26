@@ -8,9 +8,10 @@ description: Writes the scenarios of Harness Workbench in inputs/scenarios/, wit
 A scenario checks one behavior of the harness, in one situation. You propose, and the user decides
 what good work is.
 
-Read how to write a [scenario](references/scenarios.md) and a [rubric](references/rubrics.md) first, and
-follow these rules. The fields of the file are in [the format](references/format.md). If the harness
-contains skills, or must contain some, also read how to [test a skill](references/skills.md). Read the
+Read how to write a [scenario](references/scenarios.md), how to keep it [realistic](references/realism.md)
+and how to write a [rubric](references/rubrics.md) first, and follow these rules. The fields of the file
+are in [the format](references/format.md). If the harness contains skills, or must contain some, also read
+how to [evaluate a skill](references/skills.md). Read the
 [complete example](references/example.md) only if you need a model.
 
 ## 1. Understand
