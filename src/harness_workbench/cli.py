@@ -5,6 +5,7 @@ import hashlib
 import math
 import shutil
 import sys
+import tempfile
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -106,9 +107,18 @@ class Setup:
         self.hidden = protect.hidden_paths(ROOT)
         self.wrap = protect.wrapper(self.hidden)
         protect.check(ROOT, self.hidden)
-        self.version = self.tool.version()
+        # The models that each tool has to know: the agent, the judge and the diagnosis can use different ones.
+        models = {self.settings.tool: {self.settings.main_model, *self.settings.agent_models.values()}}
+        models.setdefault(self.settings.judge_tool, set()).add(self.settings.judge_model)
+        models.setdefault(self.settings.diagnosis_tool, set()).add(self.settings.diagnosis_model)
+        self.versions = {name: TOOLS[name].version() for name in models}
+        self.version = self.versions[self.settings.tool]
         with runner.project(INPUTS, self.tool, self.settings, self.hidden) as copy:
-            found = self.tool.check(copy, self.settings, self.wrap, self.hidden)
+            found = self.tool.check(
+                copy, models.pop(self.settings.tool), self.settings.agent_models, self.wrap, self.hidden)
+        for name, wanted in models.items():
+            with tempfile.TemporaryDirectory() as empty:
+                TOOLS[name].check_account(Path(empty).resolve(), wanted, self.wrap, self.hidden)
         # Without the harness, its problems do not matter.
         self.warnings = [] if baseline else [
             *leaks.warnings(self.tool.HARNESS_FILES, INPUTS / "harness"),
@@ -116,13 +126,17 @@ class Setup:
 
     def show_models(self):
         terminal.title("Models")
-        print(f"  main agent: {self.settings.main_model}")
+        print(f"  main agent: {self.settings.main_model}{self.with_tool(self.settings.tool)}")
         for name, model in self.settings.agent_models.items():
             asked = self.declared[name]
             replaced = f" instead of {asked}" if asked and asked not in ("inherit", model) else ""
             print(f"  {name}: {model}{replaced}")
         judges = f"{self.settings.judge_count} × " if self.settings.judge_count > 1 else ""
-        print(f"  judge: {judges}{self.settings.judge_model}")
+        print(f"  judge: {judges}{self.settings.judge_model}{self.with_tool(self.settings.judge_tool)}")
+
+    def with_tool(self, name):
+        """Names a tool after its model, when there are several."""
+        return f", with {TOOLS[name].NAME}" if len(self.versions) > 1 else ""
 
     def show_warnings(self):
         """The problems of the harness, before anything is spent."""
@@ -150,6 +164,7 @@ def _check(options):
         print(f"  {item.name:<{width}}  {len(item.rubric)} criteria, {terminal.plural(len(item.facts), 'fact')}")
     print()
     setup.show_models()
+    print(f"  diagnosis: {setup.settings.diagnosis_model}{setup.with_tool(setup.settings.diagnosis_tool)}")
     setup.show_warnings()
     setup.show_missing_skills()
     if setup.skills:
@@ -165,7 +180,8 @@ def _check(options):
     ignored = _not_copied(INPUTS / "harness")
     if ignored:
         print(f"\nNot copied from inputs/harness/: {', '.join(ignored)}")
-    print(f"\n{terminal.paint('✓', terminal.GREEN)} Everything is ready, with {setup.tool.NAME} {setup.version}. Next: ./hwb run")
+    tools = " and ".join(f"{TOOLS[name].NAME} {version}" for name, version in setup.versions.items())
+    print(f"\n{terminal.paint('✓', terminal.GREEN)} Everything is ready, with {tools}. Next: ./hwb run")
     return 0
 
 
@@ -263,8 +279,9 @@ def _stopped(options, command, fixed):
 def _same(old, new):
     """The campaign to continue, once it is sure that its other runs would test the same thing."""
     # Each run records the version of its coding tool, which often updates itself.
-    versions = {**new["versions"], **{key: old["versions"][key] for key in ("tool_version", "harness_workbench")}}
-    changes = compare.other_changes(old["versions"], versions, list(old["versions"]["scenarios"]))
+    versions = {**new["versions"], "harness_workbench": old["versions"]["harness_workbench"]}
+    changes = compare.other_changes(compare.same_versions(old["versions"], versions), versions,
+                                    list(old["versions"]["scenarios"]))
     if old["versions"]["harness"] != versions["harness"]:
         changes.insert(0, "the harness")
     if changes:
@@ -523,13 +540,14 @@ def _diagnose(options):
         raise UserError(f"The findings and the harness exceed the limit: about {size // 4:,} tokens.")
 
     terminal.title(f"{terminal.plural(len(findings), 'finding')} of {folder.name}, "
-                   f"{terminal.plural(len(harness), 'file')} of instructions, with {model}")
+                   f"{terminal.plural(len(harness), 'file')} of instructions, with {model}"
+                   f"{setup.with_tool(settings.diagnosis_tool).replace(', with', ' and')}")
     print()
     terminal.costs({"diagnosis": cost.of_diagnosis(cost.recorded(OUTPUTS), model)}, {"diagnosis": 1})
     print("  One call to the model, and a second one if its answer is not valid.\n")
     _agree(options)
     leads, wrong, tokens = diagnose.find(
-        lambda text: setup.tool.ask_judge(told, model, setup.wrap, setup.hidden, text, diagnose.SCHEMA),
+        lambda text: TOOLS[settings.diagnosis_tool].ask_judge(told, model, setup.wrap, setup.hidden, text, diagnose.SCHEMA),
         findings, harness)
     if wrong:
         raise UserError(f"{wrong} Nothing was written. This cost {tokens:,} tokens.")
@@ -624,6 +642,8 @@ def _data(setup):
             "harness_workbench": __version__,
             "tool": setup.tool.NAME,
             "tool_version": setup.version,
+            "judge_tool": TOOLS[settings.judge_tool].NAME,
+            "judge_tool_version": setup.versions[settings.judge_tool],
             "main_model": settings.main_model,
             "agent_models": settings.agent_models,
             "baseline": settings.baseline,

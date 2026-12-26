@@ -179,6 +179,9 @@ client: it sends the request, follows the events and answers.
 The rules for the approvals come before those of the harness, so they never allow what an agent of the
 harness refuses. The harness can allow more for itself, as with the settings of Claude Code.
 
+The agent, the judge and the diagnosis can each use another tool. `check` of the tool that runs the agent
+loads the harness, and `check_account` of the others only verifies the account and the models.
+
 Before anything is spent, `check` and `run` start this server and ask it which agents and models it
 loaded. OpenCode skips an agent whose header it cannot read, without a message on the screen: the script
 reads the reason in its log. A user who is not signed in has no model of their provider, so this finds it
@@ -260,8 +263,8 @@ stays compatible:
 marks the run as not graded. When a trace is too long for the judge, the long outputs are shortened,
 and the cut is visible in the text.
 
-`results.json` contains the SHA-256 fingerprint of the file of the judge, its model and the number
-of judges. `compare` warns when they are not the same.
+`results.json` contains the SHA-256 fingerprint of the file of the judge, its coding tool, its model and the
+number of judges. `compare` warns when they are not the same.
 
 ## Looking for the cause
 
@@ -312,7 +315,8 @@ The tests are in `.github/tests/`. To run them from the root of the clone:
 PYTHONPATH=src python3 -m unittest discover .github/tests
 ```
 
-The automated tests replace Claude Code with a small program that replays recorded output. They run
+The automated tests replace Claude Code with a small program that replays recorded output, and use the
+settings of `.github/tests/example/`, not those of `inputs/`. They run
 in CI on every pull request, and cost nothing. `.github/tests/check_claude_code.py` launches the
 real Claude Code against a local server that plays the part of the model, to check its options after
 an update, without any token. `.github/tests/check_opencode.py` does the same with the real OpenCode,

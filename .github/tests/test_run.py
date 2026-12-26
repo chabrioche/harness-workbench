@@ -26,6 +26,7 @@ class RunTest(unittest.TestCase):
         for name in ("harness", "workspace", "scenarios"):
             shutil.rmtree(self.clone / "inputs" / name)
             shutil.copytree(ROOT / ".github/tests/example" / name, self.clone / "inputs" / name)
+        shutil.copy(ROOT / ".github/tests/example/config.toml", self.clone / "inputs")
         programs = self.base / "bin"
         programs.mkdir()
         shutil.copy(ROOT / ".github/tests/fake_claude.py", programs / "claude")
@@ -73,6 +74,17 @@ class RunTest(unittest.TestCase):
         path = self.clone / "inputs/harness/.claude/agents/reviewer.md"
         path.write_text(path.read_text().replace("name: reviewer", "name: reviewer\nmodel: opus"))
         self.assertIn("reviewer: claude-sonnet-5-6 instead of opus", self.command("check").stdout)
+
+    def test_the_tool_of_the_judge_must_be_ready_too(self):
+        path = self.clone / "inputs/config.toml"
+        path.write_text(path.read_text().replace('[judge]', '[judge]\ntool = "opencode"').replace(
+            'model = "claude-sonnet-5-6"\ncount', 'model = "anthropic/claude-sonnet-5-6"\ncount'))
+        (self.base / "bin/opencode").write_text("#!/bin/sh\necho 1.19.6\n")
+        (self.base / "bin/opencode").chmod(0o755)
+        done = self.command("run", "--yes")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("OpenCode 2 or later is needed", done.stderr)
+        self.assertEqual(self.outputs(), [])
 
     def test_check_refuses_an_account_that_is_not_signed_in(self):
         done = self.command("check", FAKE_AGENT="never-signed-in")

@@ -2,7 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from harness_workbench import UserError, config
+from harness_workbench import ROOT, UserError, config
+from harness_workbench.tools import TOOLS
 
 COMPLETE = """
 runs = 4
@@ -68,6 +69,29 @@ class ConfigTest(unittest.TestCase):
         settings = self.load(text)
         self.assertEqual((settings.tool, settings.judge_model), ("opencode", "anthropic/sonnet"))
         self.assertRefused("`tool` must be one of claude-code, opencode", 'tool = "cursor"\n' + COMPLETE)
+
+    def test_the_judge_and_the_diagnosis_can_use_another_tool(self):
+        text = 'tool = "opencode"\n' + COMPLETE.replace("[judge]", '[judge]\ntool = "claude-code"').replace(
+            "[diagnosis]", '[diagnosis]\ntool = "claude-code"').replace(
+            'default = "sonnet"', 'default = "mistral/flash#high"').replace('reviewer = "opus"', 'reviewer = "mistral/nano"')
+        settings = self.load(text)
+        self.assertEqual((settings.tool, settings.judge_tool, settings.diagnosis_tool),
+                         ("opencode", "claude-code", "claude-code"))
+        self.assertEqual((settings.main_model, settings.judge_model, settings.diagnosis_model),
+                         ("mistral/flash#high", "sonnet", "opus"))
+        # Without its own, each one uses the tool of the agent.
+        settings = self.load()
+        self.assertEqual((settings.judge_tool, settings.diagnosis_tool), ("claude-code", "claude-code"))
+        self.assertRefused("`judge.tool` must be one of", text.replace('[judge]\ntool = "claude-code"', '[judge]\ntool = "x"'))
+        self.assertRefused("`judge.model` is not a Claude model: 'anthropic/claude-sonnet-5-6'",
+                           text.replace('model = "sonnet"', 'model = "anthropic/claude-sonnet-5-6"'))
+
+    def test_the_settings_of_the_repository_are_valid(self):
+        inputs = ROOT / "inputs"
+        agents = TOOLS[config.tool(inputs)].agents(inputs / "harness")
+        settings = config.load(inputs, tuple(agents))
+        self.assertEqual((settings.tool, settings.judge_tool, settings.diagnosis_tool),
+                         ("opencode", "claude-code", "claude-code"))
 
     def test_the_main_agent_gets_the_default_model(self):
         self.assertEqual(self.load().main_model, "sonnet")

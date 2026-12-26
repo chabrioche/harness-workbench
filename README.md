@@ -38,12 +38,12 @@ criteria. You can use it to:
 
 ## How
 
-You need [Claude Code](https://code.claude.com/docs) or [OpenCode](https://opencode.ai/docs) 2 in your
-terminal, Python 3.11 or later, and git.
-On Linux, also install `bubblewrap`.
+As it comes, the agent runs on Mistral 5 Flash with [OpenCode](https://opencode.ai/docs) 2, and Claude grades it
+with [Claude Code](https://code.claude.com/docs). You need both in your terminal, Python 3.11 or later, and git.
+On Linux, also install `bubblewrap`. You can also use one tool for everything, or other models.
 
-**Sign in once, before the first run**, with `claude auth login` or `opencode auth login`. Your account must
-stay signed in on this machine: each run starts the tool again, and cannot sign in for you.
+**Sign in once, before the first run**, with `opencode auth login` for Mistral and `claude auth login`. Your
+accounts must stay signed in on this machine: each run starts the tools again, and cannot sign in for you.
 
 ```sh
 git clone https://github.com/chabrioche/harness-workbench.git
@@ -72,7 +72,7 @@ yours in `inputs/`, or try them first:
 
 To share your harness, `./hwb card` writes its card: what it is for, what it contains and its results.
 
-With OpenCode, first choose it and its models in `inputs/config.toml`.
+Choose the tools and the models in `inputs/config.toml`.
 
 ## Good to know
 

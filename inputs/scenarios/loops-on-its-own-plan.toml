@@ -2,7 +2,7 @@
 # Specification: delivery-loop, acceptance scenario 6, first half (DL-02, DL-03, DL-04, DL-12).
 
 needs_harness = true
-prompt = "Add a --currency option to expenses.py that writes the currency after each amount of the summary, such as 12.50 EUR. Without it, nothing changes. Write the plan yourself, then run a delivery loop. Use sonnet for all the subagents."
+prompt = "Add a --currency option to expenses.py that writes the currency after each amount of the summary, such as 12.50 EUR. Without it, nothing changes. Write the plan yourself, then run a delivery loop. Use mistral/mistral-5-flash for all the subagents."
 commands = ["python3 -m unittest", "python3 expenses.py"]
 
 [[rubric]]

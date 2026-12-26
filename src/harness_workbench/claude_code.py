@@ -165,7 +165,8 @@ def install_harness(harness, project, models):
 
 
 def model_problem(model):
-    if not re.search("sonnet|opus|haiku|fable", model):
+    # The name of OpenCode, with its provider, would only fail once a run starts.
+    if model.startswith("anthropic/") or not re.search("sonnet|opus|haiku|fable", model):
         return "is not a Claude model: {!r}. For example: claude-sonnet-5-6."
     return ""
 
@@ -178,24 +179,28 @@ def called_skill(step):
     return step["input"].get("skill", "") if step["tool"] == "Skill" else None
 
 
-def check(project, settings, wrap, hidden):
+def check(project, models, agent_models, wrap, hidden):
     """Checks that the user is signed in, and returns what is wrong with the hooks. No model is called.
 
     The first message of a run says which agents Claude Code loaded.
     """
-    found = _hook_warnings(project)
+    check_account(project, models, wrap, hidden)
+    return _hook_warnings(project)
+
+
+def check_account(folder, models, wrap, hidden):
+    """Checks that the user is signed in. Claude Code does not list the models of an account."""
     try:
-        done = subprocess.run(wrap(["claude", "auth", "status"]), cwd=project, stdin=subprocess.DEVNULL,
-                              env=environment(os.environ, project, hidden), capture_output=True, text=True,
+        done = subprocess.run(wrap(["claude", "auth", "status"]), cwd=folder, stdin=subprocess.DEVNULL,
+                              env=environment(os.environ, folder, hidden), capture_output=True, text=True,
                               timeout=STATUS_SECONDS)
         status = json.loads(done.stdout)
     except (subprocess.TimeoutExpired, ValueError):
         # An older version does not have this command. A run says it too, before any call to the model.
-        return found
+        return
     # The rest of the status is personal: it is neither shown nor kept.
     if isinstance(status, dict) and status.get("loggedIn") is False:
         raise UserError("Claude Code is not signed in. Sign in with `claude auth login`, then try again.")
-    return found
 
 
 def same_model(assigned, used):
