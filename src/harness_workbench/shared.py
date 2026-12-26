@@ -46,6 +46,14 @@ def copy_files(names, harness, folder):
             shutil.copy(source, target)
 
 
+def remove_skills(folder, places, names):
+    """Removes these skills from a copy of the harness, in all the places where the tool looks for them."""
+    for place in places:
+        for name in names:
+            if (path := Path(folder) / place / name).is_dir():
+                shutil.rmtree(path)
+
+
 def header(text):
     match = re.match(r"---\r?\n(.*?\n)---\s*?(\n|$)", text, re.S)
     return match[1] if match else ""
@@ -114,12 +122,20 @@ def stop(process):
 # The commands
 
 
-def accepted(command, listed, project=""):
-    """Whether the user accepts a command: one of the scenario, one that only reads the project, or a chain of them."""
+def accepted(command, listed, project="", temporary=""):
+    """Whether the user accepts a command: one of the scenario, one that only reads the project, or a chain of them.
+
+    `temporary` is the folder of the temporary files of this run, if it has its own: the agent can delete them.
+    """
     if command.strip() in listed:
         return True
+    if script := re.fullmatch(r"([^\n]*[^\s<])\s*<<\s*(['\"])(\w+)\2[ \t]*\n(.*\n)?\3\s*", command, re.S):
+        # A text between these marks goes to the command as it is. Only a command of the scenario can get one.
+        parts = _parts(script[1])
+        return script[3] not in (script[4] or "").splitlines() and bool(parts) and len(parts) == 1 and _listed(
+            _words(parts[0]) or [], listed)
     parts = _parts(command)
-    return bool(parts) and all(_part_accepted(part, listed, str(project)) for part in parts)
+    return bool(parts) and all(_part_accepted(part, listed, str(project), temporary) for part in parts)
 
 
 def _parts(command):
@@ -161,18 +177,39 @@ def _parts(command):
     return None if quote else [text for text in map(str.strip, [*parts, part]) if text]
 
 
-def _part_accepted(part, listed, project):
+def _words(part):
+    """The words of a command, without what does not change it. None when it cannot be read."""
     try:
         words = shlex.split(part)
-        known = [shlex.split(text) for text in listed]
     except ValueError:
-        return False
+        return None
     # Two ways to ask Python not to write its cache: the command stays the same.
-    if words[0] == "PYTHONDONTWRITEBYTECODE=1":
+    if words[:1] == ["PYTHONDONTWRITEBYTECODE=1"]:
         words = words[1:]
     if words[:1] in (["python3"], ["python"]) and words[1:2] == ["-B"]:
         words = [words[0], *words[2:]]
-    if any(text and words[:len(text)] == text for text in known):
+    return words
+
+
+def _listed(words, listed):
+    return any(text and words[:len(text)] == text for text in map(_words, listed))
+
+
+def _cleans(words, temporary):
+    """Whether a command only deletes files of this run, in its own temporary folder.
+
+    Each path is written in full, without `*`, and resolved: a link in this folder can lead anywhere.
+    """
+    paths = [word for word in words[1:] if not re.fullmatch("-[rRf]+", word)]
+    return bool(temporary and words[:1] == ["rm"] and paths) and all(
+        path.startswith("/") and not re.search(r"[*?\[]", path)
+        and Path(temporary).resolve() in Path(path).resolve().parents for path in paths)
+
+
+def _part_accepted(part, listed, project, temporary):
+    if (words := _words(part)) is None:
+        return False
+    if _listed(words, listed) or _cleans(words, temporary):
         return True
     if words in (["python3", "--version"], ["python", "--version"]):
         return True

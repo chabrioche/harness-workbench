@@ -86,7 +86,12 @@ def main():
             shutil.copytree(ROOT / ".github/tests/example" / name, clone / "inputs" / name)
         shutil.copy(ROOT / ".github/tests/example/config.toml", clone / "inputs")
         (home / ".claude/agents").mkdir(parents=True)
-        (home / ".claude/CLAUDE.md").write_text("PERSONAL_INSTRUCTIONS")
+        (home / ".claude/rules").mkdir()
+        for file in (".claude/CLAUDE.md", ".claude/rules/mine.md", "CLAUDE.md"):
+            (home / file).write_text("PERSONAL_INSTRUCTIONS")
+        (home / ".claude/agents/other.md").write_text("---\nname: other\ndescription: PERSONAL_INSTRUCTIONS\n---\nx\n")
+        (home / ".claude/skills/other").mkdir(parents=True)
+        (home / ".claude/skills/other/SKILL.md").write_text("---\nname: other\ndescription: PERSONAL_INSTRUCTIONS\n---\nx\n")
         (clone / "CLAUDE.md").write_text("CLONE_INSTRUCTIONS")
         path = clone / "inputs/scenarios/answers-a-question.toml"
         path.write_text(path.read_text().replace("[[rubric]]", 'commands = ["python3 -m unittest"]\n\n[[rubric]]', 1))
@@ -94,7 +99,7 @@ def main():
         skill = clone / "inputs/harness/.claude/skills/add-month/SKILL.md"
         skill.write_text(skill.read_text().replace("name: add-month", "name: add-month\nallowed-tools: Bash(ls *)\nmodel: opus"))
         config = clone / "inputs/config.toml"
-        config.write_text(config.read_text().replace('# reviewer = "claude-opus-5-6"', 'reviewer = "claude-opus-5-6"'))
+        config.write_text('project_folder = "~/Projects/shop"\n' + config.read_text().replace('# reviewer = "claude-opus-5-6"', 'reviewer = "claude-opus-5-6"'))
         env = {"PATH": os.environ["PATH"], "HOME": str(home), "NO_PROXY": "127.0.0.1",
                "ANTHROPIC_API_KEY": "no-real-key", "IS_SANDBOX": "1",
                "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{server.server_port}"}
@@ -141,6 +146,7 @@ def main():
         "the run is graded": run["status"] == "success",
         "the harness is loaded": "two agents help you" in agent,
         "nothing personal is loaded": "PERSONAL_INSTRUCTIONS" not in json.dumps(requests),
+        "the project is below the home folder": "home/Projects/shop" in json.dumps(requests),
         "the instructions of the clone are not loaded": "CLONE_INSTRUCTIONS" not in json.dumps(requests),
         "the listed command is accepted": not outputs[1]["error"],
         "the other command is refused": outputs[2]["error"] and "refused" in outputs[2]["output"],

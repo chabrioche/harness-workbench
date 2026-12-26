@@ -216,6 +216,9 @@ class _Server:
 
     def __enter__(self):
         self.home = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        # OpenCode tells the agent to put its temporary files there. The runs must not see those of each other.
+        self.temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.variables["TMPDIR"] = str(Path(self.temporary.name).resolve())
         self.log = tempfile.TemporaryFile("w+")
         home = Path(self.home.name).resolve()
         self.config = home / ".config/opencode/opencode.json"
@@ -250,6 +253,7 @@ class _Server:
         stop(self.process)
         self.log.close()
         self.home.cleanup()
+        self.temporary.cleanup()
 
     def _wait(self):
         end = time.monotonic() + START_SECONDS
@@ -514,6 +518,7 @@ class _Run:
 
     def follow(self, server, session, prompt, deadline):
         self.server, self.main, self.project = server, session, server.folder
+        self.temporary = server.variables["TMPDIR"]
         self.agents[session] = "main"
         ended = False
         try:
@@ -762,8 +767,12 @@ class _Run:
 
     def agrees(self, request):
         action, resources = request["action"], request["resources"]
+        if action == "external_directory":
+            # Resolved, because a link in the temporary folder can lead anywhere.
+            return bool(resources) and all(
+                Path(path.rstrip("*")).resolve().is_relative_to(self.temporary) for path in resources)
         return action in ("read", "skill") or action == "shell" and bool(resources) and all(
-            accepted(command, self.commands, self.project) for command in resources)
+            accepted(command, self.commands, self.project, self.temporary) for command in resources)
 
     def refuse(self):
         """Sends the refusals, once the requests that came with them are accepted.

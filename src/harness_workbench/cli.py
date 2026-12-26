@@ -14,7 +14,7 @@ from . import (
     INPUTS, OUTPUTS, ROOT, UserError, __version__, card, compare, config, cost, diagnose, judge, leaks,
     protect, report, runner, scenario, terminal,
 )
-from .shared import PERSONAL_FILES
+from .shared import PERSONAL_FILES, remove_skills
 from .tools import TOOLS
 
 # After this many unusable runs in a row, the setup needs the user.
@@ -43,12 +43,14 @@ def _parser():
     run = commands.add_parser("run", help="run the agent, grade the runs and write the report")
     run.add_argument("--baseline", action="store_true",
                      help="run without the harness, to see what the harness brings")
+    run.add_argument("--without-skill", action="append", metavar="skill",
+                     help="run with the harness, except this skill, to see what it brings. Can be repeated")
     run.set_defaults(action=_run)
 
     page = commands.add_parser("card", help="run the scenarios, then write the card of the harness")
     page.add_argument("--from", dest="source", nargs="?", const="", metavar="campaign",
                       help="run nothing: use a finished campaign of outputs/ (default: the latest)")
-    page.set_defaults(action=_card, resume=None, baseline=False)
+    page.set_defaults(action=_card, resume=None, baseline=False, without_skill=None)
 
     for command in (run, page):
         command.add_argument("scenarios", nargs="*", help="names of scenarios (default: all)")
@@ -67,6 +69,8 @@ def _parser():
     comparison.add_argument("after", nargs="?", help="folder in outputs/ (default: the latest)")
     comparison.add_argument("--baseline", action="store_true",
                             help="compare a campaign (default: the latest) with the runs without the harness")
+    comparison.add_argument("--without-skill", action="append", metavar="skill",
+                            help="compare a campaign (default: the latest) with the runs without this skill")
     comparison.set_defaults(action=_compare)
 
     diagnosis = commands.add_parser("diagnose", help="look for the instruction behind each finding")
@@ -96,7 +100,7 @@ def _parser():
 class Setup:
     """What every command needs, checked before any model is called."""
 
-    def __init__(self, names=(), baseline=False, **options):
+    def __init__(self, names=(), baseline=False, without_skills=(), **options):
         self.tool = TOOLS[config.tool(INPUTS)]
         self.declared = self.tool.agents(INPUTS / "harness")
         self.settings = config.load(INPUTS, tuple(self.declared), **options)
@@ -108,8 +112,11 @@ class Setup:
             self.scenarios = [item.without_skills() for item in self.scenarios if not item.needs_harness]
             if not self.scenarios:
                 raise UserError(f"These scenarios need the harness: {', '.join(self.needs_harness)}.")
+        if without_skills:
+            self.leave_out(tuple(sorted(set(without_skills))))
         self.hidden = protect.hidden_paths(ROOT)
-        self.wrap = protect.wrapper(self.hidden)
+        above = protect.personal_paths(self.settings.project_folder) if self.settings.project_folder else []
+        self.wrap = protect.wrapper([*self.hidden, *above])
         protect.check(ROOT, self.hidden)
         # The models that each tool has to know: the agent, the judge and the diagnosis can use different ones.
         models = {self.settings.tool: {self.settings.main_model, *self.settings.agent_models.values()}}
@@ -127,6 +134,32 @@ class Setup:
         self.warnings = [] if baseline else [
             *leaks.warnings(self.tool.HARNESS_FILES, INPUTS / "harness"),
             *self.tool.warnings(INPUTS / "harness"), *found]
+
+    def leave_out(self, names):
+        """Prepares runs without some skills of the harness."""
+        if self.settings.baseline:
+            raise UserError("--baseline already removes every skill. Remove --without-skill.")
+        if unknown := [name for name in names if name not in self.skills]:
+            raise UserError(f"There is no skill named {', '.join(unknown)} in inputs/harness/. "
+                            f"Available: {', '.join(self.skills) or 'none'}.")
+        called = {f"/{name}" for skill in names for name in (skill, self.skills[skill]["name"])}
+        if calls := [item.name for item in self.scenarios if item.prompt.split(maxsplit=1)[0] in called]:
+            raise UserError(f"These scenarios call the skill by its name, and make no sense without it: {', '.join(calls)}.")
+        self.settings = replace(self.settings, without_skills=names)
+        self.scenarios = [item.without_skills(names) for item in self.scenarios]
+        self.skills = {name: skill for name, skill in self.skills.items() if name not in names}
+
+    def show_left_out(self):
+        """What still speaks of the skills that were removed: the agent can look for them."""
+        with tempfile.TemporaryDirectory() as copy:
+            self.tool.copy_harness(INPUTS / "harness", copy)
+            remove_skills(copy, self.tool.SKILLS, self.settings.without_skills)
+            for name in self.settings.without_skills:
+                found = [path.relative_to(copy).as_posix() for path in sorted(Path(copy).rglob("*"))
+                         if path.is_file() and name.encode() in path.read_bytes()]
+                if found:
+                    print(terminal.paint(f"  {name} is removed, but the harness still names it in: {', '.join(found)}.",
+                                         terminal.YELLOW))
 
     def show_models(self):
         terminal.title("Models")
@@ -203,9 +236,9 @@ def _not_copied(harness):
 
 
 def _run(options):
-    folder, old = _stopped(options, "run", ("scenarios", "runs", "target", "model", "judges", "baseline"))
-    setup = Setup(options.scenarios, baseline=options.baseline, runs=options.runs, target=options.target, budget=options.budget,
-                  model=options.model, judges=options.judges, token_limit=options.token_limit,
+    folder, old = _stopped(options, "run", ("scenarios", "runs", "target", "model", "judges", "baseline", "without_skill"))
+    setup = Setup(options.scenarios, baseline=options.baseline, without_skills=options.without_skill or (),
+                  runs=options.runs, target=options.target, budget=options.budget, model=options.model, judges=options.judges, token_limit=options.token_limit,
                   judge_token_limit=options.judge_token_limit)
     settings = setup.settings
     total = settings.runs * len(setup.scenarios)
@@ -213,7 +246,9 @@ def _run(options):
     low, _ = report.interval(settings.runs, settings.runs)
     terminal.title(f"{terminal.plural(len(setup.scenarios), 'scenario')} × "
                    f"{terminal.plural(settings.runs, 'run')} = {terminal.plural(total, 'run')}"
-                   + (", without the harness" if settings.baseline else ""))
+                   + (", without the harness" if settings.baseline else "")
+                   + (f", without {', '.join(settings.without_skills)}" if settings.without_skills else ""))
+    setup.show_left_out()
     if settings.baseline and setup.needs_harness:
         print(f"  Not run, because they need the harness: {', '.join(setup.needs_harness)}.")
     print(f"  If they all succeed, {terminal.plural(settings.runs, 'run')} can prove a success rate of "
@@ -229,7 +264,7 @@ def _run(options):
     data = _data(setup)
     data["options"] = {"scenarios": [item.name for item in setup.scenarios], "runs": settings.runs,
                        "target": settings.target, "model": options.model, "judges": settings.judge_count,
-                       "baseline": settings.baseline}
+                       "baseline": settings.baseline, "without_skill": list(settings.without_skills)}
     if old:
         data = _same(old, data)
     before = {}
@@ -244,6 +279,7 @@ def _run(options):
             (folder / "harness").mkdir(exist_ok=True)
         elif not old:
             setup.tool.copy_harness(INPUTS / "harness", folder / "harness")
+            remove_skills(folder / "harness", setup.tool.SKILLS, settings.without_skills)
 
     def one(folder, name, number, limit, progress):
         item = next(item for item in setup.scenarios if item.name == name)
@@ -265,7 +301,7 @@ def _stopped(options, command, fixed):
     if options.resume is None:
         return None, None
     if given := [name for name in fixed if getattr(options, name)]:
-        names = ", ".join(name if name in ("scenarios", "results") else f"--{name}" for name in given)
+        names = ", ".join(name if name in ("scenarios", "results") else f"--{name.replace('_', '-')}" for name in given)
         raise UserError(f"A campaign continues with its own options. Remove: {names}.")
     if not options.resume and not _recorded():
         raise UserError("There is no campaign to continue.")
@@ -424,7 +460,8 @@ def _judge(options):
     setup = Setup(judges=options.judges, judge_token_limit=options.token_limit)
     settings = setup.settings
     # The runs are graded with the rubric of today: this is how a rubric is improved.
-    known = {item.name: item.without_skills() if old["versions"].get("baseline") else item
+    left_out = None if old["versions"].get("baseline") else old["versions"].get("without_skills", [])
+    known = {item.name: item.without_skills(left_out)
              for item in setup.scenarios}
     if missing := sorted({run["scenario"] for run in old["runs"]} - set(known)):
         raise UserError(f"These scenarios no longer exist: {', '.join(missing)}.")
@@ -441,6 +478,7 @@ def _judge(options):
     for name in ("main_model", "agent_models", "tool", "tool_version", "harness", "workspace"):
         data["versions"][name] = old["versions"][name]
     data["versions"]["baseline"] = old["versions"].get("baseline", False)
+    data["versions"]["without_skills"] = old["versions"].get("without_skills", [])
     data["options"] = {"results": source.name, "judges": settings.judge_count}
     if stopped:
         data = _same(stopped, data)
@@ -474,16 +512,21 @@ def _judge(options):
 
 def _compare(options):
     recorded = _with_harness()
-    if options.baseline:
+    if options.baseline and options.without_skill:
+        raise UserError("Choose --baseline or --without-skill: each one compares with other runs.")
+    if options.baseline or options.without_skill:
+        skills = sorted(set(options.without_skill or ()))
+        option = " ".join(f"--without-skill {name}" for name in skills) or "--baseline"
         if options.after:
-            raise UserError("With --baseline, name one campaign only: the one with the harness.")
+            raise UserError(f"With {option.split()[0]}, name one campaign only: the one with the harness.")
         if not recorded:
             raise UserError("There is no campaign with the harness to compare.")
         after = _campaign(options.before) if options.before else recorded[-1]
-        found = compare.find_baseline(_baselines(), report.read(after))
+        found = compare.find_baseline(_partial(), report.read(after), skills)
         if not found:
-            raise UserError(f"No finished run without the harness matches {after.name}: same scenarios, project, "
-                            "models and judge. Start with ./hwb run --baseline.")
+            raise UserError(f"No finished run without {' and '.join(skills) or 'the harness'} matches {after.name}: same "
+                            f"scenarios, project, {'harness, ' if skills else ''}models and judge. "
+                            f"Start with ./hwb run {option}.")
         before = found[0]
     else:
         if len(recorded) < 2 and not options.after:
@@ -517,6 +560,8 @@ def _card(options):
     data = report.read(folder)
     if data["versions"].get("baseline"):
         raise UserError(f"{folder.name} ran without the harness: it has no card.")
+    if data["versions"].get("without_skills"):
+        raise UserError(f"{folder.name} ran without a part of the harness: it has no card.")
     if data["stopped"]:
         command = "judge" if "graded_again_from" in data else "run"
         raise UserError(f"No card was written, because {folder.name} is not finished. Finish it with "
@@ -524,7 +569,7 @@ def _card(options):
     if not (folder / "harness").is_dir():
         raise UserError(f"{folder.name} has no copy of its harness.")
     path = folder / "harness-card.md"
-    baseline = compare.find_baseline(_baselines(), data)
+    baseline = compare.find_baseline(_partial(), data)
     path.write_text(card.write_markdown(told, folder, data, baseline), encoding="utf-8")
     print(f"Card:   {terminal.paint(str(path.relative_to(ROOT)), terminal.BOLD)}")
     if missing := card.missing(told):
@@ -581,20 +626,20 @@ def _recorded():
 
 
 def _with_harness():
-    """The campaigns that tested a harness. A baseline is only taken when it is named, or for a comparison."""
-    baselines = [folder for folder, _ in _baselines()]
-    return [folder for folder in _recorded() if folder not in baselines]
+    """The campaigns that tested the whole harness. The others are only taken when they are named, or for a comparison."""
+    partial = [folder for folder, _ in _partial()]
+    return [folder for folder in _recorded() if folder not in partial]
 
 
-def _baselines():
-    """The campaigns without the harness, with their content. A file that cannot be read is left out."""
+def _partial():
+    """The campaigns without the harness or without a skill, with their content. A file that cannot be read is left out."""
     found = []
     for folder in _recorded():
         try:
             data = report.read(folder)
         except (OSError, ValueError, KeyError):
             continue
-        if data["versions"].get("baseline"):
+        if data["versions"].get("baseline") or data["versions"].get("without_skills"):
             found.append((folder, data))
     return found
 
@@ -646,13 +691,14 @@ def _new_folder():
             folder, number = OUTPUTS / f"{name}-{number}", number + 1
 
 
+def _fingerprint(path):
+    files = protect.fingerprints([path])
+    text = "".join(f"{Path(file).relative_to(ROOT)} {files[file]}\n" for file in sorted(files))
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
 def _data(setup):
     settings = setup.settings
-
-    def fingerprint(path):
-        files = protect.fingerprints([path])
-        text = "".join(f"{Path(file).relative_to(ROOT)} {files[file]}\n" for file in sorted(files))
-        return hashlib.sha256(text.encode()).hexdigest()
 
     return {
         "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -666,13 +712,14 @@ def _data(setup):
             "main_model": settings.main_model,
             "agent_models": settings.agent_models,
             "baseline": settings.baseline,
+            "without_skills": list(settings.without_skills),
             "judge_model": settings.judge_model,
             "judge_count": settings.judge_count,
             # The script adds its own instructions to those of the file.
-            "judge": hashlib.sha256((fingerprint(settings.judge_file) + judge.FORMAT).encode()).hexdigest(),
-            "harness": "" if settings.baseline else fingerprint(INPUTS / "harness"),
-            "workspace": fingerprint(INPUTS / "workspace"),
-            "scenarios": {s.name: fingerprint(INPUTS / f"scenarios/{s.name}.toml") for s in setup.scenarios},
+            "judge": hashlib.sha256((_fingerprint(settings.judge_file) + judge.FORMAT).encode()).hexdigest(),
+            "harness": "" if settings.baseline else _fingerprint(INPUTS / "harness"),
+            "workspace": _workspace(settings.project_folder),
+            "scenarios": {s.name: _fingerprint(INPUTS / f"scenarios/{s.name}.toml") for s in setup.scenarios},
         },
         "needs_harness": setup.needs_harness,
         "prompts": {item.name: item.request for item in setup.scenarios},
@@ -680,6 +727,13 @@ def _data(setup):
         "scenarios": {},
         "runs": [],
     }
+
+
+def _workspace(folder):
+    """The version of the project. The agent sees the path of its folder, so another path is another version."""
+    content = _fingerprint(INPUTS / "workspace")
+    # Without a folder of its own, it stays the version of the campaigns made before this setting.
+    return hashlib.sha256((content + folder).encode()).hexdigest() if folder else content
 
 
 def _finish(folder, data, target):

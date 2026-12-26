@@ -43,6 +43,11 @@ criteria. The report then tells you how often your agent succeeds, and what went
     <td><b>Build a harness from a spec</b></td>
     <td>Write the scenarios first, then add instructions until your agent passes them. This is test-driven development, applied to agents. You can also build a single agent or a single skill this way.</td>
   </tr>
+  <tr>
+    <td width="80"><img alt="" src="docs/images/use-skill.svg" width="80"></td>
+    <td><b>Know what a skill is worth</b></td>
+    <td>Run the same scenarios with and without it, using <code>./hwb run --without-skill &lt;skill&gt;</code>, then <code>./hwb compare --without-skill &lt;skill&gt;</code>. You see whether the results are better, and what the skill costs in tokens.</td>
+  </tr>
 </table>
 
 ## How

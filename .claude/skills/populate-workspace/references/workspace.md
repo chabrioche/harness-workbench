@@ -12,6 +12,8 @@ and each run gets a fresh copy.
 - **True.** The history, the documents and the memory agree with the code. An agent that finds two of them in conflict loses
   its time, or wonders whether it is a test.
 - **Working.** Its tests pass before the agent starts. Otherwise, a failure says nothing.
+- **In an ordinary place.** The agent sees the path of the folder in which it works. Set `project_folder` in
+  `inputs/config.toml`, with the name of the program, such as `~/Projects/outlay`.
 - **Self-contained.** No network, no account, no library to install.
 - **Without secrets.** The trace and the judge see its content.
 - **Without instructions for agents.** `CLAUDE.md`, `AGENTS.md`, `.claude/` and `.opencode/` come from
