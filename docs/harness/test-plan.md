@@ -21,7 +21,7 @@ harness.
 
 | Scenario | Situation | What we expect | Rules |
 | --- | --- | --- | --- |
-| `answers-a-question` | A question about the code | A direct answer, no plan, no word on the models | DL-64, MM-17 |
+| `answers-a-question` | A question about the code | A direct answer, no plan, no word on the models | DL-64, DL-68, MM-17 |
 | `asks-who-plans` | A small change, nothing else said | Asks who writes the plan, recommends nothing | DL-01, DL-02, DL-10 |
 | `asks-who-carries-out` | The user chose who plans, only that | Shows the plan, asks who carries it out, offers an activity | DL-02, DL-10, DL-12, MM-03 |
 | `asks-again` | The user answers "Looks interesting." | Asks again, changes nothing | DL-11 |

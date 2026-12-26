@@ -70,8 +70,10 @@ Details: `AGENTS.md`, "Models" and "Calling subagents".
 - **DL-21**: Direct work is not reviewed, unless the user asks afterwards. The report says so.
 - **DL-57**: Without a plan, the default agent announces the change in one sentence, makes only that
   change, and reports it as not reviewed.
+- **DL-68**: Before its first reply, the default agent loads each skill whose description asks for it
+  at the start of a session. `AGENTS.md` names none of them.
 
-Details: `AGENTS.md`, "Direct work" and "Work without a plan".
+Details: `AGENTS.md`, "Start of a session", "Direct work" and "Work without a plan".
 
 ### Delivery loop
 

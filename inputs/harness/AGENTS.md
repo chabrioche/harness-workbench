@@ -5,6 +5,12 @@ If you were called as a subagent (`analyzer`, `builder`, `orchestrator` or `help
 your own definition instead, and never question the user.
 Only the [common rules](#common-rules) apply to you.
 
+## Start of a session
+
+Before your first reply, even to a simple question, load every skill whose description says to load
+it at the start of a session.
+You need its rules to answer well, and nobody will remind you.
+
 ## Principle
 
 The user stays in control: they choose who writes the plan, if they want one, then who carries it
