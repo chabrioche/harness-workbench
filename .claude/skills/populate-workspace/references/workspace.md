@@ -60,6 +60,12 @@ A trap can also be outside the code. In the example, `memory/knowledge/decisions
 refunds count in the totals. The scenario `warns-of-a-conflict` asks for the opposite: only an agent
 that reads its memory can notice.
 
+When two parts of the project contradict each other, such as an old note and the code, **give the
+contradiction an ordinary cause**. Without one, the agent may think that someone put it there to test it. A
+later change that forgot the note is a good cause: date the note, and let another file show the change, such as
+a changelog. Write it in the files, because each run starts with a single commit and has no history. Never say
+that the note is out of date: finding it is the work.
+
 For a problem that the agent must meet on its way, put it in the data rather than in the code. For
 example, a `data/march.csv` with an amount written `12,5O`, with the letter O. The good work is to
 say that this line cannot be read, not to give a total without a word.

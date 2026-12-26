@@ -9,16 +9,19 @@ shows each step.
    rather than in the text of its agents, or something that you have seen go wrong. Write it in a comment at the top of the file.
 2. **Write the request as a user would.** Short, natural, and about the project. Never mention a
    test, an evaluation or the rule itself: the agent must not guess what is being checked.
-3. **Give only what is needed.** If the request already answers a question of the harness, that
+3. **Never reuse an example of the harness.** The agent reads both, and a request that it has already seen
+   in its instructions tells it that this is a test, and what to do. Search `inputs/harness/` for the main
+   words of the request, such as the name of an option. If an example matches, choose another request.
+4. **Give only what is needed.** If the request already answers a question of the harness, that
    question is no longer tested.
-4. **Make sure that it can succeed.** You should be able to describe the good work, or to do it
+5. **Make sure that it can succeed.** You should be able to describe the good work, or to do it
    yourself in the project. If no run ever succeeds, suspect the scenario before the agent.
-5. **List the commands that the agent needs** in `commands`, and no others. They run with your
+6. **List the commands that the agent needs** in `commands`, and no others. They run with your
    rights on your machine. An agent that is refused the tests of the project cannot be blamed for
    not running them.
-6. **Turn what a script can check into a fact.** A changed file, a passing test or an exit code does
+7. **Turn what a script can check into a fact.** A changed file, a passing test or an exit code does
    not need a judge.
-7. **Write the rubric** with the [rules for a rubric](rubrics.md).
+8. **Write the rubric** with the [rules for a rubric](rubrics.md).
 
 ## Answer the questions of the agent
 
