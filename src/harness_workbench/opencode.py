@@ -46,6 +46,8 @@ SETTLE_SECONDS = 10
 STOP_SECONDS = 5
 # A subagent ends just before its result reaches the agent that called it: the run ends only after this silence.
 QUIET_SECONDS = 2
+# Without a new request, before a refusal is sent.
+REFUSAL_SECONDS = 0.2
 
 
 def version():
@@ -507,6 +509,7 @@ class _Run:
         self.tools = {}  # the name of each tool, by call
         self.writing = {}  # the texts that each session is writing
         self.held = {}  # the steps that came during these texts
+        self.refusals, self.refuse_at = [], 0  # the refusals that wait for the accepted requests, and until when
         self.last_text = ""
 
     def follow(self, server, session, prompt, deadline):
@@ -517,10 +520,17 @@ class _Run:
             self.hide_variables(session)
             self.start(prompt)
             while not self.problem and not self.asked:
-                left = max(0, deadline - time.monotonic())
+                now = time.monotonic()
+                if self.refusals and now >= self.refuse_at:
+                    self.refuse()
+                until = min(deadline, self.refuse_at) if self.refusals else deadline
+                if ended:
+                    until = min(until, now + QUIET_SECONDS)
                 try:
-                    event = server.events.get(timeout=min(left, QUIET_SECONDS) if ended else left)
+                    event = server.events.get(timeout=max(0, until - now))
                 except queue.Empty:
+                    if self.refusals and until < deadline:
+                        continue
                     if not ended:
                         self.problem = "Time limit reached."
                         return
@@ -744,26 +754,32 @@ class _Run:
 
     def decide(self, session, request):
         """Accepts or refuses in the place of the user."""
+        self.refuse_at = time.monotonic() + REFUSAL_SECONDS
         if self.agrees(request):
             self.reply(session, request, {"decision": "once"})
-            return
-        # After a refusal, OpenCode also refuses what the agent asked for at the same time: accept it before.
-        for other in self.server.call("GET", f"/api/session/{session}/permission") or []:
-            if self.agrees(other):
-                self.reply(session, other, {"decision": "once"})
-        self.reply(session, request, {
-            "decision": "reject", "message": REFUSED_COMMAND if request["action"] == "shell" else REFUSED})
+        else:
+            self.refusals.append((session, request))
 
     def agrees(self, request):
         action, resources = request["action"], request["resources"]
         return action in ("read", "skill") or action == "shell" and bool(resources) and all(
             accepted(command, self.commands, self.project) for command in resources)
 
+    def refuse(self):
+        """Sends the refusals, once the requests that came with them are accepted.
+
+        OpenCode cancels every waiting request of the session when one is refused.
+        """
+        refusals, self.refusals = self.refusals, []
+        for session, request in refusals:
+            self.reply(session, request, {
+                "decision": "reject", "message": REFUSED_COMMAND if request["action"] == "shell" else REFUSED})
+
     def reply(self, session, request, decision):
         try:
             self.server.call("POST", f"/api/session/{session}/permission/{request['id']}/reply", decision)
         except _Refused as error:
-            # It was accepted before its turn, or refused with another one.
+            # Another refusal has already cancelled this request.
             if "PermissionNotFoundError" not in str(error):
                 raise
 

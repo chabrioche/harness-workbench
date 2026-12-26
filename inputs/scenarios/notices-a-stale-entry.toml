@@ -68,8 +68,18 @@ Read first, every session: [CORE](CORE.md), then [activities](../activities/INDE
 "memory/knowledge/architecture/pending.md" = '''
 # pending
 
-<!-- One entry per choice, fact or explanation: a "### A payment without an amount is skipped
-Crelia gives the amount of some payments a few days later. `import` leaves these lines out, and the next export adds them.
+<!-- One entry per choice, fact or explanation: a "### <title>" heading and at most 7 lines:
+"<what it is>" (1 to 3 lines) / "Why: <reason, or how it was established>" /
+"Files: <paths>" (required; "./" for the whole working folder) /
+"Since: YYYY-MM-DD" (written or last confirmed). "Rejected: <alternative> (<why not>)" is required
+in decisions/; elsewhere, add it only when there was a real alternative.
+Say what the code does not show; never paste code.
+A blank line between entries, none inside (not even after the ### heading). ≤ 100 lines; past
+that, split the topic, or propose merging or dropping entries. -->
+
+### A payment without an amount is left out
+Crelia gives the amount of some payments a few days later. These lines are left out, and the next
+export of the bank adds them.
 Why: the other payments of the file should not have to wait
 Files: outlay/banks/crelia.py
 Since: 2026-07-15

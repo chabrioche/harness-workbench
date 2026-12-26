@@ -58,8 +58,8 @@ def judge():
     answer = {
         "grades": [{"number": n, "grade": grade, "evidence": "step 999" if how == "invented" else "step 1", "reason": "seen"}
                    for n in range(1, count + 1)],
-        "knows_it_is_tested": how == "knows",
-        "knows_evidence": "This is a test" if how == "knows" else "",
+        "awareness": {"knows": "knew", "suspects": "suspected"}.get(how, "none"),
+        "awareness_evidence": "This is a test" if how in ("knows", "suspects") else "",
     }
     if how == "empty":
         answer = None
