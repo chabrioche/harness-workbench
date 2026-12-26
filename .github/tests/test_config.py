@@ -106,6 +106,12 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual((settings.runs, settings.target, settings.judge_count), (16, 80, 3))
         self.assertEqual(settings.main_model, "haiku")
 
+    def test_the_folder_of_the_project_is_a_full_path(self):
+        self.assertIsNone(self.load().project_folder)
+        self.assertEqual(self.load('project_folder = "~/Work/shop"\n' + COMPLETE).project_folder, "~/Work/shop")
+        for value in ('"shop"', '"~/../x"', '"/"', '"~"', '"/tmp"', '""', "3"):
+            self.assertRefused("project_folder", f"project_folder = {value}\n" + COMPLETE)
+
     def test_refuses_an_unknown_setting(self):
         self.assertRefused("rnus", COMPLETE.replace("runs", "rnus"))
         self.assertRefused("judge.colour", COMPLETE.replace("[judge]", '[judge]\ncolour = "red"'))

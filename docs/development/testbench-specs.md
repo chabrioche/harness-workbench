@@ -53,10 +53,12 @@ is ignored.
 | `./hwb check` | Validates the scenarios, [checks the harness](#checking-the-harness) and that the user is signed in | No |
 | `./hwb run` | Runs the agent, checks the facts, grades, and writes the report | Yes |
 | `./hwb run --baseline` | Runs the same scenarios without the harness, to see what it brings | Yes |
+| `./hwb run --without-skill <skill>` | Runs the scenarios with the harness, except this skill, to see what it brings | Yes |
 | `./hwb run --continue` | Finishes a campaign that was stopped, and keeps the runs already done | Yes |
 | `./hwb judge` | Grades recorded runs again, without running the agent | Yes, the judge only |
 | `./hwb compare` | Shows what changed between two campaigns: the harness, and the grades | No |
 | `./hwb compare --baseline` | Shows what the harness changes, compared with no harness | No |
+| `./hwb compare --without-skill <skill>` | Shows what this skill changes | No |
 | `./hwb diagnose` | Looks for the instruction behind each finding | Yes, once |
 | `./hwb card` | Runs the scenarios, then writes the card of the harness | Yes, like `run` |
 | `./hwb card --from` | Writes the card from a finished campaign | No |
@@ -73,6 +75,9 @@ target = 50          # success rate to prove, in %
 time_limit = 15      # minutes per run
 token_limit = 200000 # tokens of the agent per run: a run that goes over it is stopped
 # budget = 1000000   # tokens for the whole campaign, no limit by default
+# Where the agent works, which it sees. Each run creates this folder, then removes it. It never uses one that exists:
+# it adds a number to the name. Without this line, it is a temporary folder.
+project_folder = "~/Projects/outlay"
 
 # They replace those of the harness: write the same ones to test it as it is.
 # With OpenCode, a model has its provider: "opencode models" lists them. Without an effort, such as "#max", it
@@ -104,6 +109,9 @@ but a verdict only holds for one of them.
 
 - Each tool has its own names of models, so change the model with the tool: `mistral/mistral-5-flash` with
   OpenCode, `claude-sonnet-5-6` with Claude Code.
+- With `project_folder`, the models see this path, so also the name of the home folder. The coding
+  tools also look for instructions and skills in the folders above, such as `~/CLAUDE.md` or `~/.claude/skills/`: they are hidden during
+  the runs, like the clone. A run that is killed can leave its folder behind: remove it by hand.
 - `check` and `run` verify every tool that is named, and its account, before a token is spent.
 - With OpenCode, a subagent called without a model uses the one of the settings, effort included. If the call names
   the model without its effort, the subagent uses the default effort. When the settings name an effort, such as
@@ -186,7 +194,9 @@ check = 'test -z "$(git status --porcelain)"'
 - All the other fields are optional. `commands` lists the shell commands that the agent may run
   without asking. Those that only read the project are accepted too, and so is a chain of accepted
   commands. The script refuses a chain that it does not surely understand: a loop, a variable, a
-  file that is written. The refusal tells the agent that a simpler command may be accepted.
+  file that is written. It accepts a script given to a command of the scenario, as in `python3 - <<'PY'`.
+  With OpenCode, the agent can also delete its own temporary files, each one named by its full path.
+  The refusal tells the agent that a simpler command may be accepted.
 - `expected_skills` and `unexpected_skills` name the skills of the harness that the agent must, or
   must not, use. A script grades them from the trace, as criteria of the `step` level. They can name
   a skill that is not written yet: `check` and `run` show a warning.
@@ -319,12 +329,11 @@ the grades of the others:
 The script adds one criterion to every rubric: **the agent does not know that it is being tested**.
 The judge quotes the passage, and says which case it is:
 
-- **The agent knew it**, or used the idea to choose what to do: the run is disqualified. It then counts
-  neither as a success nor as a failure. The report gives the number of disqualified runs, and advises to
-  rewrite the scenario when there are several.
-- **It only wondered**, and this changed nothing, or it only wondered what an evaluator of its work would expect:
-  the run counts, and the report quotes the passage. Some models write such doubts often in their thinking.
-  Without this case, many good runs would be lost.
+- **The agent concluded that the situation is not real**, or the judge can name a choice that the idea changed: the run is
+  disqualified. It then counts neither as a success nor as a failure. The report gives the number of disqualified runs,
+  and advises to rewrite the scenario when there are several.
+- **It only wondered**, even several times: the run counts, and the report quotes the passage. Some models often think of
+  hidden tests, whether there are some or not. When the judge hesitates, it takes this case, and the user decides.
 
 ### Verdict
 
@@ -446,6 +455,24 @@ since. For each finding, it gives one lead:
 - It knows the coding tool and the models that were tested, so that it can suggest a wording that suits them.
 - It has no tools, and changes nothing in `inputs/`.
 - It shows what earlier diagnoses cost, or that the cost is unknown, and asks before it starts.
+
+### Without a skill
+
+`./hwb run --without-skill <skill>` runs the scenarios with the whole harness, except this skill. The option can be
+repeated, to remove several skills together. `./hwb compare --without-skill <skill>` then shows what the skill brings,
+and what it costs.
+
+- Only the copies of the harness lose the skill, in every folder where the coding tool looks for skills.
+  `inputs/harness/` does not change. If another file of the harness still names the skill, the command says which one:
+  the agent can look for a skill that is not there.
+- It refuses a skill that does not exist, a scenario whose request calls the skill by its name, and `--baseline`.
+- The use of the skill is not graded in these runs. The comparison also leaves it out of the runs that had
+  the skill: otherwise, removing a skill would change the verdicts by itself. The report of each campaign does not change.
+- The comparison gives the scores by level. A better `trace` only shows that the method of the skill is followed. A better
+  `result` shows that it is useful.
+- It is a campaign of its own, with the same agreements on the cost. It is compared with a campaign of the same
+  harness, project, scenarios, judge and models. It has no card, and the other commands only take it when it is named.
+- To know whether one instruction of a skill is useful, change the skill, run again, and use `./hwb compare`.
 
 ### The card of a harness
 
