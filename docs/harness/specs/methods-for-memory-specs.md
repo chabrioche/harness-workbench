@@ -1,6 +1,6 @@
 # methods-for-memory — Specification
 
-> Copy of the [original](https://github.com/chabrioche/generic-agentic-harness/blob/main/docs/development/skills/specs/methods-for-memory-specs.md), which is the reference. The files it names are in that repository.
+> Copy of the [original](https://github.com/chabrioche/harness-for-mistral-5/blob/main/docs/development/skills/specs/methods-for-memory-specs.md), which is the reference. The files it names are in that repository.
 
 Status: **approved** by the user on 2026-12-21, revised on 2026-12-22, then shortened; no rule
 changed. MM-55 was added on 2026-12-25.

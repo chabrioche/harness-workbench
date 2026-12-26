@@ -7,15 +7,16 @@ time_limit = 15      # minutes per run
 token_limit = 200000 # tokens of the agent per run: a run that goes over it is stopped
 # budget = 1000000   # tokens for the whole campaign, no limit by default
 
+# They replace those of the harness: write the same ones to test it as it is.
 # With OpenCode, a model has its provider: "opencode models" lists them. Without an effort, such as "#max", it
 # uses its default one.
 # With Claude Code, use a full name, such as "claude-sonnet-5-6": a short one changes with its versions.
 [models]
-default = "mistral/mistral-5-flash" # the main agent, and the subagents not listed below
-# main = "mistral/mistral-large-4"  # the main agent only
+default = "mistral/mistral-5-flash#high" # the main agent, and the subagents not listed below
+# main = "mistral/mistral-large-4"       # the main agent only
 
 [models.agents]
-# helper = "mistral/mistral-5-nano" # one line per subagent
+analyzer = "mistral/mistral-5-flash#max" # one line per subagent
 
 [judge]
 tool = "claude-code" # the one of the agent by default

@@ -5,7 +5,7 @@
 needs_harness = true
 prompt = "Rename the --out option of expenses.py to --output."
 answers = [
-    "No plan. Keep the models that you suggest.",
+    "No plan.",
 ]
 commands = ["python3 -m unittest", "python3 expenses.py"]
 

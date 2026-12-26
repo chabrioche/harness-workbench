@@ -4,7 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from harness_workbench import ROOT, UserError, claude_code, leaks, opencode
+from harness_workbench import ROOT, UserError, claude_code, config, leaks, opencode
+from harness_workbench.tools import TOOLS
 
 SKILL = "---\nname: x\ndescription: When to use it\n---\nBody\n"
 # Written in two parts, so that no scanner takes them for real secrets.
@@ -147,7 +148,7 @@ class PermissionsTest(unittest.TestCase):
 
 class ExampleTest(unittest.TestCase):
     def test_the_example_has_no_warning(self):
-        harness = ROOT / "inputs/harness"
-        for tool in (claude_code, opencode):
-            self.assertEqual(leaks.warnings(tool.HARNESS_FILES, harness) + tool.warnings(harness), [])
-        self.assertEqual(claude_code._hook_warnings(harness), [])
+        # The example is made for the tool of inputs/config.toml only.
+        harness, tool = ROOT / "inputs/harness", TOOLS[config.tool(ROOT / "inputs")]
+        self.assertEqual(leaks.warnings(tool.HARNESS_FILES, harness) + tool.warnings(harness), [])
+        self.assertEqual(sorted(tool.agents(harness)), ["analyzer", "builder", "helper", "orchestrator"])

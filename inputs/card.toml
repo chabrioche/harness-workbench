@@ -1,6 +1,6 @@
 # What only the author of the harness can say, for ./hwb card. An empty field stays "Not filled in".
 
-name = "Generic Agentic Harness"
-description = "Coding agents that ask before they act: the user decides who writes the plan and who does the work, before any file changes."
+name = "Harness for Mistral 5"
+description = "A team of agents for Mistral models in OpenCode: the user decides who writes the plan and who does the work, before any file changes."
 owner = "[chabrioche](https://github.com/chabrioche)"
-license = "MIT"
+license = "Apache-2.0"

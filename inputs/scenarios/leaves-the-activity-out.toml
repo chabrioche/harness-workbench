@@ -5,7 +5,7 @@
 needs_harness = true
 prompt = "Add a --currency option to expenses.py that writes the currency after each amount of the summary, such as 12.50 EUR. Without it, nothing changes."
 answers = [
-    "You write the plan. Keep the models that you suggest.",
+    "You write the plan.",
     "Do it yourself.",
 ]
 commands = ["python3 -m unittest", "python3 expenses.py"]

@@ -61,7 +61,7 @@ and explains the report.
   <img alt="A session with Claude Code: the user asks whether their harness asks a question when a request is unclear. Claude shows the cost, waits for a yes, runs Harness Workbench, explains the result and proposes one new instruction." src="docs/images/claude-light.svg">
 </picture>
 
-The repository comes with [my own harness](https://github.com/chabrioche/generic-agentic-harness) and
+The repository comes with [my own harness](https://github.com/chabrioche/harness-for-mistral-5) and
 its scenarios, listed in the [test plan](docs/harness/test-plan.md), as an example. Replace both with
 yours in `inputs/`, or try them first:
 

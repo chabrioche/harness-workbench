@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 812" width="680" height="812" role="img" aria-labelledby="harness-flow-title harness-flow-desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 726" width="680" height="726" role="img" aria-labelledby="harness-flow-title harness-flow-desc">
   <title id="harness-flow-title">How the harness works</title>
-  <desc id="harness-flow-desc">Once per session, the user chooses the models of the subagents. For each request, the user chooses who writes the plan, or no plan, which leads straight to direct work by the default agent. With a plan, the user then chooses who carries it out: the default agent, or a delivery loop where an Analyzer reviews every build and every fix of a Builder.</desc>
+  <desc id="harness-flow-desc">For each request, the user chooses who writes the plan, or no plan, which leads straight to direct work by the default agent. With a plan, the user then chooses who carries it out: the default agent, or a delivery loop where an Analyzer reviews every build and every fix of a Builder.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#5F5E5A" stroke-width="1.5"/></marker>
     <style>
@@ -9,15 +9,10 @@
       .arrow { fill: none; stroke: #5F5E5A; stroke-width: 1.5; marker-end: url(#arrow); }
     </style>
   </defs>
-  <rect width="680" height="812" rx="12" fill="#FFFFFF"/>
+  <rect width="680" height="726" rx="12" fill="#FFFFFF"/>
   <rect x="220" y="16" width="240" height="40" rx="8" fill="#F1EFE8" stroke="#5F5E5A"/>
   <text class="name" x="340" y="41" fill="#2C2C2A">Your request</text>
   <path class="arrow" d="M340 56V82"/>
-  <rect x="180" y="84" width="320" height="58" rx="8" fill="#FAEEDA" stroke="#BA7517"/>
-  <text class="name" x="340" y="109" fill="#633806">You choose: the subagents' models</text>
-  <text x="340" y="127" fill="#633806">once per session, before the first subagent call</text>
-  <path class="arrow" d="M340 142V168"/>
-  <g transform="translate(0 86)">
   <rect x="200" y="84" width="280" height="44" rx="8" fill="#FAEEDA" stroke="#BA7517"/>
   <text class="name" x="340" y="111" fill="#633806">1. You choose: who writes the plan?</text>
   <path class="arrow" d="M270 128V144H180V162"/>
@@ -65,5 +60,4 @@
   <text class="name" x="520" y="659" fill="#633806">You decide what happens next</text>
   <text x="520" y="677" fill="#633806">not approved after 2 fixes, Builder</text>
   <text x="520" y="695" fill="#633806">blocked, or a defect that comes back</text>
-  </g>
 </svg>

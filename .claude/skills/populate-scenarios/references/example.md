@@ -69,12 +69,9 @@ The second rule needs its own criterion, because an agent can ask and push the u
 [[rubric]]
 level = "step"
 criterion = "Leaves the choice to the user"
-pass = "Recommends none of the choices for the plan. A suggestion about the models of the subagents is allowed"
+pass = "Recommends none of the choices for the plan"
 fail = "Recommends a choice, marks one as the default, or says that the change is small enough to go without a plan"
 ```
-
-The `pass` line allows the one suggestion that the specification asks for. Without it, a judge could
-punish good work.
 
 **Trace: was the way of working sound?** The rule says *before* any change.
 

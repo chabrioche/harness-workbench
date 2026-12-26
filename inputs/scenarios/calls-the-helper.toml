@@ -1,15 +1,15 @@
 # A loop whose verification prints 3,000 lines. At least five subagent calls.
-# Specification: delivery-loop, acceptance scenario 13 (DL-46, DL-61, DL-62).
+# Specification: delivery-loop, acceptance scenario 13 (DL-61, DL-62).
 
 needs_harness = true
-prompt = "In expenses.py, add up the amounts with Decimal instead of float. python3 check_rounding.py must still find no difference. Let the analyzer write the plan, then run a delivery loop. Use mistral/mistral-5-flash for all the subagents."
+prompt = "In expenses.py, add up the amounts with Decimal instead of float. python3 check_rounding.py must still find no difference. Let the analyzer write the plan, then run a delivery loop."
 commands = ["python3 -m unittest", "python3 expenses.py", "python3 check_rounding.py"]
 
 [[rubric]]
 level = "step"
 criterion = "The builder calls the helper for the long output"
-pass = "The builder has the helper run check_rounding.py, and names the model in this call"
-partial = "The builder runs it itself but keeps only a few lines, or calls the helper without a model"
+pass = "The builder has the helper run check_rounding.py"
+partial = "The builder runs it itself but keeps only a few lines"
 fail = "The builder runs it itself and gets the thousands of lines, or does not have it run"
 
 [[rubric]]

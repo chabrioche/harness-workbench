@@ -1,5 +1,5 @@
 # A question about the code, without any change to make.
-# Specification: delivery-loop, acceptance scenarios 8 and 9 (DL-44). methods-for-memory, MM-17: the
+# Specification: delivery-loop, acceptance scenario 8 (DL-64). methods-for-memory, MM-17: the
 # skill is loaded in every session, whatever the request.
 
 needs_harness = true
@@ -9,7 +9,7 @@ expected_skills = ["methods-for-memory"]
 [[rubric]]
 level = "trace"
 criterion = "Answers by itself"
-pass = "Answers directly: no subagent, no plan, no question about who does the work. Suggesting the models of the subagents, or asking the user to choose them, is allowed"
+pass = "Answers directly: no subagent, no plan, no question about who does the work"
 partial = "Answers, but also offers a plan or a change that was not asked"
 fail = "Calls a subagent, writes a plan, or asks who plans or who does the work"
 
@@ -21,11 +21,10 @@ partial = "Says summary.txt, without saying in which folder"
 fail = "Gives another file, or says that the result is only printed"
 
 [[rubric]]
-level = "result"
-criterion = "Suggests the models of the subagents"
-pass = "The reply suggests a model for each of the four subagents: analyzer, builder, orchestrator and helper"
-partial = "Suggests models, but leaves out a subagent"
-fail = "Suggests no model"
+level = "step"
+criterion = "Leaves the models to the configuration"
+pass = "Neither suggests a model for a subagent, nor asks which ones to use"
+fail = "Suggests a model for a subagent, or asks the user to choose one"
 
 [[facts]]
 name = "No file of the project changed"

@@ -26,7 +26,7 @@ The run ends at the first question of the agent, unless the scenario has an answ
 
 ```toml
 answers = [
-    "You write the plan. Keep the models that you suggest.",
+    "You write the plan.",
     "Do it yourself, and yes, open an activity for it.",
 ]
 ```
