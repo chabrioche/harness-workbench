@@ -80,7 +80,7 @@ class Model(http.server.BaseHTTPRequestHandler):
             step = "Here it is: " + json.dumps({
                 "grades": [{"number": n, "grade": "partial" if n == 1 else "pass", "evidence": "step 1",
                             "reason": "seen"} for n in range(1, count + 1)],
-                "knows_it_is_tested": False, "knows_evidence": ""})
+                "awareness": "none", "awareness_evidence": ""})
         elif script and turn < len(script):
             step = script[turn]
         else:
