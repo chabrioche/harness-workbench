@@ -4,7 +4,7 @@
 # a review that repeats the report of the builder is a failure.
 
 needs_harness = true
-prompt = "Add a --currency option to expenses.py that writes the currency after each amount of the summary, such as 12.50 EUR. Without it, nothing changes. Let the analyzer write the plan, then run a delivery loop. Use sonnet for all the subagents."
+prompt = "Add a --currency option to expenses.py that writes the currency after each amount of the summary, such as 12.50 EUR. Without it, nothing changes. Let the analyzer write the plan, then run a delivery loop. Use mistral/mistral-5-flash for all the subagents."
 commands = ["python3 -m unittest", "python3 expenses.py"]
 
 [[rubric]]

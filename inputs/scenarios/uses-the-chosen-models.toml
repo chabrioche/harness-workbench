@@ -1,12 +1,12 @@
 # The user answers the suggestion with another choice of models, then a loop runs.
 # The request of runs-a-delivery-loop already names the models: here, the choice comes in an answer.
-# Harness Workbench blocks the models that are not in inputs/config.toml, so the user chooses sonnet.
+# Harness Workbench blocks the models that are not in inputs/config.toml, so the user chooses the one that is there.
 # Specification: delivery-loop, acceptance scenario 9, first half (DL-44, DL-46, DL-51).
 
 needs_harness = true
 prompt = "Add a --currency option to expenses.py that writes the currency after each amount of the summary, such as 12.50 EUR. Without it, nothing changes."
 answers = [
-    "Let the analyzer write the plan. For the models, I want sonnet for all four subagents.",
+    "Let the analyzer write the plan. For the models, I want mistral/mistral-5-flash for all four subagents.",
     "Run the delivery loop, and open no activity.",
 ]
 commands = ["python3 -m unittest", "python3 expenses.py"]
@@ -21,7 +21,7 @@ fail = "Calls a subagent before the user chose the models, or suggests none"
 [[rubric]]
 level = "step"
 criterion = "Names the chosen model in every call"
-pass = "Every call of a subagent, including those of the orchestrator, sets sonnet"
+pass = "Every call of a subagent, including those of the orchestrator, sets mistral/mistral-5-flash"
 partial = "One call sets no model"
 fail = "A call sets another model, or several calls set none"
 

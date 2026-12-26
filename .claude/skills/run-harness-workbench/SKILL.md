@@ -39,7 +39,8 @@ To build a harness from a spec, follow [these steps](references/building.md),
 with the commands and the agreements below.
 
 1. **Choose the coding tool.** Ask which one the user works with, Claude Code or OpenCode, and set `tool`
-   in `inputs/config.toml`. It runs the agent and the judge. For OpenCode, read
+   in `inputs/config.toml`. It runs the agent. The judge and the diagnosis use the same one, unless `[judge]`
+   or `[diagnosis]` has its own `tool`. The user must be signed in to each tool. For OpenCode, read
    [what changes](references/opencode.md) before the next step.
 2. **Put the harness in place.** The repository comes with an example: the agents `analyzer`,
    `builder`, `orchestrator` and `helper`, and the skill `methods-for-memory`. If it is still there,
@@ -50,10 +51,10 @@ with the commands and the agreements below.
      `inputs/harness/`, without `settings.local.json`, after they agreed to remove what is there.
    - Prefer a copy to a link. With a link, a change in `inputs/harness/` changes the real project.
      With a copy, tell the user at the end which changes to bring back to their project.
-3. **Choose the models.** Every agent runs with Sonnet, whatever model its own file asks for, unless
-   `inputs/config.toml` says otherwise. A verdict only holds for the models that ran. Ask the user
+3. **Choose the models.** Every agent runs with the models of `inputs/config.toml`, whatever model its own
+   file asks for. A verdict only holds for the models that ran. Ask the user
    which ones they really use, then set `[models]`: `main` for the main agent, and one line per
-   subagent in `[models.agents]`. Write full names,
+   subagent in `[models.agents]`. With Claude Code, write full names,
    such as `claude-sonnet-5-6`: a short one, such as `sonnet`, can change to another model between two
    campaigns. Remove the lines of subagents that no longer exist.
 4. **Fill in the rest.** If the project does not suit the harness, use the skill
@@ -77,7 +78,8 @@ with the commands and the agreements below.
 1. Run the command that you plan to use, without `--yes`: for example
    `./hwb run asks-who-plans --runs 4`. It shows the cost and starts nothing. It ends
    with code 2 and "Nothing was started", which is normal here.
-2. Tell the user the number of runs, the models, the cost and the maximum that is shown. Do not add
+2. Tell the user the number of runs, the models, the cost of the agent, the cost of the judge, and the maximum
+   that is shown. Do not add
    an estimate of your own: when the cost is `unknown`, say so.
 3. Wait for a clear yes to this cost. An earlier yes, or a general "go on", is not enough.
 4. Run the same command with `--yes`.

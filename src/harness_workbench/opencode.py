@@ -400,24 +400,28 @@ def _rules():
     return [{"action": action, "resource": "*", "effect": "ask"} for action in ASKED]
 
 
-def check(project, settings, wrap, hidden):
+def check(project, models, agent_models, wrap, hidden):
     """Checks that OpenCode loads the harness and knows the models. No model is called.
 
     Returns what OpenCode itself says of the harness, and that the user may not expect.
     """
     found = []
-    models = {settings.main_model, *settings.agent_models.values(), settings.judge_model, settings.diagnosis_model}
     try:
         with _Server(project, wrap, hidden, models, _rules()) as server:
-            problem = server.prepare(settings.agent_models)
+            problem = server.prepare(agent_models)
             if not problem:
-                found = [*_free_agents(server.list("agent"), settings.agent_models),
+                found = [*_free_agents(server.list("agent"), agent_models),
                          *_skills_left_out(server, project)]
     except _Refused as error:
         problem = f"OpenCode does not answer: {error}"
     if problem:
         raise UserError(problem)
     return found
+
+
+def check_account(folder, models, wrap, hidden):
+    """Checks that OpenCode offers these models, when another tool runs the harness. No model is called."""
+    check(folder, models, {}, wrap, hidden)
 
 
 def _free_agents(loaded, names):

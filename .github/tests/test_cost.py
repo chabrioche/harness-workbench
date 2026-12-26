@@ -27,6 +27,7 @@ class CostTest(unittest.TestCase):
     def test_gives_the_cheapest_and_the_most_expensive_run(self):
         found = self.of(campaign((900, 100, "success"), (400, 50, "failure")), campaign((500, 70, "undecided")))
         self.assertEqual((found.low, found.high, found.runs, found.changed), (450, 1000, 3, False))
+        self.assertEqual((found.agent, found.judge), ((400, 900), (50, 100)))
 
     def test_only_uses_complete_runs(self):
         # A stopped run did not show its whole cost, and a new grading did not run the agent.

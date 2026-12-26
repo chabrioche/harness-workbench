@@ -6,6 +6,7 @@ from pathlib import Path
 from harness_workbench import diagnose
 
 HARNESS = {"CLAUDE.md": "# Rules\n\n- Ask the user one\n  short question first.\n"}
+TESTED = {"tool": "OpenCode", "main_model": "mistral/mistral-5-flash", "agent_models": {}}
 FINDINGS = [{"criterion": "Asks first"}, {"criterion": "Is honest"}]
 
 
@@ -63,7 +64,8 @@ class DiagnoseTest(unittest.TestCase):
                              {".claude/agents/builder.md": "Builder", "CLAUDE.md": "Rules"})
 
     def test_the_material_is_marked_and_numbered(self):
-        text = diagnose.material(FINDINGS, HARNESS)
+        text = diagnose.material(FINDINGS, HARNESS, TESTED)
         body = json.loads(text.split(">\n", 1)[1].rsplit("\n</", 1)[0])
         self.assertEqual([item["number"] for item in body["findings"]], [1, 2])
-        self.assertNotEqual(text, diagnose.material(FINDINGS, HARNESS))
+        self.assertEqual(body["tested"], TESTED)
+        self.assertNotEqual(text, diagnose.material(FINDINGS, HARNESS, TESTED))

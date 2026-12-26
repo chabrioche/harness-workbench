@@ -131,6 +131,16 @@ class CompareTest(unittest.TestCase):
                 self.assertIn("Something else than the harness changed", text)
                 self.assertIn(expected, text)
 
+    def test_names_the_tool_of_the_judge_only_when_it_changed_apart(self):
+        text, _ = self.compare(campaign(4, 4), campaign(4, 4, judge_tool="OpenCode", judge_tool_version="2.6"))
+        self.assertIn("the coding tool of the judge: Claude Code 2.1 → OpenCode 2.6", text)
+        # Older campaigns do not name it: it was the tool of the agent.
+        text, _ = self.compare(campaign(4, 4), campaign(4, 4, judge_tool="Claude Code", judge_tool_version="2.1"))
+        self.assertNotIn("Something else", text)
+        text, _ = self.compare(campaign(4, 4), campaign(4, 4, tool_version="2.2"))
+        self.assertIn("the coding tool: Claude Code 2.1 → Claude Code 2.2", text)
+        self.assertNotIn("of the judge", text)
+
     def test_a_new_subagent_is_a_change_of_the_harness_only(self):
         models = {"builder": "sonnet", "new": "opus"}
         self.assertNotIn("Something else", self.compare(campaign(4, 4), campaign(4, 4, agent_models=models))[0])
@@ -158,10 +168,11 @@ class BaselineTest(unittest.TestCase):
 
     def test_ignores_a_change_of_the_harness_and_of_the_version_of_the_tool(self):
         self.assertEqual(self.find(self.baseline(tool_version="2.2")), (0, ["asks"]))
+        self.assertEqual(self.find(self.baseline(judge_tool="Claude Code", judge_tool_version="2.2")), (0, ["asks"]))
 
     def test_refuses_what_would_explain_the_difference(self):
         for change in ({"baseline": False}, {"main_model": "opus"}, {"judge_model": "opus"}, {"judge": "x"},
-                       {"judge_count": 3}, {"workspace": "x"}, {"tool": "OpenCode"}, {"scenarios": {"asks": "x"}},
+                       {"judge_count": 3}, {"workspace": "x"}, {"tool": "OpenCode"}, {"judge_tool": "OpenCode"}, {"scenarios": {"asks": "x"}},
                        {"stopped": "Interrupted"}):
             with self.subTest(change):
                 self.assertIsNone(self.find(self.baseline(**change)))

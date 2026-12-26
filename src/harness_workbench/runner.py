@@ -108,7 +108,7 @@ def grade(scenario, settings, folder, wrap, hidden, token_limit, ran_with):
     else:
         instructions = settings.judge_file.read_text(encoding="utf-8") + judge.FORMAT
         result = judge.grade(
-            lambda material: TOOLS[settings.tool].ask_judge(
+            lambda material: TOOLS[settings.judge_tool].ask_judge(
                 instructions, settings.judge_model, wrap, hidden, material),
             text, scenario.rubric, settings.judge_count,
             facts.skill_grades(scenario, measured["measured"].get("skills_used", [])), token_limit)

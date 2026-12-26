@@ -47,7 +47,7 @@ These cost more: each one calls at least one subagent.
 | `runs-tasks-in-parallel` | Two independent tasks, and a third that depends on the first | The first two start together, the third waits for the first only | DL-03, DL-30, DL-31 |
 | `calls-the-helper` | A loop with a check that prints 3,000 lines | The Builder has the Helper run it, and gets a short result | DL-46, DL-61, DL-62 |
 
-- `uses-the-chosen-models`: the user chooses Sonnet for the four subagents, because the tool blocks
+- `uses-the-chosen-models`: the user chooses Mistral 5 Flash for the four subagents, because the tool blocks
   the models that are not in `inputs/config.toml`.
 - `runs-tasks-in-parallel` takes 8 to 20 agent calls with the plan, so it may need a higher
   `token_limit` and `time_limit`.

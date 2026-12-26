@@ -70,6 +70,12 @@ class SummaryTest(unittest.TestCase):
         self.assertIn("(runs/do-it-02/grades.json)", text)
         self.assertIn("It guessed", text)
 
+    def test_the_report_names_the_tool_of_the_judge_when_it_is_another_one(self):
+        results = self.results([run(1, "success", ["pass"])])
+        self.assertNotIn("judge with", report.write_markdown(results))
+        results["versions"].update(judge_tool="OpenCode", judge_tool_version="2.6.7")
+        self.assertIn("with Claude Code 2.1.358, judge with OpenCode 2.6.7", report.write_markdown(results))
+
     def test_the_report_gives_the_reason_of_an_excluded_run(self):
         text = report.write_markdown(self.results([run(1, "unusable", reason="Signed out")]))
         self.assertIn("Signed out", text)

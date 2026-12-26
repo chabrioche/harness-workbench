@@ -83,10 +83,22 @@ def read(folder):
     return results
 
 
+def judged_with(versions):
+    """The tool of the judge and its version. An older campaign has one tool for everything."""
+    return (versions.get("judge_tool", versions["tool"]),
+            versions.get("judge_tool_version", versions["tool_version"]))
+
+
 def write(folder, results):
     text = json.dumps(results, indent=2, ensure_ascii=False)
     (folder / "results.json").write_text(text + "\n", encoding="utf-8")
     (folder / "report.md").write_text(write_markdown(results), encoding="utf-8")
+
+
+def judge_note(versions):
+    """Names the tool of the judge, when it is not the one of the agent."""
+    name, version = judged_with(versions)
+    return f", judge with {name} {version}" if name != versions["tool"] else ""
 
 
 def write_markdown(results):
@@ -110,7 +122,8 @@ def write_markdown(results):
     lines += ["", f"- **Target:** {results['target']}% of successes",
               f"- **Models:** {', '.join(models)}, judge {judges}{versions['judge_model']}",
               f"- **Cost:** {agent:,} tokens for the agent, {judge:,} for the judge, cache reads excluded",
-              f"- **Date:** {results['date']}, with {versions['tool']} {versions['tool_version']}"]
+              f"- **Date:** {results['date']}, with {versions['tool']} {versions['tool_version']}"
+              + judge_note(versions)]
 
     lines += ["", "## Findings", ""]
     lines += _findings(runs) or ["No criterion was graded `fail` or `partial`."]

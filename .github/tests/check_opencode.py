@@ -112,6 +112,7 @@ def prepare(base, port):
     for name in ("harness", "workspace", "scenarios"):
         shutil.rmtree(clone / "inputs" / name)
         shutil.copytree(ROOT / ".github/tests/example" / name, clone / "inputs" / name)
+    shutil.copy(ROOT / ".github/tests/example/config.toml", clone / "inputs")
     harness = clone / "inputs/harness"
     (harness / "CLAUDE.md").rename(harness / "AGENTS.md")
     # One agent of each kind: a file of OpenCode, and a file of Claude Code named in the settings.
@@ -177,6 +178,20 @@ def main():
             (harness / f".opencode/skills/{name}").mkdir(parents=True)
             (harness / f".opencode/skills/{name}/SKILL.md").write_text(f"---\nname: {name}\n{header}\n---\nBody\n")
 
+        # A clone where Claude Code grades and diagnoses what OpenCode did.
+        shutil.copytree(clone, base / "mixed")
+        config = base / "mixed/inputs/config.toml"
+        text = config.read_text()
+        for name in ("judge", "diagnosis"):
+            start = text.index(f"[{name}]")
+            text = text[:start] + text[start:].replace(
+                f"[{name}]", f'[{name}]\ntool = "claude-code"', 1).replace('"fake/small"', '"claude-sonnet-5-6"', 1)
+        config.write_text(text)
+        (base / "bin").mkdir()
+        shutil.copy(ROOT / ".github/tests/fake_claude.py", base / "bin/claude")
+        (base / "bin/claude").chmod(0o755)
+        claude = {"PATH": f"{base / 'bin'}:{env['PATH']}", "FAKE_JUDGE": "fail"}
+
         def hwb(*args, where=clone, **more):
             started = time.monotonic()
             done = subprocess.run([sys.executable, str(where / "hwb"), *args], env={**env, **more}, stdin=subprocess.DEVNULL,
@@ -212,6 +227,9 @@ def main():
             done = {name: pool.submit(run, name, *args) for name, args in jobs.items()}
             results = {name: job.result() for name, job in done.items()}
             unknown, skipped = (wrong[name].result() for name in broken)
+            mixed = hwb("run", "asks", "--runs", "1", "--yes", where=base / "mixed", **claude)
+            mixed_leads = hwb("diagnose", "--yes", where=base / "mixed", **claude)
+            mixed_results = json.loads(next((base / "mixed/outputs").glob("*/results.json")).read_text())
             before = len(requests)
             diagnosed = hwb("diagnose", "--yes", next(
                 path.parent.name for path in (clone / "outputs").glob("*/results.json")
@@ -293,6 +311,10 @@ def main():
             word in told for word in ("harnessworkbench", "harness workbench", "sandbox", "rubric", "non-interactive")),
         "the judge has no tool, and does not see the harness": bool(judge) and not any(
             body.get("tools") for body in judge) and "two agents help you" not in json.dumps(judge[:1]),
+        "another tool can grade and diagnose": mixed_results["runs"][0]["status"] == "failure"
+        and (mixed_results["versions"]["tool"], mixed_results["versions"]["judge_tool"]) == ("OpenCode", "Claude Code")
+        and "judge: claude-sonnet-5-6, with Claude Code" in mixed.stdout and mixed_leads.returncode == 0
+        and mixed_results["diagnosis"]["model"] == "claude-sonnet-5-6",
         "the diagnosis gives a lead": diagnosed.returncode == 0 and len(requests) > before,
         "the variables of the agent are those of the user": f"HOME={home}\n" in variables and "MINE=kept" in variables
         and "OPENCODE_PASSWORD" not in variables,

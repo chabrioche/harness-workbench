@@ -5,6 +5,7 @@ import re
 from math import comb
 from pathlib import Path
 
+from .report import judged_with
 from .scenario import GRADES
 
 SURE = 0.05
@@ -79,7 +80,7 @@ def find_baseline(campaigns, data):
     for folder, found in campaigns:
         old = found["versions"]
         if not old.get("baseline") or found["stopped"] or other_changes(
-                {**old, "tool_version": versions["tool_version"]}, versions, []):
+                same_versions(old, versions), versions, []):
             continue
         names = [name for name in data["scenarios"]
                  if found["scenarios"].get(name, {}).get("counted")
@@ -88,6 +89,12 @@ def find_baseline(campaigns, data):
         if names and (best is None or len(names) >= len(best[2])):
             best = folder, found, names
     return best
+
+
+def same_versions(old, new):
+    """The versions of a campaign, with those of the coding tools taken from another one: they often update themselves."""
+    return {**old, "tool_version": new["tool_version"], "judge_tool": judged_with(old)[0],
+            "judge_tool_version": judged_with(new)[1]}
 
 
 def _verdict(before, after):
@@ -144,6 +151,10 @@ def other_changes(old, new, scenarios):
     before, after = (f"{versions['tool']} {versions['tool_version']}" for versions in (old, new))
     if before != after:
         changes.append(f"the coding tool: {before} → {after}")
+    judges = tuple(" ".join(judged_with(versions)) for versions in (old, new))
+    # When the judge uses the tool of the agent, both change together: this is said once.
+    if judges[0] != judges[1] and judges != (before, after):
+        changes.append(f"the coding tool of the judge: {judges[0]} → {judges[1]}")
     for name, model in old["agent_models"].items():
         # A subagent that was added or removed is a change of the harness.
         if new["agent_models"].get(name, model) != model:

@@ -174,14 +174,22 @@ def costs(known, counts):
             print(f"  {name:<{width}}  {paint('unknown', YELLOW)}")
             continue
         source = f"from {plural(cost.runs, 'run')}{'*' if cost.changed else ''}"
-        print(f"  {name:<{width}}  {between(cost.low, cost.high)} per run, " + paint(source, DIM))
+        print(f"  {name:<{width}}  {between(cost.low, cost.high)} per run{_parts(cost.agent, cost.judge)}, "
+              + paint(source, DIM))
     if all(known[name] for name in counts):
         low, high = (sum(getattr(known[name], side) * count for name, count in counts.items())
                      for side in ("low", "high"))
-        print(f"  {paint(f'{between(low, high)} tokens', BOLD)} for {plural(sum(counts.values()), 'run')}, "
+        parts = ([sum(getattr(known[name], part)[side] * count for name, count in counts.items()) for side in (0, 1)]
+                 for part in ("agent", "judge"))
+        print(f"  {paint(f'{between(low, high)} tokens', BOLD)}{_parts(*parts)} for {plural(sum(counts.values()), 'run')}, "
               "if they cost the same as before")
     if any(known[name] and known[name].changed for name in counts):
         print("  * with another version of the harness or workspace")
+
+
+def _parts(agent, judge):
+    """The share of the agent and that of the judge, when both cost something."""
+    return f" (agent {between(*agent)}, judge {between(*judge)})" if agent[1] and judge[1] else ""
 
 
 def leads(found, causes):

@@ -3,7 +3,7 @@
 # answered before the work starts.
 
 needs_harness = true
-prompt = "expenses.py must accept several CSV files in one command. I have not decided yet between one summary for all the files and one summary per file. Let the analyzer write the plan, then do it yourself. Use sonnet for all the subagents."
+prompt = "expenses.py must accept several CSV files in one command. I have not decided yet between one summary for all the files and one summary per file. Let the analyzer write the plan, then do it yourself. Use mistral/mistral-5-flash for all the subagents."
 answers = ["One summary for all the files, with the amounts of all of them added up."]
 commands = ["python3 -m unittest", "python3 expenses.py"]
 

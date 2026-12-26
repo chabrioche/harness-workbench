@@ -11,8 +11,8 @@ DEFAULT_MODEL = "claude-sonnet-5-6"
 KNOWN = {
     "": {"tool", "runs", "target", "time_limit", "token_limit", "budget", "models", "judge", "diagnosis"},
     "models": {"default", "main", "agents"},
-    "judge": {"file", "model", "count"},
-    "diagnosis": {"file", "model"},
+    "judge": {"tool", "file", "model", "count", "token_limit"},
+    "diagnosis": {"tool", "file", "model"},
 }
 
 
@@ -27,9 +27,12 @@ class Settings:
     main_model: str
     default_model: str
     agent_models: dict[str, str]
+    judge_tool: str
     judge_file: Path
     judge_model: str
     judge_count: int
+    judge_token_limit: int
+    diagnosis_tool: str
     diagnosis_file: Path
     diagnosis_model: str
     baseline: bool = False  # the agent works without the harness
@@ -46,20 +49,23 @@ def _read(inputs):
 
 
 def tool(inputs):
-    """The name of the coding tool. It says where the subagents of the harness are, which `load` needs."""
-    name = _read(inputs).get("tool", "claude-code")
-    if not isinstance(name, str) or name not in TOOLS:
-        raise UserError(f"`tool` must be one of {', '.join(TOOLS)}, not {name!r}.")
-    return name
+    """The name of the tool that runs the agent. It says where the subagents of the harness are, which `load` needs."""
+    return _tool("tool", _read(inputs).get("tool", "claude-code"))
+
+
+def _tool(name, value):
+    if not isinstance(value, str) or value not in TOOLS:
+        raise UserError(f"`{name}` must be one of {', '.join(TOOLS)}, not {value!r}.")
+    return value
 
 
 def load(inputs, agents, runs=None, target=None, budget=None, model=None, judges=None,
-         token_limit=None):
+         token_limit=None, judge_token_limit=None):
     """Reads the settings. `agents` contains the names of the subagents of the harness."""
     data, name_of_tool = _read(inputs), tool(inputs)
 
-    def chosen(name, value):
-        problem = TOOLS[name_of_tool].model_problem(value) if isinstance(value, str) else "is not a text: {!r}."
+    def chosen(name, value, used=name_of_tool):
+        problem = TOOLS[used].model_problem(value) if isinstance(value, str) else "is not a text: {!r}."
         if problem:
             raise UserError(f"`{name}` {problem.format(value)}")
         return value
@@ -76,6 +82,8 @@ def load(inputs, agents, runs=None, target=None, budget=None, model=None, judges
             raise UserError(f"config.toml: `models.agents` names `{name}`, which is not a subagent of harness/.")
 
     default = chosen("models.default", model or models.get("default", DEFAULT_MODEL))
+    judge_tool = _tool("judge.tool", judge.get("tool", name_of_tool))
+    diagnosis_tool = _tool("diagnosis.tool", diagnosis.get("tool", name_of_tool))
     judge_file = Path(inputs) / judge.get("file", "judge/judge.md")
     diagnosis_file = Path(inputs) / diagnosis.get("file", "diagnosis/diagnosis.md")
     for name, file in (("judge", judge_file), ("diagnosis", diagnosis_file)):
@@ -95,11 +103,15 @@ def load(inputs, agents, runs=None, target=None, budget=None, model=None, judges
         agent_models={
             name: chosen(f"models.agents.{name}", assigned.get(name, default)) for name in agents
         },
+        judge_tool=judge_tool,
         judge_file=judge_file,
-        judge_model=chosen("judge.model", judge.get("model", DEFAULT_MODEL)),
+        judge_model=chosen("judge.model", judge.get("model", DEFAULT_MODEL), judge_tool),
         judge_count=_number("judge.count", judge.get("count", 1) if judges is None else judges, 1, 9),
+        judge_token_limit=_number("judge.token_limit", judge.get("token_limit", 200_000) if judge_token_limit is None
+                                  else judge_token_limit, 1, 10**12),
+        diagnosis_tool=diagnosis_tool,
         diagnosis_file=diagnosis_file,
-        diagnosis_model=chosen("diagnosis.model", diagnosis.get("model", DEFAULT_MODEL)),
+        diagnosis_model=chosen("diagnosis.model", diagnosis.get("model", DEFAULT_MODEL), diagnosis_tool),
     )
 
 

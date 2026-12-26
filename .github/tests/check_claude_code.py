@@ -84,6 +84,7 @@ def main():
         for name in ("harness", "workspace", "scenarios"):
             shutil.rmtree(clone / "inputs" / name)
             shutil.copytree(ROOT / ".github/tests/example" / name, clone / "inputs" / name)
+        shutil.copy(ROOT / ".github/tests/example/config.toml", clone / "inputs")
         (home / ".claude/agents").mkdir(parents=True)
         (home / ".claude/CLAUDE.md").write_text("PERSONAL_INSTRUCTIONS")
         (clone / "CLAUDE.md").write_text("CLONE_INSTRUCTIONS")

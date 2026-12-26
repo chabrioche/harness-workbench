@@ -14,12 +14,16 @@ criteria that were not always met, and the files of the harness.
    following, or should it have followed?
 3. When a criterion only failed in some runs, look first for an ambiguous instruction. When it
    always failed, look first for one that is missing or wrong.
-4. Propose the smallest change that would test your hypothesis.
+4. When a clear instruction was not followed, think of the model that ran this agent. A smaller model often
+   needs one rule per sentence, the exact moment to apply it, or a short example. Propose this rather than
+   the same rule in stronger words.
+5. Propose the smallest change that would test your hypothesis.
 
 ## What to be careful about
 
 - Do not force a cause into the harness. A tool that was refused, a broken setup, or a criterion
   that asks for what the harness never promised, are useful answers.
 - You only see the evidence that the judge quoted, not the whole run. Say what you cannot know.
+- What you believe about a model is a guess: say so, and never name the model in the instruction.
 - Never propose the text of the request or of the criterion as an instruction: this would pass the
   test without improving the agent.

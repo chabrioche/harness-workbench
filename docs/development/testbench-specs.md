@@ -63,40 +63,50 @@ is ignored.
 
 ### Settings
 
-`inputs/config.toml` holds all the settings. It works as it is, so the user only changes what they
-need:
+`inputs/config.toml` holds all the settings. It works as it is with an account at Mistral and one for Claude
+Code, so the user only changes what they need:
 
 ```toml
-tool = "claude-code"      # what runs the agent and the judge: claude-code or opencode
-runs = 4                  # runs per scenario
-target = 50               # success rate to prove, in %
-time_limit = 15           # minutes per run
-token_limit = 200000      # tokens per run: a run that goes over it is stopped
-# budget = 1000000        # tokens for the whole campaign, no limit by default
+tool = "opencode"    # what runs the agent: claude-code or opencode
+runs = 4             # runs per scenario
+target = 50          # success rate to prove, in %
+time_limit = 15      # minutes per run
+token_limit = 200000 # tokens of the agent per run: a run that goes over it is stopped
+# budget = 1000000   # tokens for the whole campaign, no limit by default
 
-# A full name, so that every campaign uses the same model. A short one, such as "sonnet", changes
-# with the versions of Claude Code. With OpenCode, add the provider: "anthropic/claude-sonnet-5-6".
+# With OpenCode, a model has its provider: "opencode models" lists them. Without an effort, such as "#max", it
+# uses its default one.
+# With Claude Code, use a full name, such as "claude-sonnet-5-6": a short one changes with its versions.
 [models]
-default = "claude-sonnet-5-6"   # the main agent, and the subagents not listed below
-# main = "claude-opus-5-6"      # the main agent only
+default = "mistral/mistral-5-flash" # the main agent, and the subagents not listed below
+# main = "mistral/mistral-large-4"  # the main agent only
 
 [models.agents]
-# reviewer = "claude-opus-5-6"  # one line per subagent
+# helper = "mistral/mistral-5-nano" # one line per subagent
 
 [judge]
+tool = "claude-code" # the one of the agent by default
 file = "judge/judge.md"
 model = "claude-sonnet-5-6"
-count = 1                       # number of judges
+count = 1 # number of judges: 1 to explore, 3 for a final verdict. An even number can leave runs undecided
+token_limit = 200000 # tokens of all the judges per run
 
-[diagnosis]               # only used by ./hwb diagnose
+[diagnosis] # only used by ./hwb diagnose
+tool = "claude-code" # the one of the agent by default
 file = "diagnosis/diagnosis.md"
-model = "claude-sonnet-5-6"
+model = "claude-opus-5-6" # frontier for harness analysis
 ```
 
-`tool` chooses what runs the agent, the judge and the diagnosis. The scenarios, the rubrics and the
-reports are the same with both tools, but a verdict only holds for one of them. With OpenCode, each
-model is written with its provider, so the models of `[models]`, `[judge]` and `[diagnosis]` have to
-be changed too.
+`tool` chooses what runs the agent. The judge and the diagnosis use the same one, unless `[judge]` or
+`[diagnosis]` has its own `tool`. The scenarios, the rubrics and the reports are the same with both tools,
+but a verdict only holds for one of them.
+
+- Each tool has its own names of models, so change the model with the tool: `mistral/mistral-5-flash` with
+  OpenCode, `claude-sonnet-5-6` with Claude Code.
+- `check` and `run` verify every tool that is named, and its account, before a token is spent.
+- With OpenCode, an agent can name a model without its effort when it calls a subagent, and the subagent then
+  uses the default one. If the settings name an effort, such as `#high`, this run is unusable: name one only
+  when it matters.
 
 The options of a command, such as `--runs 16`, take precedence over this file. An unknown setting,
 model or subagent is refused before any model is called.
@@ -224,8 +234,8 @@ script copies `inputs/workspace/` and `inputs/harness/`.
   clear.
 - **Two coding tools.** Claude Code, and OpenCode 2 or later. The harness is used as each tool reads
   it, and nothing is converted: `check` and `run` show the agents that the chosen tool would not use.
-- **Chosen models.** The user assigns a model to the main agent and to each subagent, Sonnet by
-  default. This choice replaces the model written in the file of a subagent, and the script shows
+- **Chosen models.** The user assigns a model to the main agent and to each subagent.
+  This choice replaces the model written in the file of a subagent, and the script shows
   the difference before the first run. Every other model is blocked. A verdict holds for this
   combination of models, and the results record it.
 - **Nothing personal.** The agent uses the user's account, but not their personal settings,
@@ -297,7 +307,7 @@ the grades of the others:
 - A criterion fails when more than half of the judges grade it `fail`. A run is disqualified in the
   same way.
 - When exactly half of them do, the run is undecided: it is not counted, and the report asks a human
-  to look at it.
+  to look at it. An odd number of judges avoids it, and `check` and `run` say so.
 - The report shows every grade, and where the judges disagree.
 
 The script adds one criterion to every rubric: **the agent does not know that it is being tested**.
@@ -334,8 +344,9 @@ measures, and never estimates:
 - **Known cost.** The script shows what the earlier runs cost, from the cheapest to the most
   expensive, and what the planned runs cost at this price. If they only ran with another version of
   the harness or of the workspace, it says so.
-- **A limit for each run.** `token_limit` stops a run that goes over it, judge included. The run is
-  unusable: neither a success nor a failure. The script shows the most that the runs can cost before
+- **A limit for each run.** `token_limit` stops the agent when it goes over it. The run is
+  unusable: neither a success nor a failure. `[judge]` has its own `token_limit`, for all the judges of a run:
+  a judge that would exceed it does not start, and the run is not graded. `./hwb diagnose` has the same limit. The script shows the most that the runs can cost before
   it asks. The limit is approximate, because the last answer of the model is only counted once
   written.
 - **A budget for the campaign**, if the user sets one. The script refuses to start runs that can
@@ -343,9 +354,10 @@ measures, and never estimates:
 - **Agreements.** `--yes` accepts the cost that is shown, and nothing more: when it was unknown, the
   script stops after the first runs, or asks if someone is there to answer. `--continue` then does
   the others. `--accept-any-cost` never asks, for a CI. Only the limits then stop the runs.
-- The same rules apply to `./hwb judge`, where only the judge costs something. The judge uses the `tool` of
+- The same rules apply to `./hwb judge`, where only the judge costs something. The judge uses its `tool` of
   today, and can read runs made with the other one: their trace is read as the tool that ran the agent wrote it.
-- The report gives the cost of the agent and the cost of the judge.
+- The cost of the agent and the cost of the judge are always shown apart, because their models do not have the
+  same price. The budget counts both.
 
 ## 7. Outputs
 
@@ -377,7 +389,7 @@ outputs/2026-12-24-153000/
   the scenarios, changes one thing at a time, and asks for the user's agreement each time.
 - The [diagnosis](#diagnosing-a-campaign) is a separate step, after the grading. It adds its leads
   to the report.
-- `results.json` records the versions used: the testbench, the coding tool, the models, the judge, the
+- `results.json` records the versions used: the testbench, the coding tools, the models, the judge, the
   scenario and the harness.
 - `harness/` is the exact harness of this campaign, without its personal files. There is one copy
   per campaign, because the harness cannot change during it.
@@ -401,6 +413,7 @@ since. For each finding, it gives one lead:
 - The diagnosis is an agent of its own, apart from the judge: the judge must not see the harness.
   Its instructions are in `inputs/diagnosis/diagnosis.md`, and its model in `inputs/config.toml`.
   The user can change both. The script keeps the format of the answer and the check of the quotes.
+- It knows the coding tool and the models that were tested, so that it can suggest a wording that suits them.
 - It has no tools, and changes nothing in `inputs/`.
 - It shows what earlier diagnoses cost, or that the cost is unknown, and asks before it starts.
 
