@@ -10,6 +10,7 @@ from .scenario import LEVELS
 
 Z = 1.959964  # 95% confidence
 EXCLUDED = ("unusable", "disqualified", "undecided", "not graded")
+POINTS = {"pass": 100, "partial": 50, "fail": 0}
 
 
 def interval(successes, total):
@@ -43,6 +44,61 @@ def consistency(grades):
     return Counter(grades).most_common(1)[0][1] / len(grades)
 
 
+def points(item):
+    """The points of one criterion in one run, from 0 to 100: the average of its judges."""
+    return _mean([POINTS[given["grade"]] for given in item.get("judges") or [item]])
+
+
+def score(runs):
+    """The score of one scenario, from 0 to 100, or None when no run counts.
+
+    A script computes it from the grades, so each point can be traced back to evidence. Each criterion
+    has the same weight, and so has each run.
+    """
+    counted = [run for run in runs if run["status"] in ("success", "failure") and run["grades"]]
+    if not counted:
+        return None
+    levels = {}
+    for run in counted:
+        for item in run["grades"]:
+            levels.setdefault(item["level"], []).append(points(item))
+    each = {str(run["number"]): _mean([points(item) for item in run["grades"]]) for run in counted}
+    return {
+        "total": round(_mean(each.values()), 1),
+        "levels": {level: round(_mean(levels[level]), 1) for level in LEVELS if level in levels},
+        "runs": {number: round(value, 1) for number, value in each.items()},
+    }
+
+
+def overall(scenarios):
+    """The score of a campaign: the average of its scenarios, whatever their number of runs or criteria."""
+    scores = [item["score"] for item in scenarios.values() if item["score"]]
+    if not scores:
+        return None
+    levels = {level: [item["levels"][level] for item in scores if level in item["levels"]] for level in LEVELS}
+    return {
+        "total": round(_mean([item["total"] for item in scores]), 1),
+        "levels": {level: round(_mean(values), 1) for level, values in levels.items() if values},
+        "scenarios": len(scores),
+        "without": len(scenarios) - len(scores),
+    }
+
+
+def partly(total):
+    """How much of the campaign its score covers, when some scenarios have none."""
+    return f"{total['scenarios']} scenario{'s' if total['scenarios'] > 1 else ''} of {total['scenarios'] + total['without']}"
+
+
+def show_score(value):
+    """A score as text: 83.3, but 100 and not 100.0."""
+    return "-" if value is None else f"{value:g}"
+
+
+def _mean(values):
+    values = list(values)
+    return sum(values) / len(values)
+
+
 def summarize(runs, target):
     """Summarizes the runs of one scenario."""
     counted = [run for run in runs if run["status"] in ("success", "failure")]
@@ -61,6 +117,7 @@ def summarize(runs, target):
         "successes": successes,
         "counted": len(counted),
         "interval": [round(low, 4), round(high, 4)],
+        "score": score(runs),
         "excluded": {name: n for name in EXCLUDED if (n := sum(r["status"] == name for r in runs))},
         "levels": {level: levels[level] for level in LEVELS if level in levels},
         "criteria": [
@@ -80,6 +137,10 @@ def read(folder):
     # Claude Code was the only coding tool.
     if "claude_code" in versions:
         versions.update(tool="Claude Code", tool_version=versions.pop("claude_code"))
+    # The score came later, and only needs the grades.
+    for name, item in results.get("scenarios", {}).items():
+        if "score" not in item:
+            item["score"] = score([run for run in results["runs"] if run["scenario"] == name])
     return results
 
 
@@ -90,6 +151,7 @@ def judged_with(versions):
 
 
 def write(folder, results):
+    results["score"] = overall(results["scenarios"])
     text = json.dumps(results, indent=2, ensure_ascii=False)
     (folder / "results.json").write_text(text + "\n", encoding="utf-8")
     (folder / "report.md").write_text(write_markdown(results), encoding="utf-8")
@@ -106,12 +168,18 @@ def write_markdown(results):
     lines = ["# Report", ""]
     if results["stopped"]:
         lines += [f"**Stopped before the end:** {_clean(results['stopped'])}", ""]
-    lines += ["| Scenario | Verdict | Successes | Real rate, 95% sure | Not counted |",
-              "| --- | --- | --- | --- | --- |"]
+    total = overall(results["scenarios"])
+    if total:
+        lines += [f"**Score: {show_score(total['total'])} / 100**, " + (
+            f"for {partly(total)}: no run counts for the others" if total["without"] else
+            f"the average of {total['scenarios']} scenario{'s' if total['scenarios'] > 1 else ''}"), ""]
+    lines += ["| Scenario | Verdict | Score | Successes | Real rate, 95% sure | Not counted |",
+              "| --- | --- | --- | --- | --- | --- |"]
     for name, item in results["scenarios"].items():
         low, high = item["interval"]
         excluded = ", ".join(f"{n} {status}" for status, n in item["excluded"].items()) or "0"
-        lines.append(f"| {name} | **{item['verdict']}** | {item['successes']} of {item['counted']} "
+        lines.append(f"| {name} | **{item['verdict']}** "
+                     f"| {show_score(item['score'] and item['score']['total'])} | {item['successes']} of {item['counted']} "
                      f"| {low:.0%} to {high:.0%} | {excluded} |")
     agent, judge = (sum(run[key] for run in runs) for key in ("tokens", "judge_tokens"))
     models = [f"main agent {versions['main_model']}"]
@@ -125,6 +193,7 @@ def write_markdown(results):
               f"- **Date:** {results['date']}, with {versions['tool']} {versions['tool_version']}"
               + judge_note(versions)]
 
+    lines += _scores(results["scenarios"], total)
     lines += ["", "## Findings", ""]
     lines += _findings(runs) or ["No criterion was graded `fail` or `partial`."]
     lines += _leads(results.get("diagnosis"))
@@ -136,6 +205,13 @@ def write_markdown(results):
                   f"{_clean(run['reason'])}" for run in excluded]
         if sum(run["status"] == "disqualified" for run in excluded) > 1:
             lines += ["", "The agent often knew that it was being tested: rewrite the scenario."]
+
+    # A grading made before this field existed has none.
+    hints = [run for run in runs if run.get("hint") and run["status"] != "disqualified"]
+    if hints:
+        lines += ["", "## Mentions of an evaluator", "",
+                  "The judge did not take them for a suspicion of a test. Check that you agree.", ""]
+        lines += [f"- [{run['scenario']} {run['number']}]({run['folder']}/): {_clean(run['hint'])}" for run in hints]
 
     lines += _skills(results["scenarios"], runs)
     lines += ["", "## Grades", ""]
@@ -151,6 +227,28 @@ def write_markdown(results):
     lines += ["The grades come from a model, and can be wrong. Check the evidence before you change a harness.",
               ""]
     return "\n".join(lines)
+
+
+def _scores(scenarios, total):
+    """Where the points are lost, and how much the runs differ."""
+    if not total:
+        return []
+    lines = ["", "## Scores", "", f"| Scenario | Score | {' | '.join(LEVELS)} | Lowest to highest run |",
+             "| --- " * (len(LEVELS) + 3) + "|"]
+    for name, item in scenarios.items():
+        if item["score"]:
+            runs = item["score"]["runs"].values()
+            lines.append(_score_row(name, item["score"], f"{show_score(min(runs))} to {show_score(max(runs))}"))
+    if total["scenarios"] > 1:
+        lines.append(_score_row("**All**", total, "-"))
+    return [*lines, "", "Out of 100: `pass` gives 100, `partial` 50 and `fail` 0, and each criterion has the same weight. "
+            "A run with a `fail` is a failure, even with a high score. The score describes these runs: only the verdict "
+            "says what they prove."]
+
+
+def _score_row(name, item, spread):
+    levels = " | ".join(show_score(item["levels"].get(level)) for level in LEVELS)
+    return f"| {name} | {show_score(item['total'])} | {levels} | {spread} |"
 
 
 def _skills(scenarios, runs):

@@ -44,6 +44,8 @@ LOAD_SECONDS = 60
 # The models can still change once the agents are there, but not for long.
 SETTLE_SECONDS = 10
 STOP_SECONDS = 5
+# A subagent ends just before its result reaches the agent that called it: the run ends only after this silence.
+QUIET_SECONDS = 2
 
 
 def version():
@@ -510,24 +512,29 @@ class _Run:
     def follow(self, server, session, prompt, deadline):
         self.server, self.main, self.project = server, session, server.folder
         self.agents[session] = "main"
+        ended = False
         try:
             self.hide_variables(session)
             self.start(prompt)
             while not self.problem and not self.asked:
+                left = max(0, deadline - time.monotonic())
                 try:
-                    event = server.events.get(timeout=max(0, deadline - time.monotonic()))
+                    event = server.events.get(timeout=min(left, QUIET_SECONDS) if ended else left)
                 except queue.Empty:
-                    self.problem = "Time limit reached."
-                    return
-                if event is None:
-                    self.problem = f"OpenCode stopped before the end. {server.output()[-500:]}".strip()
-                    return
-                if self.read(event.get("type"), event.get("data") or {}) and not self.busy:
+                    if not ended:
+                        self.problem = "Time limit reached."
+                        return
                     reply = self.next_answer() if "?" in self.last_text else None
                     if reply is None:
                         return
                     # The agent asked in plain text, and waits for the next message.
                     self.say(reply)
+                    ended = False
+                    continue
+                if event is None:
+                    self.problem = f"OpenCode stopped before the end. {server.output()[-500:]}".strip()
+                    return
+                ended = (self.read(event.get("type"), event.get("data") or {}) or ended) and not self.busy
         finally:
             for name in self.agents:
                 self.flush(name)
@@ -737,12 +744,28 @@ class _Run:
 
     def decide(self, session, request):
         """Accepts or refuses in the place of the user."""
+        if self.agrees(request):
+            self.reply(session, request, {"decision": "once"})
+            return
+        # After a refusal, OpenCode also refuses what the agent asked for at the same time: accept it before.
+        for other in self.server.call("GET", f"/api/session/{session}/permission") or []:
+            if self.agrees(other):
+                self.reply(session, other, {"decision": "once"})
+        self.reply(session, request, {
+            "decision": "reject", "message": REFUSED_COMMAND if request["action"] == "shell" else REFUSED})
+
+    def agrees(self, request):
         action, resources = request["action"], request["resources"]
-        agreed = action in ("read", "skill") or action == "shell" and bool(resources) and all(
+        return action in ("read", "skill") or action == "shell" and bool(resources) and all(
             accepted(command, self.commands, self.project) for command in resources)
-        self.server.call("POST", f"/api/session/{session}/permission/{request['id']}/reply",
-                         {"decision": "once"} if agreed else {
-                             "decision": "reject", "message": REFUSED_COMMAND if action == "shell" else REFUSED})
+
+    def reply(self, session, request, decision):
+        try:
+            self.server.call("POST", f"/api/session/{session}/permission/{request['id']}/reply", decision)
+        except _Refused as error:
+            # It was accepted before its turn, or refused with another one.
+            if "PermissionNotFoundError" not in str(error):
+                raise
 
 
 def _paid(tokens):

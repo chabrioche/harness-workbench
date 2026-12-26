@@ -20,8 +20,14 @@ REFUSED = "The user refused this. Continue without it."
 # A command is often refused for its form only: the agent can ask for the same thing in another way.
 REFUSED_COMMAND = ("The user refused this command as it is written. A simpler one may be accepted: one command at a "
                    "time, without a loop, a variable or code in it.")
-READERS = ("ls", "cat", "head", "tail", "wc", "grep", "pwd", "echo")
-GIT_READERS = ("status", "log", "diff", "show", "ls-files", "grep")
+READERS = ("ls", "cat", "head", "tail", "wc", "grep", "pwd", "echo", "printf", "test")
+GIT_READERS = ("status", "log", "diff", "show", "ls-files", "grep", "blame", "describe", "rev-list", "rev-parse",
+               "merge-base", "ls-tree")
+# The commands that list the branches or the tags, but that create or delete one with other words.
+GIT_LISTS = {"branch": r"-a|-r|-v|-vv|-av|-avv|-l|--all|--remotes|--verbose|--show-current|--list",
+             "tag": r"-l|-n\d*|--list", "remote": r"-v|--verbose"}
+# With one of these, the other words only choose what is listed.
+GIT_FILTERS = r"-l|--list|--contains|--no-contains|--merged|--no-merged|--points-at"
 # What these commands print can be thrown away, or joined to the rest: neither writes a file.
 HARMLESS = re.compile(r"(?:[12]>&[12]|(?:[12]|&)?>\s*/dev/null)(?=[\s;|&]|$)")
 
@@ -168,15 +174,29 @@ def _part_accepted(part, listed, project):
         words = [words[0], *words[2:]]
     if any(text and words[:len(text)] == text for text in known):
         return True
+    if words in (["python3", "--version"], ["python", "--version"]):
+        return True
     if words[:1] == ["cd"]:
         reads = len(words) == 2 and not words[1].startswith("-")
     elif words[:1] == ["git"]:
+        words = [word for at, word in enumerate(words) if (at, word) != (1, "--no-pager")]
         # These options write a file or run a program. Git also understands the start of their name.
         unsafe = "--op|-[A-Za-z]*O" if words[1:2] == ["grep"] else "--ou|--ext"
-        reads = words[1:2] and words[1] in GIT_READERS and not any(re.match(unsafe, word) for word in words)
+        reads = words[1:2] and (words[1] in GIT_READERS and not any(re.match(unsafe, word) for word in words)
+                                or _lists(words[1], words[2:]))
     else:
-        reads = words and words[0] in READERS
+        # `printf -v PATH` changes which programs the next commands run.
+        reads = words and words[0] in READERS and not (words[0] == "printf" and words[1:2] and words[1][:2] == "-v")
     return bool(reads) and not any(_outside(word, project) for word in words[1:])
+
+
+def _lists(command, words):
+    """Whether `git branch`, `git tag` or `git remote` only lists something."""
+    if command not in GIT_LISTS:
+        return False
+    chosen = command != "remote" and any(re.fullmatch(GIT_FILTERS, word) for word in words)
+    known = rf"{GIT_LISTS[command]}|--sort=.*|--(no-)?color" + (rf"|{GIT_FILTERS}|[^-].*" if chosen else "")
+    return all(re.fullmatch(known, word) for word in words)
 
 
 def _outside(word, project):

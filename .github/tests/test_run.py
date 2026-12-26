@@ -11,7 +11,7 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from harness_workbench import ROOT, claude_code, opencode, protect
+from harness_workbench import ROOT, claude_code, opencode, protect, runner
 
 
 class RunTest(unittest.TestCase):
@@ -271,6 +271,45 @@ class RunTest(unittest.TestCase):
             self.assertNotIn(word, visible)
         own = {k: v for k, v in seen["env"].items() if not k.startswith("FAKE_")}
         self.assertNotIn(str(self.clone), json.dumps(own))
+
+    def test_the_files_of_a_scenario_are_part_of_its_project_only(self):
+        path = self.clone / "inputs/scenarios/answers-a-question.toml"
+        path.write_text(path.read_text() + '\n[files]\n"notes/today.md" = "x"\n')
+        _, folder = self.run_one()
+        self.assertIn("notes/today.md", self.seen(folder)["files"])
+        self.assertEqual((folder / "changes.diff").read_text(), "")
+        self.assertFalse((self.clone / "inputs/workspace/notes").exists())
+
+    def test_the_project_can_have_a_history(self):
+        workspace, old = self.clone / "inputs/workspace", self.base / "old"
+        shutil.copytree(workspace, old)
+
+        def git(*args):
+            return subprocess.run(["git", "-c", "user.name=Ada", "-c", "user.email=ada@example.com", "-c",
+                                   "commit.gpgsign=false", *args], cwd=old, check=True, capture_output=True).stdout
+        (old / "gone.txt").write_text("x")
+        git("init", "-q", "-b", "main")
+        git("add", "-A")
+        git("commit", "-q", "-m", "Start")
+        git("branch", "1.x")
+        git("tag", "v1.0")
+        (old / "gone.txt").unlink()
+        git("commit", "-q", "-a", "-m", "Clean")
+        (workspace / ".history").write_bytes(git("fast-export", "--all"))
+        with runner.project(self.clone / "inputs", claude_code, unittest.mock.Mock(baseline=True), []) as folder:
+            def seen(*args):
+                return subprocess.run(["git", *args], cwd=folder, capture_output=True, text=True).stdout
+            self.assertEqual(seen("log", "--format=%an %s").splitlines(), ["Ada Clean", "Ada Start"])
+            self.assertEqual(seen("show", "1.x:gone.txt"), "x")
+            self.assertEqual(seen("tag"), "v1.0\n")
+            self.assertEqual(seen("status", "--porcelain"), "")
+            self.assertFalse((folder / ".history").exists())
+        # What the history does not have, such as the harness, is one more commit.
+        _, folder = self.run_one()
+        self.assertEqual(self.seen(folder)["log"].splitlines()[0], "Ada Update the project files")
+        self.assertEqual((folder / "changes.diff").read_text(), "")
+        (workspace / ".history").write_text("not a history")
+        self.assertIn("git failed", self.command("check").stderr)
 
     def test_the_instructions_of_the_clone_never_reach_the_agent(self):
         for name in ("AGENTS.md", "CLAUDE.md"):

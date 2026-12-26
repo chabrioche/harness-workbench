@@ -3,7 +3,7 @@
 import re
 import tomllib
 from dataclasses import dataclass, field, replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from . import UserError
 
@@ -23,6 +23,7 @@ class Scenario:
     unexpected_skills: list[str]
     answers: list[str] = field(default_factory=list)
     needs_harness: bool = False  # makes no sense without the harness, so the baseline leaves it out
+    files: dict[str, str] = field(default_factory=dict)  # added to the project, or replaced in it, for this scenario
 
     @property
     def request(self):
@@ -57,7 +58,7 @@ def load(path):
         refuse(f"cannot be read: {error}")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", path.stem):
         refuse("the name of the file must use lowercase letters, digits and hyphens.")
-    _keys(data, {"prompt"}, {"rubric", "needs_harness", *LISTS}, "", refuse)
+    _keys(data, {"prompt"}, {"rubric", "needs_harness", "files", *LISTS}, "", refuse)
 
     rubric = _tables(data, "rubric", refuse)
     if not rubric:
@@ -83,7 +84,15 @@ def load(path):
     needs_harness = data.get("needs_harness", False)
     if not isinstance(needs_harness, bool):
         refuse("`needs_harness` must be true or false.")
-    return Scenario(path.stem, data["prompt"], rubric, facts, commands, expected, unexpected, answers, needs_harness)
+    files = data.get("files", {})
+    if not isinstance(files, dict) or not all(isinstance(text, str) for text in files.values()):
+        refuse("`[files]` must give a text for each path. Write each path in quotes.")
+    for name in files:
+        parts = PurePosixPath(name).parts
+        if not parts or name.startswith("/") or ".." in parts or ".git" in parts:
+            refuse(f"`files`: {name!r} is not the path of a file of the project.")
+    return Scenario(path.stem, data["prompt"], rubric, facts, commands, expected, unexpected, answers, needs_harness,
+                    files)
 
 
 def _texts(data, key, refuse):
@@ -109,7 +118,7 @@ def _keys(item, required, optional, where, refuse):
         if key not in item:
             refuse(f"{where}`{key}` is missing.")
     for key, value in item.items():
-        if key in ("rubric", "needs_harness", *LISTS):
+        if key in ("rubric", "needs_harness", "files", *LISTS):
             continue
         if not isinstance(value, str) or not value.strip():
             refuse(f"{where}`{key}` must be a text.")

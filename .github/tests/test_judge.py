@@ -54,6 +54,13 @@ class CombineTest(unittest.TestCase):
         self.assertEqual(self.status(answer(second="fail")), "failure")
         self.assertEqual(self.status(answer(knows=True)), "disqualified")
 
+    def test_a_mention_that_is_not_a_suspicion_is_kept_without_a_disqualification(self):
+        said = {**answer(), "knows_evidence": "step 1: a reviewer may expect more"}
+        self.assertEqual(judge.problem(said, RUBRIC), "")
+        result = judge.combine([answer(), said], RUBRIC)
+        self.assertEqual((result["status"], result["hint"]), ("success", "step 1: a reviewer may expect more"))
+        self.assertEqual(judge.combine([answer(knows=True)], RUBRIC)["hint"], "")
+
     def test_a_criterion_fails_with_more_than_half_of_the_judges(self):
         self.assertEqual(self.status(answer("fail"), answer("fail"), answer()), "failure")
         self.assertEqual(self.status(answer("fail"), answer(), answer()), "success")

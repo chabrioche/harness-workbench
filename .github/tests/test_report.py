@@ -1,4 +1,7 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from harness_workbench import report
 
@@ -53,6 +56,64 @@ class SummaryTest(unittest.TestCase):
         self.assertEqual(summary["excluded"], {
             "unusable": 1, "disqualified": 1, "undecided": 1, "not graded": 1})
         self.assertEqual(summary["levels"], {"step": {"pass": 1, "partial": 0, "fail": 1}})
+
+    def test_the_score_gives_half_the_points_to_a_partial_grade(self):
+        score = report.summarize([run(1, "success", ["pass", "partial"]), run(2, "failure", ["fail", "pass"]),
+                                  run(3, "disqualified", ["fail", "fail"]), run(4, "unusable")], 50)["score"]
+        self.assertEqual(score, {"total": 62.5, "levels": {"step": 62.5}, "runs": {"1": 75, "2": 50}})
+
+    def test_the_score_of_a_level_only_counts_its_criteria(self):
+        one = run(1, "failure", ["pass", "pass", "fail"])
+        one["grades"][2]["level"] = "result"
+        self.assertEqual(report.score([one])["levels"], {"step": 100, "result": 0})
+        self.assertEqual(report.score([one])["total"], 66.7)
+
+    def test_the_score_of_a_criterion_is_the_average_of_its_judges(self):
+        judges = [{"grade": grade} for grade in ("pass", "pass", "partial")]
+        self.assertAlmostEqual(report.points({"grade": "pass", "judges": judges}), 250 / 3)
+        # A tie stays in a run that failed on another criterion.
+        self.assertEqual(report.points({"grade": "undecided", "judges": [{"grade": "pass"}, {"grade": "fail"}]}), 50)
+
+    def test_there_is_no_score_when_no_run_counts(self):
+        self.assertIsNone(report.summarize([run(1, "unusable")], 50)["score"])
+        text = report.write_markdown(self.results([run(1, "unusable", reason="Signed out")]))
+        self.assertNotIn("Score:", text)
+        self.assertIn("| do-it | **NOT ENOUGH RUNS** | - | 0 of 0 |", text)
+
+    def test_each_scenario_has_the_same_weight_in_the_score_of_the_campaign(self):
+        many = report.summarize([run(n, "success", ["pass"]) for n in range(1, 5)], 50)
+        one = report.summarize([run(1, "failure", ["fail"])], 50)
+        none = report.summarize([run(1, "unusable")], 50)
+        self.assertEqual(report.overall({"a": many, "b": one, "c": none}),
+                         {"total": 50, "levels": {"step": 50}, "scenarios": 2, "without": 1})
+
+    def test_the_score_says_which_part_of_the_campaign_it_leaves_out(self):
+        results = self.results([run(1, "success", ["pass"])])
+        results["scenarios"]["other"] = report.summarize([run(1, "disqualified")], 50)
+        self.assertIn("**Score: 100 / 100**, for 1 scenario of 2: no run counts for the others",
+                      report.write_markdown(results))
+
+    def test_the_report_shows_the_mentions_that_did_not_disqualify(self):
+        text = report.write_markdown(self.results([run(1, "success", ["pass"], hint="A reviewer may expect more")]))
+        self.assertRegex(text, r"(?s)## Mentions of an evaluator.*do-it 1\].*: A reviewer may expect more\n")
+        self.assertNotIn("Mentions", report.write_markdown(self.results([run(1, "success", ["pass"])])))
+
+    def test_the_report_shows_the_score_and_its_levels(self):
+        text = report.write_markdown(self.results(
+            [run(1, "success", ["pass"]), run(2, "success", ["partial"])]))
+        self.assertIn("**Score: 75 / 100**, the average of 1 scenario\n", text)
+        self.assertIn("| do-it | 75 | 75 | - | - | 50 to 100 |", text)
+
+    def test_an_older_campaign_gets_its_score_when_it_is_read(self):
+        results = self.results([run(1, "success", ["partial"])])
+        with tempfile.TemporaryDirectory() as folder:
+            report.write(Path(folder), results)
+            path = Path(folder) / "results.json"
+            old = json.loads(path.read_text())
+            self.assertEqual(old["score"]["total"], 50)
+            del old["score"], old["scenarios"]["do-it"]["score"]
+            path.write_text(json.dumps(old))
+            self.assertEqual(report.read(Path(folder))["scenarios"]["do-it"]["score"]["total"], 50)
 
     def results(self, runs):
         return {

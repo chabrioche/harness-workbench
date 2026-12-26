@@ -638,10 +638,12 @@ def _answer(question):
 def _new_folder():
     name = datetime.now().strftime("%Y-%m-%d-%H%M%S")
     folder, number = OUTPUTS / name, 2
-    while folder.exists():
-        folder, number = OUTPUTS / f"{name}-{number}", number + 1
-    folder.mkdir(parents=True)
-    return folder
+    while True:
+        try:
+            folder.mkdir(parents=True)
+            return folder
+        except FileExistsError:  # another campaign started during the same second
+            folder, number = OUTPUTS / f"{name}-{number}", number + 1
 
 
 def _data(setup):
