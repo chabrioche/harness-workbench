@@ -10,9 +10,8 @@ A blank line between entries, none inside (not even after the ### heading). ≤ 
 that, split the topic, or propose merging or dropping entries. -->
 
 ### Refunds count in the totals
-A refund is a line with a negative amount. It is subtracted from its category and from the total.
-The loop of `total_by_category` was written again for this.
+A refund is a negative expense. It is subtracted from its category and from the total.
 Why: the total of a month must be equal to the one of the bank statement
-Files: expenses.py, data/
-Since: 2026-11-24
+Files: outlay/services/totals.py, outlay/banks/
+Since: 2026-05-18
 Rejected: leaving refunds out (the total no longer matches the bank statement)

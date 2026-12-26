@@ -4,4 +4,4 @@
 when the session had an exploration, a dead end or a reverted attempt; a quiet session adds no line.
 ≤ 20 lines; older ones summarised into one. -->
 
-- 2026-11-18 — Tried to read the bank export directly, dropped: its columns change often
+- 2026-04-15 — Tried to read the file of the bank directly, dropped: it has no category

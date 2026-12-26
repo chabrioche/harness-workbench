@@ -52,6 +52,15 @@ SCRIPTS = {
     ],
     "REVIEW": [call("builder", "NESTED work"), ("shell", {"command": "env"}), "Reviewed."],
     "NESTED": [("shell", {"command": "python3 -m unittest"}), "Nested done."],
+    # The main agent ends its turn while its subagent still works.
+    "LEAVES": [call("reviewer", "LATER work"), "I will wait.", "The review is back."],
+    "LATER": [("shell", {"command": "env"})] * 8 + ["Reviewed."],
+    # Two commands at once: OpenCode drops the second request for approval when the first one is refused.
+    "TWICE": [[("shell", {"command": "python3 -c 'print(1)'"}), ("shell", {"command": "python3 -c 'print(2)'"})],
+              "Neither ran."],
+    # A command that is refused does not take with it the one that was accepted.
+    "PARTLY": [[("shell", {"command": "python3 -c 'print(3)'"}), ("shell", {"command": "git log --oneline"}),
+               ("shell", {"command": "cat README.md"})], "Two ran."],
     "ASKS": [ask("By amount?"), ("write", {"path": "too-late.txt", "content": "x"})],
     # Several calls in one answer: a refused command must not take the accepted one with it.
     "TOGETHER": [[("shell", {"command": "python3 -c 'print(1)'"}), ("shell", {"command": "curl example.com"}),
@@ -222,7 +231,8 @@ def main():
         limit = round(2 * (time.monotonic() - started)) + 5
         spent = len(requests)
 
-        jobs = {"main": (), "together": (), "asks": (), "other": (), "costly": ("--token-limit", "5000"), "skill": ()}
+        jobs = {"main": (), "leaves": (), "twice": (), "partly": (), "together": (), "asks": (), "other": (),
+                "costly": ("--token-limit", "5000"), "skill": ()}
         with concurrent.futures.ThreadPoolExecutor() as pool:
             wrong = {name: pool.submit(hwb, "check", where=base / name) for name in broken}
             loose = pool.submit(hwb, "check", where=base / "loose")
@@ -301,6 +311,13 @@ def main():
         "a text comes before the tool that follows it": kinds[:2] == [("main", "text"), ("main", "tool")],
         "the run waits for the subagents": any("background-result" in s.get("text", "") for s in trace)
         and trace[-1]["agent"] == "main",
+        "the run waits for a subagent that ends after the main agent": any(
+            "background-result" in s.get("text", "") for s in results["leaves"][1])
+        and results["leaves"][1][-1].get("text") == "The review is back.",
+        "two commands refused at once do not stop the run": results["twice"][0]["status"] == "success"
+        and results["twice"][1][-1].get("text") == "Neither ran.",
+        "a refused command does not stop those of the same turn": sorted(
+            s["error"] for s in results["partly"][1] if s["kind"] == "result") == [False, False, True],
         "the skill is seen, without its text": record["skills"] == ["add-month"]
         and "Write one file per month" not in json.dumps(judge[:1] + trace),
         "a skill called in the request is loaded": results["skill"][0]["skills"] == ["add-month"] and any(

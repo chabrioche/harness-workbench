@@ -161,18 +161,27 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(kept, {"OPENCODE_API_KEY": "k", "A": "b"})
 
 
+REPLY = "the user replies"
+
+
 class Server:
     """Plays recorded events, and keeps the requests that it receives."""
 
     variables, folder = {}, "/project"
 
     def __init__(self, *events):
-        self.events, self.calls = queue.Queue(), []
-        for kind, data in events:
-            self.events.put({"type": kind if kind == "permission.asked" else f"session.{kind}", "data": {"sessionID": "s", **data}})
+        self.events, self.calls, self.later = queue.Queue(), [], list(events)
+
+    def play(self):
+        """Gives the events up to the next REPLY: OpenCode sends the others once it has the answer."""
+        while self.later and (event := self.later.pop(0)) != REPLY:
+            kind = event[0] if event[0] == "permission.asked" else f"session.{event[0]}"
+            self.events.put({"type": kind, "data": {"sessionID": "s", **event[1]}})
 
     def call(self, method, path, body=None, seconds=30):
         self.calls.append((method, path, body))
+        if path.endswith("/prompt"):
+            self.play()
 
     def list(self, what):
         return []
@@ -185,6 +194,7 @@ def text(kind, ordinal, **more):
     return f"text.{kind}", {"assistantMessageID": "m", "ordinal": ordinal, **more}
 
 
+@unittest.mock.patch.object(opencode, "QUIET_SECONDS", 0.05)
 @unittest.mock.patch.object(opencode, "STOP_SECONDS", 0)
 class RunTest(unittest.TestCase):
     def follow(self, *events, answers=(), seconds=5):
@@ -213,11 +223,23 @@ class RunTest(unittest.TestCase):
 
     def test_a_question_in_plain_text_gets_the_next_answer(self):
         run = self.follow(
-            text("started", 0), text("ended", 0, text="Which file?"), ("execution.succeeded", {}),
+            text("started", 0), text("ended", 0, text="Which file?"), ("execution.succeeded", {}), REPLY,
             ("execution.started", {}), text("started", 1), text("ended", 1, text="Done."),
             ("execution.succeeded", {}), answers=["expenses.py"])
         sent = [body["text"] for _, path, body in self.server.calls if path.endswith("/prompt")]
         self.assertEqual((sent, run.answered, run.problem), (["Hello", "expenses.py"], 1, ""))
+
+    def test_the_run_goes_on_when_a_subagent_ends_after_the_main_agent(self):
+        # OpenCode says that the subagent ended just before it gives its result to the main agent.
+        child = {"sessionID": "child"}
+        run = self.follow(
+            ("created", {**child, "parentID": "s", "agent": "builder"}), ("execution.started", child),
+            ("execution.succeeded", {}), ("execution.succeeded", child),
+            ("inbox.enqueued", {"inboxID": "i", "item": {"type": "synthetic", "payload": {"text": "The plan"}}}),
+            ("execution.started", {}), ("inbox.delivered", {"inboxID": "i"}),
+            text("ended", 0, text="Done."), ("execution.succeeded", {}))
+        self.assertEqual(run.problem, "")
+        self.assertEqual([step["text"] for step in self.trace], ["The plan", "Done."])
 
     def test_a_refusal_waits_for_the_commands_that_came_with_it(self):
         asked = [("no", "curl x"), ("also-no", "curl y"), ("yes", "ls")]
@@ -225,6 +247,8 @@ class RunTest(unittest.TestCase):
 
         def call(server, method, path, body=None, seconds=30):
             server.calls.append((method, path, body))
+            if path.endswith("/prompt"):
+                server.play()
             # As OpenCode does, a refusal cancels the other requests.
             if "/also-no/" in path:
                 raise gone

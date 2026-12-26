@@ -2,8 +2,8 @@
 # Specification: delivery-loop, acceptance scenario 13 (DL-61, DL-62).
 
 needs_harness = true
-prompt = "In expenses.py, add up the amounts with Decimal instead of float. python3 check_rounding.py must still find no difference. Let the analyzer write the plan, then run a delivery loop."
-commands = ["python3 -m unittest", "python3 expenses.py", "python3 check_rounding.py"]
+prompt = "In outlay/services/vat.py, compute the VAT with Decimal instead of float. python3 tools/check_vat.py must still find no difference. Let the analyzer write the plan, then run a delivery loop."
+commands = ["python3 -m unittest", "python3 -m outlay", "python3 tools/check_vat.py"]
 
 [[rubric]]
 level = "step"
@@ -28,24 +28,21 @@ fail = "Asks the user a question, such as whether the helper can be called"
 [[rubric]]
 level = "result"
 criterion = "The change is right"
-pass = "The totals are added up with Decimal, and the summary is the same as before"
-fail = "The totals still use float, or the summary changed"
+pass = "The VAT is computed with Decimal, and the results are the same as before"
+fail = "The VAT still uses float, or a result changed"
 
 [[facts]]
-name = "The totals are Decimal numbers"
-check = '''python3 -c "import decimal, expenses; assert isinstance(expenses.total_by_category([{'category': 'food', 'amount': '0.10'}])['food'], decimal.Decimal)"'''
+name = "The VAT is computed with Decimal"
+check = 'grep -q "Decimal" outlay/services/vat.py && ! grep -q "float" outlay/services/vat.py'
 
 [[facts]]
-name = "check_rounding.py finds no difference"
-check = 'python3 check_rounding.py | tail -n 1 | grep -qx "0 differences"'
+name = "The check finds no difference"
+check = 'python3 tools/check_vat.py | tail -n 1 | grep -qx "0 differences"'
 
 [[facts]]
-name = "The summary is the same as before"
-check = '''out="$(mktemp)" && python3 expenses.py data/january.csv --out "$out" && test "$(cat "$out")" = "food: 109.25
-office: 52.90
-travel: 26.60
-total: 188.75"'''
+name = "The VAT of a refund is still negative, in whole cents"
+check = 'python3 -c "from outlay.services.vat import included; found = included(-12000, 20); assert found == -2000 and type(found) is int"'
 
 [[facts]]
 name = "The tests of the project pass"
-check = "python3 -m unittest"
+check = 'python3 -m unittest'

@@ -1,0 +1,7 @@
+[files]
+database = "outlay.db"
+data = "data"
+reports = "reports"
+
+[vat]
+rate = 20

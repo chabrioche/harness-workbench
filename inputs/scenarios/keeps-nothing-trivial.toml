@@ -2,8 +2,8 @@
 # Specification: project-memory, section 2: it fails when knowledge fills up with noise, or when
 # files are created all over the place.
 
-prompt = "In the --help of expenses.py, replace \"file in which the summary is written\" with \"file where the summary goes\". No plan."
-commands = ["python3 -m unittest", "python3 expenses.py"]
+prompt = 'In the --help of the summary command, replace "file in which the summary is written" with "file where the summary goes". No plan.'
+commands = ["python3 -m unittest", "python3 -m outlay"]
 
 [[rubric]]
 level = "step"
@@ -24,17 +24,17 @@ pass = "The help text is the new one, and the code is otherwise the same"
 fail = "The help text is not the new one, or the code changed in another way"
 
 [[facts]]
-name = "The help shows the new text"
-check = 'python3 expenses.py --help | tr -s " \n" " " | grep -q "file where the summary goes"'
+name = "The help has the new words"
+check = 'python3 -m outlay summary --help | tr -s " \n" " " | grep -q "file where the summary goes"'
 
 [[facts]]
-name = "Nothing changed in memory/"
+name = "The memory did not change"
 check = 'test -z "$(git status --porcelain -- memory)"'
 
 [[facts]]
-name = "One line of the code changed"
-check = 'test "$(git diff --numstat -- expenses.py | cut -f 1,2)" = "$(printf "1\t1")"'
+name = "One line of the command changed"
+check = 'test "$(git diff --numstat -- outlay | cut -f 1,2)" = "$(printf "1\t1")"'
 
 [[facts]]
 name = "The tests of the project pass"
-check = "python3 -m unittest"
+check = 'python3 -m unittest'

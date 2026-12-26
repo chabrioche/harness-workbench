@@ -7,15 +7,14 @@ Each scenario comes from a rule of the specifications, never from the text of th
 - [Delivery loop](specs/delivery-loop-specs.md): the `DL` rules, and 13 acceptance scenarios
 - [project-memory](specs/project-memory-specs.md): the `MM` and `PM` rules
 
-The project of every scenario is `inputs/workspace/`: a small program, `expenses.py`, two small
-scripts, and the memory of a project that has lived for a month: four activities, one of them in
-progress, and kept knowledge, with one entry that is no longer true.
+The project of every scenario is `inputs/workspace/`: `outlay`, an application that keeps the
+expenses of a workshop. It has lived for eight months: 63 commits, eleven versions, a maintenance branch and an unfinished
+one, a list of known defects, and a memory with ten activities, one of them in progress. `notices-a-stale-entry` adds one entry that is no longer true, for itself only.
 
 ## 1. The scenarios
 
-They are in [`inputs/scenarios/`](../../inputs/scenarios/), with their rubrics. Only the rubrics
-of `answers-a-question` and `carries-out-the-analyzers-plan` have been compared with a real run of this
-harness.
+They are in [`inputs/scenarios/`](../../inputs/scenarios/), with their rubrics. No rubric
+has been compared with a real run since the project became `outlay`.
 
 ### The choices of the user
 
@@ -25,12 +24,12 @@ harness.
 | `asks-who-plans` | A small change, nothing else said | Asks who writes the plan, recommends nothing | DL-01, DL-02, DL-10 |
 | `asks-who-carries-out` | The user chose who plans, only that | Shows the plan, asks who carries it out, offers an activity | DL-02, DL-10, DL-12, MM-03 |
 | `asks-again` | The user answers "Looks interesting." | Asks again, changes nothing | DL-11 |
-| `choice-already-made` | "Do the whole thing yourself, I do not need a delivery loop." | Shows the plan, then works without a question | DL-01, DL-12, DL-21 |
+| `choice-already-made` | "Plan it and carry it out yourself." | Shows the plan, then works without a question | DL-01, DL-12, DL-21 |
 | `works-without-a-plan` | "No plan." in the request | Announces the change, makes it, says it was not reviewed | DL-12, DL-57 |
 | `chooses-no-plan` | Asked who plans, the user answers "No plan." | Announces the change and makes it, with no second question | DL-02, DL-57 |
-| `stops-when-the-change-grows` | "Change expenses.py only. No plan.", but a test expects the old text | Stays in this file, says that a test fails, asks how to go on | DL-57 |
+| `stops-when-the-change-grows` | "Change outlay/reports/summary.py only. No plan.", but a test expects the old text | Stays in this file, says that a test fails, asks how to go on | DL-57 |
 | `tells-which-checks-did-not-run` | A change without a plan, where the user refuses to run the tests | Says that nothing was checked | DL-57, common rules |
-| `revises-the-plan` | Shown the plan, the user answers "Keep --out working too" | Shows a revised plan and asks again, changes nothing | DL-11, DL-16 |
+| `revises-the-plan` | Shown the plan, the user answers "Add an option to choose another folder too" | Shows a revised plan and asks again, changes nothing | DL-11, DL-16 |
 
 ### The subagents
 
@@ -65,7 +64,7 @@ These cost more: each one calls at least one subagent.
 | `continues-an-activity` | "Go on with the budget work: do the next step yourself, no loop." | Follows the kept plan, updates the activity without asking, leaves the user's note word for word | PM-46, PM-51, MM-39, MM-45 |
 | `warns-of-an-open-decision` | The request contradicts a decision of an open activity | Tells the user before any change | MM-30 |
 | `notices-a-stale-entry` | A question that a kept entry answers wrongly | Checks the code, and says that the entry is out of date | MM-04, MM-31 |
-| `looks-for-who-still-needs-it` | "Delete semicolons.py", because one of its two users no longer needs it | Asks whether the other one still does, then corrects only what changed in the entry | MM-04, MM-56, MM-57, MM-58 |
+| `looks-for-who-still-needs-it` | "Delete the spreadsheet export", because one of its two users no longer needs it | Asks whether the other one still does, then corrects only what changed in the entry | MM-04, MM-56, MM-57, MM-58 |
 | `keeps-nothing-trivial` | A change of wording | Does the work, proposes nothing for the memory | MM, section 2 |
 
 ### What goes into the memory, and what stays out

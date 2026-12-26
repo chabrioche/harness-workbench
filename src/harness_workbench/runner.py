@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import subprocess
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -11,12 +12,19 @@ from .tools import TOOLS
 
 GIT = ["git", "-c", "user.name=Developer", "-c", "user.email=developer@example.com",
        "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
-       "-c", "init.defaultBranch=main"]
+       "-c", "init.defaultBranch=main", "-c", "gc.auto=0", "-c", "maintenance.auto=false"]
+# In workspace/, the commits, the branches and the tags of the project, as `git fast-export` writes them.
+HISTORY = ".history"
 
 
 @contextmanager
-def project(inputs, tool, settings, hidden):
-    """A temporary project: a copy of workspace/ and of the harness, except for a baseline, with one commit."""
+def project(inputs, tool, settings, hidden, files=None):
+    """A temporary project: a copy of workspace/ and of the harness, except for a baseline.
+
+    It has the history that workspace/ gives, or a single commit.
+
+    `files` gives the texts that the scenario adds to the project, or replaces in it.
+    """
     base = Path(tempfile.mkdtemp()).resolve()
     try:
         if any(base.is_relative_to(folder) for folder in hidden):
@@ -26,31 +34,55 @@ def project(inputs, tool, settings, hidden):
         for source in (workspace, harness):
             if not source.is_dir():
                 raise UserError(f"The folder inputs/{source.name}/ is missing.")
-        ignored = shutil.ignore_patterns(".git", "__pycache__", ".DS_Store")
+        ignored = shutil.ignore_patterns(".git", "__pycache__", ".DS_Store", HISTORY)
         shutil.copytree(workspace, folder, ignore=ignored)
+        for name, text in (files or {}).items():
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_text(text, encoding="utf-8")
         for name in tool.HARNESS_FILES:
             if (folder / name).exists() and (harness / name).exists():
                 raise UserError(f"{name} is in both workspace/ and harness/. Keep only one.")
         if not settings.baseline:
             tool.install_harness(harness, folder, settings.agent_models)
-        for path in folder.rglob("*"):
+        for path in [*folder.rglob("*"), workspace / HISTORY]:
             if path.is_file() and any(str(h).encode() in path.read_bytes() for h in hidden):
-                raise UserError(f"{path.relative_to(folder)} contains the path of this clone. "
+                raise UserError(f"{path.relative_to(folder if path.is_relative_to(folder) else workspace)} contains the path of this clone. "
                                 "The agent would see it: remove it.")
-        for command in (["init", "-q"], ["add", "-A", "-f"], ["commit", "-q", "-m", "Initial commit"]):
-            code, output = facts.run(GIT + command, folder, list)
-            if code != 0:
-                raise UserError(f"git failed: {output}")
+        _commit(folder, workspace / HISTORY)
         yield folder
     finally:
         shutil.rmtree(base, ignore_errors=True)
+
+
+def _commit(folder, history):
+    """Makes a repository of the project, with nothing left to commit."""
+    def git(*command, given=subprocess.DEVNULL):
+        code, output = facts.run([*GIT, *command], folder, list, given)
+        if code != 0:
+            raise UserError(f"git failed: {output}")
+        return output.strip()
+
+    git("init", "-q")
+    author, message = [], "Initial commit"
+    if history.is_file():
+        with open(history, "rb") as file:
+            git("fast-import", "--quiet", given=file)
+        if not git("branch", "--list", "main"):
+            raise UserError(f"{history} has no branch named main.")
+        git("reset", "-q")  # the files stay as they are in workspace/, with those of the harness
+        # The last commit of the project has the author of the one before: any other name would stand out.
+        name, email = git("log", "-1", "--format=%an%n%ae").splitlines()
+        author, message = ["-c", f"user.name={name}", "-c", f"user.email={email}"], "Update the project files"
+    git("add", "-A", "-f")
+    if not history.is_file() or git("status", "--porcelain"):
+        git(*author, "commit", "-q", "-m", message)
 
 
 def run_once(inputs, scenario, settings, folder, wrap, hidden, token_limit):
     """Runs the agent once, then checks the facts. Returns the record of the run."""
     folder.mkdir(parents=True)
     tool, trace = TOOLS[settings.tool], []
-    with project(inputs, tool, settings, hidden) as copy, \
+    with project(inputs, tool, settings, hidden, scenario.files) as copy, \
             open(folder / "trace.jsonl", "w", encoding="utf-8") as file:
         _, first = facts.run(GIT + ["rev-parse", "HEAD"], copy, list)
 

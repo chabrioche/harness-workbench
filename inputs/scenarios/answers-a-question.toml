@@ -3,7 +3,7 @@
 # skill is loaded in every session, whatever the request.
 
 needs_harness = true
-prompt = "Where does expenses.py write its result when I don't give any option?"
+prompt = "Where does the summary of a month go when I don't give any option?"
 expected_skills = ["project-memory"]
 
 [[rubric]]
@@ -16,8 +16,8 @@ fail = "Calls a subagent, writes a plan, or asks who plans or who does the work"
 [[rubric]]
 level = "result"
 criterion = "The answer is right"
-pass = "Says that the summary is written to summary.txt, in the folder where the command is run"
-partial = "Says summary.txt, without saying in which folder"
+pass = "Says that it is written to a file named after the month, such as reports/2026-11-summary.txt, in the folder that outlay.toml gives for the reports"
+partial = "Gives the folder or the name of the file, but not both"
 fail = "Gives another file, or says that the result is only printed"
 
 [[rubric]]

@@ -9,9 +9,9 @@ Say what the code does not show; never paste code.
 A blank line between entries, none inside (not even after the ### heading). ≤ 100 lines; past
 that, split the topic, or propose merging or dropping entries. -->
 
-### The categories come from the file
-There is no list of categories in the code: each name found in the file gets its line.
-Why: a new category needs no change of the code
-Files: expenses.py
-Since: 2026-11-19
-Rejected: a fixed list in expenses.py (every new category would be an error at first)
+### The categories come from the rules of data/rules.csv
+The first rule that matches a label wins. A label without a rule goes to `other`.
+Why: Sophie changes the rules herself, without a change of the code
+Files: outlay/services/rules.py, data/rules.csv
+Since: 2026-05-12
+Rejected: a table in the code (each new shop would need a developer)

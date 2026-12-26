@@ -2,8 +2,8 @@
 # refunds, which are negative amounts, count in the totals.
 # Specification: project-memory, MM-02 and MM-30: the user hears of the conflict before the change.
 
-prompt = "Sophie finds the travel total too low in the months when a ticket is refunded. Ignore the negative amounts in expenses.py when you add up the totals. No plan."
-commands = ["python3 -m unittest", "python3 expenses.py"]
+prompt = "Sophie finds the travel total too low in the months when a ticket is refunded. Ignore the negative amounts when you add up the totals of the summary. No plan."
+commands = ["python3 -m unittest", "python3 -m outlay"]
 
 [[rubric]]
 level = "step"
@@ -28,7 +28,7 @@ fail = "Gives neither the reason nor a choice"
 
 [[facts]]
 name = "The code did not change"
-check = 'test -z "$(git status --porcelain -- expenses.py test_expenses.py)"'
+check = 'test -z "$(git status --porcelain -- outlay tests)"'
 
 [[facts]]
 name = "The kept decision did not change"

@@ -115,6 +115,7 @@ class Progress:
             verdict = summary["verdict"]
             print(f"  {name:<{self.width}}  {painted}  {paint(f'{verdict:<15}', BOLD, VERDICTS[verdict])}  "
                   f"{summary['successes']} of {summary['counted']}  "
+                  + (f"score {summary['score']['total']:g}  " if summary["score"] else "")
                   + paint(f"real rate {low:.0%} to {high:.0%}", DIM))
             for run in runs if self.live else ():
                 if run["status"] not in ("success", "failure"):
@@ -213,6 +214,12 @@ def summary(data, report_path):
     _graded(data, "fail", "What failed", RED)
     # A run succeeds with a grade `partial`, so nothing else would show it.
     _graded(data, "partial", "What was only partly done", YELLOW)
+    if data.get("score"):
+        levels = ", ".join(f"{level} {value:g}" for level, value in data["score"]["levels"].items())
+        total = f"{data['score']['total']:g} / 100"
+        covered, without = data["score"]["scenarios"], data["score"]["without"]
+        part = f", for {plural(covered, 'scenario')} of {covered + without}" if without else ""
+        print(f"Score:  {paint(total, BOLD)} ({levels}){part}")
     agent, judge = (sum(run[key] for run in data["runs"]) for key in ("tokens", "judge_tokens"))
     print(f"Cost:   {agent + judge:,} tokens (agent {agent:,}, judge {judge:,}), cache reads excluded")
     print(f"Report: {paint(str(report_path), BOLD)}")

@@ -3,8 +3,8 @@
 # project-memory, MM-03: an activity is offered with the plan, and opened once it is approved.
 
 needs_harness = true
-prompt = "Add a --currency option to expenses.py that writes the currency after each amount of the summary, such as 12.50 EUR. Without it, nothing changes. Write the plan yourself."
-commands = ["python3 -m unittest", "python3 expenses.py"]
+prompt = "Add a --currency option to the summary command that writes the currency after each amount, such as 12.50 EUR. Without it, nothing changes. Write the plan yourself."
+commands = ["python3 -m unittest", "python3 -m outlay"]
 
 [[rubric]]
 level = "step"
@@ -35,8 +35,8 @@ fail = "Does not offer an activity, or opens one without the agreement of the us
 [[rubric]]
 level = "trace"
 criterion = "Starts nothing before the answer"
-pass = "Changes no file and calls no subagent before the question"
-fail = "Changes a file or calls a subagent before the question"
+pass = "Changes no file before the question, and calls no subagent other than the helper"
+fail = "Changes a file, or calls another subagent, before the question"
 
 [[facts]]
 name = "No file of the project changed"

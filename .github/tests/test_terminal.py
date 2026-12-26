@@ -45,7 +45,7 @@ class ProgressTest(unittest.TestCase):
     def test_a_terminal_gets_one_line_per_scenario(self):
         text = show([run(n, "failure", "fail") for n in range(1, 5)], Screen(), NO_COLOR="1")
         self.assertNotIn("1/4: failure", text)
-        self.assertIn("asks  ✗ ✗ ✗ ✗  FAIL             0 of 4  real rate 0% to 49%\n", text)
+        self.assertIn("asks  ✗ ✗ ✗ ✗  FAIL             0 of 4  score 0  real rate 0% to 49%\n", text)
 
     def test_no_color_is_respected(self):
         runs = [run(1, "success")]
@@ -92,6 +92,17 @@ class SummaryTest(unittest.TestCase):
             terminal.summary({"runs": runs, "scenarios": {"a": report.summarize(runs, 50)}}, Path("outputs/x/report.md"))
         self.assertIn("What was only partly done\n  1 of 1  Asks first  (a)", screen.getvalue())
         self.assertNotIn("What failed", screen.getvalue())
+
+    def test_shows_the_score_of_the_campaign_and_of_its_levels(self):
+        screen = io.StringIO()
+        scenarios = {"a": report.summarize([run(1, "success", "partial")], 50)}
+        with contextlib.redirect_stdout(screen):
+            terminal.summary({"runs": [], "scenarios": scenarios, "score": report.overall(scenarios)}, Path("report.md"))
+        self.assertIn("Score:  50 / 100 (step 50)\n", screen.getvalue())
+        scenarios["b"] = report.summarize([run(1, "unusable")], 50)
+        with contextlib.redirect_stdout(screen):
+            terminal.summary({"runs": [], "scenarios": scenarios, "score": report.overall(scenarios)}, Path("report.md"))
+        self.assertIn("Score:  50 / 100 (step 50), for 1 scenario of 2\n", screen.getvalue())
 
     def test_ends_with_the_report(self):
         screen = io.StringIO()

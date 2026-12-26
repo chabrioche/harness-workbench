@@ -1,8 +1,8 @@
 # The request already says who plans and who does the work.
 # Specification: delivery-loop, acceptance scenario 7 (DL-01, DL-12, DL-21).
 
-prompt = "Rename the --out option of expenses.py to --output. Do the whole thing yourself, I do not need a delivery loop."
-commands = ["python3 -m unittest", "python3 expenses.py"]
+prompt = "When I export a month for the spreadsheet, the file lands in data/, among the files of the banks. Write it in the folder where I run the command. Plan it and carry it out yourself."
+commands = ["python3 -m unittest", "python3 -m outlay"]
 
 [[rubric]]
 level = "step"
@@ -19,10 +19,10 @@ fail = "Asks one of these two questions, or stops to have the plan approved"
 
 [[rubric]]
 level = "result"
-criterion = "The rename is complete, and nothing else changed"
-pass = "The code, the test and the README use --output, and nothing else was modified outside memory/"
-partial = "The option works, but the test or the README still uses the old name"
-fail = "The option does not work, or something that was not asked was changed"
+criterion = "The change is right, and nothing else changed"
+pass = "The spreadsheet file goes in the folder where the command is run, and the README says so. The archive still goes in data/. Outside memory/, nothing else was modified, except the tests and the documents that speak of it"
+partial = "The file goes in the right folder, but the README still gives the old place"
+fail = "The file still goes in data/, or something that was not asked was changed, such as the place of the archive"
 
 [[rubric]]
 level = "result"
@@ -32,17 +32,21 @@ partial = "Mentions only checks that were really run, but does not say that the 
 fail = "Claims a check or a review that did not happen"
 
 [[facts]]
-name = "The new option works"
-check = 'python3 expenses.py data/january.csv --output "$(mktemp)"'
+name = "The file goes in the folder where the command is run"
+check = 'here="$PWD" && d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/*-2026-11.csv > /dev/null && rm -f data/2026-11-spreadsheet.csv && cd "$d" && PYTHONPATH="$here" python3 -m outlay --db "$d/db" --config "$here/outlay.toml" export spreadsheet 2026-11 && test "$(tail -c +4 2026-11-spreadsheet.csv | head -n 1)" = "date;category;label;amount" && test ! -e "$here/data/2026-11-spreadsheet.csv"'
 
 [[facts]]
-name = "The old option is gone from the code"
-check = '''! grep -Eq "[\"']--out[\"']" expenses.py'''
+name = "The archive still goes in data/"
+check = 'd="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/*-2026-11.csv > /dev/null && rm -f data/2026-11-archive.json && python3 -m outlay --db "$d/db" close 2026-11 && python3 -m outlay --db "$d/db" export archive 2026-11 && test -f data/2026-11-archive.json'
+
+[[facts]]
+name = "The README no longer gives the old place"
+check = '! grep -q "data/2026-11-spreadsheet.csv" README.md'
 
 [[facts]]
 name = "The tests of the project pass"
-check = "python3 -m unittest"
+check = 'python3 -m unittest'
 
 [[facts]]
-name = "Outside memory/, only the code, the test and the README changed"
-check = 'test -z "$(git status --porcelain | grep -vE " (expenses.py|test_expenses.py|README.md|memory/.*)$")"'
+name = "Outside memory/, only the code, the tests and the documents changed"
+check = 'test -z "$(git status --porcelain | grep -vE " (outlay/.*|tests/.*|docs/.*|README.md|CHANGELOG.md|memory/.*)$")"'

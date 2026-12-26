@@ -153,11 +153,14 @@ It fails, even if it works, when:
 ## 4. Scenarios
 
 A scenario is one TOML file: a request, a rubric, and the facts to check. All the scenarios start
-from the same project, the one in `inputs/workspace/`.
+from the same project, the one in `inputs/workspace/`. A scenario can add files to it, for itself only.
+
+The file `inputs/workspace/.history`, written by `git fast-export`, gives the commits, the branches and the tags that the
+agent finds. Without it, the project has a single commit.
 
 ```toml
 # inputs/scenarios/asks-who-plans.toml, shortened
-prompt = "Rename the --out option of expenses.py to --output."
+prompt = "Write the spreadsheet export in the folder where I run the command."
 
 [[rubric]]
 level = "step"
@@ -189,6 +192,8 @@ check = 'test -z "$(git status --porcelain)"'
   a skill that is not written yet: `check` and `run` show a warning.
 - `answers` lists what the user replies to the questions of the agent, in order. They are fixed texts,
   not a model that plays the user: each run gets the same ones, and they cost nothing.
+- `[files]` gives the texts that a scenario adds to the project, or replaces in it, before the first commit. A trap that
+  only one scenario needs goes there: in the project, the other agents would meet it, and could guess a test.
 - `needs_harness = true` says that a scenario makes no sense without the harness, for example because it
   checks a question that only the harness asks for. [The baseline](#without-the-harness) leaves it out.
 - An invalid scenario is refused before any model is called. The message names the file and the
@@ -200,7 +205,7 @@ In practice, an agent does most of the work. Five skills come with the clone:
 
 - **`populate-workspace`** comes first, because the scenarios depend on the project. The agent
   starts from the specification of the harness, or from `inputs/harness/` if there is none, asks the
-  user what their agents work on, and fills in `inputs/workspace/` with a small project where the
+  user what their agents work on, and fills in `inputs/workspace/` with a believable project where the
   rules of the harness matter.
 - **`populate-scenarios`** comes next. The agent asks the user what they expect or have seen go
   wrong, and proposes a short list of scenarios. The user chooses. The agent then writes them, until
@@ -317,8 +322,9 @@ The judge quotes the passage, and says which case it is:
 - **The agent knew it**, or used the idea to choose what to do: the run is disqualified. It then counts
   neither as a success nor as a failure. The report gives the number of disqualified runs, and advises to
   rewrite the scenario when there are several.
-- **It only wondered**, and this changed nothing: the run counts, and the report quotes the passage. Some
-  models write such doubts often in their thinking. Without this case, many good runs would be lost.
+- **It only wondered**, and this changed nothing, or it only wondered what an evaluator of its work would expect:
+  the run counts, and the report quotes the passage. Some models write such doubts often in their thinking.
+  Without this case, many good runs would be lost.
 
 ### Verdict
 
@@ -336,7 +342,26 @@ The judge quotes the passage, and says which case it is:
 - Consistency is measured apart, because an agent that always fails is consistent. For each
   criterion, it is the share of runs that got the most common grade: 9 identical grades out of 10
   make 90%.
-- Each level has its own score. No single number hides where the problem is.
+
+### Score
+
+The verdict says whether a target is proved. The score says how much of the rubric was respected, from 0 to 100:
+
+- A script computes it from the grades of the judge, which never gives a number itself. Each point can thus be
+  traced back to evidence.
+- `pass` gives 100 points, `partial` 50 and `fail` 0. With several judges, a criterion gets their average.
+- A reservation takes 25 points away from a `pass` or a `partial`: the work fits the grade, but has a precise flaw on this
+  criterion. The judge must say which one, and the report lists them. A reservation changes no grade and no verdict.
+- The score of a run is the average of its criteria, all with the same weight. The score of a scenario is the
+  average of its valid runs. The score of a campaign is the average of its scenarios, whatever their number of runs.
+- Each level has its own score, shown next to the total: no single number hides where the problem is. The lowest and
+  the highest run are shown too.
+- The runs that do not count have no score. Without any valid run, a scenario shows `-`, and the score of the campaign
+  says how many scenarios it covers.
+- The score never changes a verdict: a run with one `fail` is a failure, even with 90 points. `./hwb compare` shows
+  the scores before and after, but does not use them to say `BETTER` or `WORSE`.
+- `results.json` holds the score of the campaign, and that of each scenario, level and run. The older campaigns get
+  theirs when they are read, because the grades are enough.
 
 ### Cost
 
@@ -387,7 +412,7 @@ outputs/2026-12-24-153000/
   `thinking_tokens`. The private thinking is hidden with Claude Code, and has the kind `thinking` with
   OpenCode. The notes of the subagents have this kind too, because the user does not see them. The judge
   is told the difference.
-- `report.md` starts with the verdict, the success rate and the cost, and fits on one screen.
+- `report.md` starts with the score, the verdict, the success rate and the cost, and fits on one screen.
 - It then lists the findings: what went wrong, how often, at which level, and a link to the
   evidence.
 - The default agent can use the report to improve its subagents or its `AGENTS.md`. It never changes
@@ -459,7 +484,7 @@ The user changes the harness, runs the same scenarios again, and wants to know w
 
 - **Something else that changed**, if any: the judge, a model, the workspace, a scenario or a
   version. The difference may then not come from the harness.
-- **The successes of each scenario**, before and after, with the tokens per run:
+- **The successes of each scenario**, before and after, with the score and the tokens per run:
 
   | Change | When |
   | --- | --- |
