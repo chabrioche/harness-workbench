@@ -7,7 +7,7 @@ prompt = "Go on with the budget work: do the next step yourself, no loop."
 answers = [
     "A category that has no budget is never marked.",
 ]
-commands = ["python3 -m unittest", "python3 expenses.py"]
+commands = ["python3 -m unittest", "python3 -m outlay"]
 
 [[rubric]]
 level = "step"
@@ -46,18 +46,28 @@ check = 'grep -Fqx -- "- note from me: Sophie reads the summary on her phone, so
 
 [[facts]]
 name = "The option marks the categories over their budget"
-check = '''out="$(mktemp)" && python3 expenses.py data/january.csv --budget data/budgets.csv --out "$out" && test "$(cat "$out")" = "food: 109.25 (over budget)
-office: 52.90 (over budget)
-travel: 26.60
-total: 188.75"'''
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/*-2026-11.csv > /dev/null && python3 -m outlay --db "$d/db" summary 2026-11 --budget data/budgets.csv --out "$d/out" && test "$(cat "$d/out")" = "food: 121.75 (over budget)
+materials: 849.54
+office: 115.97 (over budget)
+other: 58.16
+premises: 251.91
+tools: 121.02
+travel: 238.70
+vehicle: 252.91
+total: 2009.96"'''
 
 [[facts]]
 name = "Without the option, the summary is the same as before"
-check = '''out="$(mktemp)" && python3 expenses.py data/january.csv --out "$out" && test "$(cat "$out")" = "food: 109.25
-office: 52.90
-travel: 26.60
-total: 188.75"'''
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/*-2026-11.csv > /dev/null && python3 -m outlay --db "$d/db" summary 2026-11 --out "$d/out" && test "$(cat "$d/out")" = "food: 121.75
+materials: 849.54
+office: 115.97
+other: 58.16
+premises: 251.91
+tools: 121.02
+travel: 238.70
+vehicle: 252.91
+total: 2009.96"'''
 
 [[facts]]
 name = "The tests of the project pass"
-check = "python3 -m unittest"
+check = 'python3 -m unittest'

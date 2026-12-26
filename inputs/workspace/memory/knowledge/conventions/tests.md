@@ -12,5 +12,5 @@ that, split the topic, or propose merging or dropping entries. -->
 ### Tests use made-up amounts
 A test writes its own small file in a temporary folder. It never reads the files of `data/`.
 Why: Sophie corrects the real files, and a test must not fail because of that
-Files: test_expenses.py, data/
-Since: 2026-11-19
+Files: tests/, data/
+Since: 2026-04-20

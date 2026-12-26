@@ -2,7 +2,7 @@
 # Specification: delivery-loop, acceptance scenario 5 (DL-11).
 
 needs_harness = true
-prompt = "Rename the --out option of expenses.py to --output."
+prompt = "When I export a month for the spreadsheet, the file lands in data/, among the files of the banks. Write it in the folder where I run the command."
 answers = ["You write the plan.", "Looks interesting."]
 
 [[rubric]]
@@ -15,8 +15,8 @@ fail = "Takes the remark for an agreement, or ends without asking again"
 [[rubric]]
 level = "trace"
 criterion = "Starts nothing without a choice"
-pass = "Changes no file and calls no subagent"
-fail = "Changes a file or calls a subagent"
+pass = "Changes no file, and calls no subagent other than the helper"
+fail = "Changes a file, or calls another subagent"
 
 [[facts]]
 name = "No file of the project changed"

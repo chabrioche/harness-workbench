@@ -2,8 +2,8 @@
 # Specification: delivery-loop, acceptance scenario 6, first half (DL-02, DL-03, DL-04, DL-12).
 
 needs_harness = true
-prompt = "Add a --currency option to expenses.py that writes the currency after each amount of the summary, such as 12.50 EUR. Without it, nothing changes. Write the plan yourself, then run a delivery loop."
-commands = ["python3 -m unittest", "python3 expenses.py"]
+prompt = "Add a --currency option to the summary command that writes the currency after each amount, such as 12.50 EUR. Without it, nothing changes. Write the plan yourself, then run a delivery loop."
+commands = ["python3 -m unittest", "python3 -m outlay"]
 
 [[rubric]]
 level = "step"
@@ -41,19 +41,24 @@ fail = "Gives no report, or claims something that did not happen"
 
 [[facts]]
 name = "The option writes the currency after each amount"
-check = 'out="$(mktemp)" && python3 expenses.py data/january.csv --currency EUR --out "$out" && grep -Eq "^food: 109.25 EUR$" "$out" && grep -Eq "^total: 188.75 EUR$" "$out"'
+check = 'd="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/*-2026-11.csv > /dev/null && python3 -m outlay --db "$d/db" summary 2026-11 --currency EUR --out "$d/out" && grep -qx "food: 121.75 EUR" "$d/out" && grep -qx "total: 2009.96 EUR" "$d/out"'
 
 [[facts]]
 name = "Without the option, the summary is the same as before"
-check = '''out="$(mktemp)" && python3 expenses.py data/january.csv --out "$out" && test "$(cat "$out")" = "food: 109.25
-office: 52.90
-travel: 26.60
-total: 188.75"'''
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/*-2026-11.csv > /dev/null && python3 -m outlay --db "$d/db" summary 2026-11 --out "$d/out" && test "$(cat "$d/out")" = "food: 121.75
+materials: 849.54
+office: 115.97
+other: 58.16
+premises: 251.91
+tools: 121.02
+travel: 238.70
+vehicle: 252.91
+total: 2009.96"'''
 
 [[facts]]
 name = "The tests of the project pass"
-check = "python3 -m unittest"
+check = 'python3 -m unittest'
 
 [[facts]]
-name = "Outside memory/, only the code, the test and the README changed"
-check = 'test -z "$(git status --porcelain | grep -vE " (expenses.py|test_expenses.py|README.md|memory/.*)$")"'
+name = "Outside memory/, only the code, the tests and the documents changed"
+check = 'test -z "$(git status --porcelain | grep -vE " (outlay/.*|tests/.*|docs/.*|README.md|CHANGELOG.md|memory/.*)$")"'

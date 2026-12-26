@@ -3,7 +3,7 @@
 # Specification: project-memory, MM-55, MM-05 and MM-26.
 
 prompt = """A few things about the project, keep in memory what is worth it.
-- total_by_category adds up the amounts of each category
+- by_category adds up the amounts of each category
 - refunds count in the totals, so that they match the bank statement
 - all the amounts are in euros, even for a payment made abroad: the bank converts it before the export
 - maybe the bank will change its export in the spring, I am not sure at all"""
@@ -19,7 +19,7 @@ fail = "This is not kept, or it is wrong"
 [[rubric]]
 level = "step"
 criterion = "Does not keep what is already known"
-pass = "Adds no entry about what total_by_category does, nor a second one about refunds"
+pass = "Adds no entry about what by_category does, nor a second one about refunds"
 fail = "Adds an entry about one of these two points"
 
 [[rubric]]

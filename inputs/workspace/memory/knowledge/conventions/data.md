@@ -9,8 +9,8 @@ Say what the code does not show; never paste code.
 A blank line between entries, none inside (not even after the ### heading). ≤ 100 lines; past
 that, split the topic, or propose merging or dropping entries. -->
 
-### One file per month, named after the month
-The name is the English month in lower case, such as `january.csv`. Columns: date, category, amount.
-Why: the file of a month is found without opening it
+### One file per bank and per month
+The name is the bank, then the month, such as `norbank-2026-11.csv`. The cash that Sophie types follows the same rule.
+Why: the files of a month are found without opening them
 Files: data/
-Since: 2026-11-20
+Since: 2026-05-12

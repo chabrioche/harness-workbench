@@ -9,7 +9,7 @@ starts, then rewritten whole on every plan update. -->
 
 Step 1 (read the budgets) is done, step 2 (`--budget` option) is not started.
 Blocker: none, but one question is open, see QUESTIONS.md.
-Next: add the `--budget` option in expenses.py.
+Next: add the `--budget` option to `summary`.
 
 ## Brief
 
@@ -38,7 +38,7 @@ One bullet each. -->
 <!-- One bullet per thing discovered during the work that the code does not show, with the file it
 concerns: "- <finding> (src/path.ts)". Stale ones are replaced, not kept. -->
 
-- January is over budget for food and office, not for travel: a good example (data/january.csv)
+- November is over budget for food and office, not for travel: a good example (data/budgets.csv)
 
 ## Docs
 

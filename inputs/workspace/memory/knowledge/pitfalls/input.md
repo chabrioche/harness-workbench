@@ -9,8 +9,9 @@ Say what the code does not show; never paste code.
 A blank line between entries, none inside (not even after the ### heading). ≤ 100 lines; past
 that, split the topic, or propose merging or dropping entries. -->
 
-### A file with semicolons stops on KeyError: 'category'
-Spreadsheets set to French save CSV files with semicolons: each line is then read as one column.
-Why: found on the file of October, where the error message does not tell the cause
-Files: expenses.py, data/
-Since: 2026-11-26
+### A CSV file saved by the spreadsheet stops on KeyError
+The spreadsheet of Sophie puts semicolons between the columns, or a mark at the start of the file. The name of the first
+column is then not found.
+Why: found on data/rules.csv, where the error does not tell the cause
+Files: data/, outlay/services/rules.py
+Since: 2026-06-12
