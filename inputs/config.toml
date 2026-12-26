@@ -1,26 +1,26 @@
 # Settings of Harness Workbench. The options of a command take precedence over this file.
 
-tool = "claude-code"      # what runs the agent and the judge: claude-code or opencode
-runs = 4                  # runs per scenario
-target = 50               # success rate to prove, in %
-time_limit = 15           # minutes per run
-token_limit = 200000      # tokens per run: a run that goes over it is stopped
-# budget = 1000000        # tokens for the whole campaign, no limit by default
+tool = "claude-code" # what runs the agent and the judge: claude-code or opencode
+runs = 4             # runs per scenario
+target = 50          # success rate to prove, in %
+time_limit = 15      # minutes per run
+token_limit = 200000 # tokens per run: a run that goes over it is stopped
+# budget = 1000000   # tokens for the whole campaign, no limit by default
 
 # A full name, so that every campaign uses the same model. A short one, such as "sonnet", changes
 # with the versions of Claude Code. With OpenCode, add the provider: "anthropic/claude-sonnet-5-6".
 [models]
-default = "claude-sonnet-5-6"   # the main agent, and the subagents not listed below
-# main = "claude-opus-5-6"      # the main agent only
+default = "claude-sonnet-5-6" # the main agent, and the subagents not listed below
+# main = "claude-opus-5-6"    # the main agent only
 
 [models.agents]
-# reviewer = "claude-opus-5-6"  # one line per subagent
+# reviewer = "claude-opus-5-6" # one line per subagent
 
 [judge]
 file = "judge/judge.md"
-model = "claude-sonnet-5-6"
-count = 1                       # number of judges
+model = "claude-opus-5-6" # frontier for judgment
+count = 2 # number of judges
 
-[diagnosis]               # only used by ./hwb diagnose
+[diagnosis] # only used by ./hwb diagnose
 file = "diagnosis/diagnosis.md"
-model = "claude-sonnet-5-6"
+model = "claude-opus-5-6" # frontier for harness analysis
