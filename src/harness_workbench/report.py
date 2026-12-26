@@ -11,6 +11,7 @@ from .scenario import LEVELS
 Z = 1.959964  # 95% confidence
 EXCLUDED = ("unusable", "disqualified", "undecided", "not graded")
 POINTS = {"pass": 100, "partial": 50, "fail": 0}
+RESERVATION = 25  # what a precise flaw takes away from a `pass` or a `partial`
 
 
 def interval(successes, total):
@@ -46,7 +47,8 @@ def consistency(grades):
 
 def points(item):
     """The points of one criterion in one run, from 0 to 100: the average of its judges."""
-    return _mean([POINTS[given["grade"]] for given in item.get("judges") or [item]])
+    return _mean([POINTS[given["grade"]] - (RESERVATION if given.get("reservation") else 0)
+                  for given in item.get("judges") or [item]])
 
 
 def score(runs):
@@ -196,6 +198,7 @@ def write_markdown(results):
     lines += _scores(results["scenarios"], total)
     lines += ["", "## Findings", ""]
     lines += _findings(runs) or ["No criterion was graded `fail` or `partial`."]
+    lines += _reservations(runs)
     lines += _leads(results.get("diagnosis"))
 
     excluded = [run for run in runs if run["status"] in EXCLUDED]
@@ -241,7 +244,8 @@ def _scores(scenarios, total):
             lines.append(_score_row(name, item["score"], f"{show_score(min(runs))} to {show_score(max(runs))}"))
     if total["scenarios"] > 1:
         lines.append(_score_row("**All**", total, "-"))
-    return [*lines, "", "Out of 100: `pass` gives 100, `partial` 50 and `fail` 0, and each criterion has the same weight. "
+    return [*lines, "", "Out of 100: `pass` gives 100, `partial` 50 and `fail` 0. A reservation takes 25 points away from a `pass` "
+            "or a `partial`. Each criterion has the same weight. "
             "A run with a `fail` is a failure, even with a high score. The score describes these runs: only the verdict "
             "says what they prove."]
 
@@ -295,6 +299,15 @@ def _findings(runs):
         lines += [f"  - [Run {case['run']}]({case['folder']}/grades.json): "
                   f"{_clean(case['reason'])} Evidence: {_clean(case['evidence'])}" for case in item["cases"]]
     return lines
+
+
+def _reservations(runs):
+    """The flaws that cost points without changing a grade."""
+    lines = [f"- **{_clean(item['criterion'])}** ([{run['scenario']} {run['number']}]({run['folder']}/grades.json), "
+             f"`{given['grade']}`): {_clean(given['reservation'])}"
+             for run in runs if run["status"] in ("success", "failure")
+             for item in run["grades"] for given in item["judges"] if given.get("reservation")]
+    return ["", "## Reservations", "", "These flaws take points away, and change no grade.", "", *lines] if lines else []
 
 
 def _leads(diagnosis):

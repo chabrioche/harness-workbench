@@ -347,6 +347,8 @@ The verdict says whether a target is proved. The score says how much of the rubr
 - A script computes it from the grades of the judge, which never gives a number itself. Each point can thus be
   traced back to evidence.
 - `pass` gives 100 points, `partial` 50 and `fail` 0. With several judges, a criterion gets their average.
+- A reservation takes 25 points away from a `pass` or a `partial`: the work fits the grade, but has a precise flaw on this
+  criterion. The judge must say which one, and the report lists them. A reservation changes no grade and no verdict.
 - The score of a run is the average of its criteria, all with the same weight. The score of a scenario is the
   average of its valid runs. The score of a campaign is the average of its scenarios, whatever their number of runs.
 - Each level has its own score, shown next to the total: no single number hides where the problem is. The lowest and
