@@ -23,6 +23,7 @@ from .shared import (
 
 NAME = "Claude Code"
 HARNESS_FILES = ("CLAUDE.md", "AGENTS.md", ".claude")
+SKILLS = (".claude/skills",)
 
 QUESTIONS = ("AskUserQuestion", "ExitPlanMode")
 STATUS_SECONDS = 30
@@ -54,7 +55,7 @@ def agents(harness):
 
 def skills(harness):
     """The skills of the harness, by the name of their folder."""
-    return read_skills([Path(harness) / ".claude/skills"])
+    return read_skills(Path(harness) / folder for folder in SKILLS)
 
 
 def warnings(harness):

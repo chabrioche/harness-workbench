@@ -84,7 +84,8 @@ flowchart TD
 
 For each run, `runner.py`:
 
-1. Creates a temporary folder with a neutral name, such as `project`.
+1. Creates the folder that `project_folder` gives, or a temporary one. It never uses nor removes one that exists.
+   The instructions and the skills of the user in the folders above are hidden, with the protection of the clone.
 2. Copies `inputs/workspace/`, then the harness into it. If both contain the same file, the run is
    refused. Links are replaced by the files they point to, and personal files such as
    `settings.local.json` are left out. A file that contains the path of the clone is refused.
@@ -172,6 +173,7 @@ client: it sends the request, follows the events and answers.
 | Nothing personal | The server gets an empty home folder, so it finds none of the user's instructions, agents, skills, plugins or MCP servers. The account and the providers that the user added are kept |
 | The variables of the agent | Its commands get those of the user, with the real home folder |
 | The requests for approval | OpenCode allows everything by default. Commands, the web, and files outside the project must ask, and the script answers: it accepts the commands of the scenario, those that only read the project, and chains of them. It does the same for Claude Code |
+| The temporary files | OpenCode tells the agent to put them in a folder that all its sessions share. Each run gets its own, removed at the end, so that no agent sees the work of another run. The script accepts the changes there, `rm` included, and nowhere else outside the project |
 | Several calls at once | A refusal makes OpenCode cancel every request of the session that still waits. The script accepts first, and refuses once no new request has come for 0.2 seconds |
 | The models | The providers and the models that are not assigned are disabled. The model of each subagent is written in the copy of its file, or of `opencode.json` |
 | The subagents | They always run in the background, each in its own session. The run ends when none is working and no message waits, for 2 seconds: a subagent ends just before its result reaches the main agent |
@@ -303,6 +305,13 @@ folder and no subagent. Continuing, grading again and measuring the cost therefo
 costs with and without the harness are never mixed. `compare.py` chooses the baseline that has the most
 scenarios in common with a campaign, then the latest. The card and `compare --baseline` both use it.
 
+## The runs without a skill
+
+`run --without-skill` is an ordinary campaign too, with `without_skills` in its `versions`. The harness is copied
+as usual, then the folders of these skills are removed from the copy. The fingerprint stays the one of the whole harness:
+this is how the comparison knows that nothing else differs. `compare.py` removes the measured criteria on the
+use of the skill from both sides, then computes the verdicts and the scores again from the recorded grades.
+
 ## The card of a harness
 
 `card` is `run`, followed by `card.py`, which reads `inputs/card.toml` and the recorded campaign. It is a
@@ -347,7 +356,8 @@ Code has not been tried there yet.
 
 ## What the agent can still notice
 
-- The path of the folder is that of a temporary folder.
+- Without `project_folder`, the path is that of a temporary folder. With it, the temporary files that the agent makes are still in one,
+  as in any session.
 - OpenCode sets `OPENCODE` and `AI_AGENT` in the commands of the agent, as in every session.
 - Claude Code introduces the agent as "a Claude agent, built on Anthropic's Claude Agent SDK" when a
   program launches it.

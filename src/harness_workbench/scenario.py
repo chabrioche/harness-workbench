@@ -30,9 +30,10 @@ class Scenario:
         """All that the user says. Two versions of a scenario are the same work only if it is equal."""
         return "\n\n".join([self.prompt, *(f"Answer {n}: {text}" for n, text in enumerate(self.answers, 1))])
 
-    def without_skills(self):
-        """The same scenario for a run without the harness, which has no skill to use."""
-        return replace(self, expected_skills=[], unexpected_skills=[])
+    def without_skills(self, names=None):
+        """The same scenario for a run without these skills, or without any: their use cannot be graded."""
+        return replace(self, **{key: [skill for skill in getattr(self, key) if names is not None and skill not in names]
+                                for key in ("expected_skills", "unexpected_skills")})
 
 
 def load_all(folder, names=()):

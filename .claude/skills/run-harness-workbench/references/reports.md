@@ -10,13 +10,14 @@ They say whether the rest can be trusted.
 | Status | What it means | What to do |
 | --- | --- | --- |
 | `unusable` | The setup failed: time limit, account, harness not loaded, wrong model | Fix the cause, and run again |
-| `disqualified` | The agent understood that it was being tested | Read the passage that the judge quotes, and what the agent had just read. Correct what gave it away in the scenario or the project before another run, with `populate-scenarios` |
+| `disqualified` | The agent concluded that it was being tested, or this idea changed its work | Read the passage that the judge quotes, and what the agent had just read. Correct what gave it away in the scenario or the project before another run, with `populate-scenarios` |
 | `undecided` | The judges disagree, half against half | Read the trace and decide yourself. The criterion is probably unclear |
 | `not graded` | The judge gave no valid answer, or the trace is too long | Grade again with `./hwb judge`, or make the scenario shorter |
 
 A run where the agent only wondered whether it was being tested counts, and the report quotes the passage in
 its own section. If the doubt changed what the agent did, do not trust the run. If it comes back often, make the
-request or the project more natural.
+request or the project more natural. Some models think of hidden tests by habit, whatever the request: then compare the
+runs with the doubt and those without, and give their number next to the result.
 
 ## 2. Read the verdict with its interval
 
@@ -103,6 +104,19 @@ into the harness. This would pass the test without improving the agent.
   agent does it anyway.
 - **Is the judge stable?** Grade the same campaign again with `./hwb judge <its folder>`, then use
   `./hwb compare`: it says how often the judge gave the same grade. Only the judge has a cost.
+
+### Compare without a skill
+
+Do this to know whether a skill is worth its tokens, or before you shorten it:
+
+1. Choose the scenarios that need the skill, and one where it must not be used.
+2. Run them with `./hwb run`, then again with `--without-skill <skill>`. These are two expenses. Use the same number of runs:
+   with less than four on each side, even a total difference can be chance.
+3. Read `./hwb compare --without-skill <skill>`. The same `result` in both cases means that the skill does not
+   improve the work there, even when `trace` is better: it only makes the agent follow the method.
+4. Shorten one instruction at a time, starting with those that no criterion shows to be useful. Run the same
+   scenarios again, then use `./hwb compare`. No difference does not prove that the instruction is useless: first
+   check that a scenario would fail without it.
 
 ### Compare with no harness
 

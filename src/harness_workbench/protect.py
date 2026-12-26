@@ -10,6 +10,9 @@ from . import UserError
 
 # What a run must never change. The results are written by the script itself.
 PROTECTED = ("hwb", "inputs", "src")
+# What the coding tools also load from the folders above the project, up to the root. Here, it belongs to the user.
+PERSONAL = ("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".claude/CLAUDE.md", ".claude/rules", ".claude/skills",
+            ".claude/agents", ".claude/commands", ".agents")
 
 
 def hidden_paths(root):
@@ -27,6 +30,13 @@ def hidden_paths(root):
         if target.is_dir():
             to_visit += (item for item in target.iterdir() if item.name not in (".git", "__pycache__"))
     return found
+
+
+def personal_paths(folder):
+    """The instructions, the agents and the skills that a tool would find above the folder of the project."""
+    parents = Path(folder).expanduser().resolve().parents
+    return list(dict.fromkeys(
+        (parent / name).resolve() for parent in parents for name in PERSONAL if (parent / name).exists()))
 
 
 def wrapper(paths):

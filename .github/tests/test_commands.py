@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from harness_workbench.shared import accepted
 
@@ -43,6 +45,31 @@ class AcceptedTest(unittest.TestCase):
     def test_refuses_the_option_of_git_grep_that_runs_a_program(self):
         for command in ("git grep -Osh x", "git grep -nO x", "git grep --open-files-in-pager=sh x", "git grep --op=sh x"):
             self.assertFalse(accepted(command, LISTED, PROJECT), command)
+
+    def test_accepts_a_script_given_to_a_command_of_the_scenario(self):
+        script = "python3 - <<'PY'\nimport os\nfor x in (1, 2):\n    print(f\"{x} $HOME\") # it's\nPY"
+        self.assertTrue(accepted(script, ["python3"], PROJECT))
+        self.assertTrue(accepted(script + "\n", ["python3"], PROJECT))
+        for command in (script + "\nrm x", script + "; rm x", script.replace("'PY'", "PY"), script.replace("for", "PY\nrm x\nfor"),
+                        script.replace("python3 -", "python3 - > x"), script.replace("python3 -", "python3 - $(rm x)"),
+                        script.replace("python3 -", "sh"), script.replace("python3 -", "python3 -; sh"),
+                        script.replace("python3 -", "python3 - | sh"), script.replace("'PY'", "'PY' rm")):
+            self.assertFalse(accepted(command, ["python3"], PROJECT), command)
+        self.assertFalse(accepted(script, LISTED, PROJECT))
+        self.assertFalse(accepted(script.replace("python3 -", "cat"), LISTED, PROJECT))
+
+    def test_the_agent_can_delete_its_temporary_files_only(self):
+        with tempfile.TemporaryDirectory() as folder:
+            own = Path(folder).resolve() / "own"
+            (own / "copy").mkdir(parents=True)
+            (own / "link").symlink_to(folder)
+            for command in (f"rm -rf {own}/copy", f"rm {own}/a.db {own}/b.txt", f"ls; rm -r -f '{own}/copy'"):
+                self.assertTrue(accepted(command, LISTED, PROJECT, str(own)), command)
+                self.assertFalse(accepted(command, LISTED, PROJECT), command)
+            for command in ("rm", "rm -rf", f"rm -rf {own}", f"rm -rf {own}/", f"rm -rf {own}/copy/..", f"rm -rf {own}/../x",
+                            f"rm -rf {own}/link/x", f"rm -rf {own}/*", f"rm {own}/copy {PROJECT}/README.md", "rm README.md",
+                            f"cd {own} && rm copy", f"rm -rf {own}2/x", f"rm -rf {own}/copy ~/x", f"rm --recursive {own}/copy"):
+                self.assertFalse(accepted(command, LISTED, PROJECT, str(own)), command)
 
     def test_accepts_exactly_what_the_scenario_lists(self):
         self.assertTrue(accepted("echo $HOME > x", ["echo $HOME > x"]))

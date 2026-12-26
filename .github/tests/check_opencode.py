@@ -9,6 +9,7 @@ import contextlib
 import http.server
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -65,11 +66,27 @@ SCRIPTS = {
     # Several calls in one answer: a refused command must not take the accepted one with it.
     "TOGETHER": [[("shell", {"command": "python3 -c 'print(1)'"}), ("shell", {"command": "curl example.com"}),
                   ("shell", {"command": "python3 -m unittest"}), ("read", {"path": "README.md"})]],
+    # A copy of the work, in the temporary folder that OpenCode gives to the agent. TEMPORARY is replaced by its path.
+    "COPIES": [("write", {"path": "TEMPORARY/copy.txt", "content": "before"}),
+               ("edit", {"path": "TEMPORARY/copy.txt", "oldString": "before", "newString": "after"}),
+               ("shell", {"command": "rm -f TEMPORARY/copy.txt"}), ("shell", {"command": "rm -f TEMPORARY/../../x.txt"}),
+               ("write", {"path": "TEMPORARY/../../outside.txt", "content": "x"}), "Copied."],
     "SLOW": [("shell", {"command": "sleep 4242"})],
     "OTHER": [("subagent", {**call("reviewer", "PEEK it")[1], "model": "fake/unassigned"})],
     "COSTLY": [("read", {"path": "README.md"})] * 40,
 }
 requests, slow_steps = [], []
+
+
+def placed(step, folder):
+    """The same step, with the path of the temporary folder."""
+    if isinstance(step, str):
+        return step
+    if isinstance(step, list):
+        return [placed(item, folder) for item in step]
+    name, values = step
+    return name, {key: value.replace("TEMPORARY", folder) if isinstance(value, str) else value
+                  for key, value in values.items()}
 
 
 class Model(http.server.BaseHTTPRequestHandler):
@@ -97,6 +114,9 @@ class Model(http.server.BaseHTTPRequestHandler):
             step = script[turn]
         else:
             step = "Done."
+        if found := re.search(r"[^\s\"'`<>\\]+/opencode(?=[\s\"'`<>\\.,*/)])", json.dumps(
+                [m["content"] for m in messages if m["role"] == "system"])):
+            step = placed(step, found[0])
         calls = step if isinstance(step, list) else [step]
         delta = {"content": step} if isinstance(step, str) else {
             "content": "Let me see.", "tool_calls": [{
@@ -139,7 +159,8 @@ def prepare(base, port):
         "description": "The builder", "mode": "subagent", "model": "other/model",
         "system": "{file:./.claude/agents/builder.md}"}}}))
     model = (clone / "inputs/config.toml").read_text().replace('tool = "claude-code"', 'tool = "opencode"')
-    (clone / "inputs/config.toml").write_text(
+    # Below the home folder: what is personal there must still not be loaded.
+    (clone / "inputs/config.toml").write_text('project_folder = "~/Projects/shop"\n' +
         model.replace('"claude-sonnet-5-6"', '"fake/small"').replace('# reviewer = "claude-opus-5-6"', 'reviewer = "fake/large"'))
     template = (clone / "inputs/scenarios/answers-a-question.toml").read_text()
     rubric = template[template.index("[[rubric]]"):]
@@ -153,9 +174,11 @@ def prepare(base, port):
 
     for folder in (".config/opencode/agents", ".claude/skills/personal", ".agents/skills/personal"):
         (home / folder).mkdir(parents=True)
-    for file in (".config/opencode/AGENTS.md", ".claude/CLAUDE.md"):
+    (home / ".opencode/agents").mkdir(parents=True)
+    for file in (".config/opencode/AGENTS.md", ".claude/CLAUDE.md", "AGENTS.md", "CLAUDE.md"):
         (home / file).write_text("PERSONAL_INSTRUCTIONS")
-    (home / ".config/opencode/agents/personal.md").write_text("---\ndescription: PERSONAL_AGENT\n---\nx\n")
+    for file in (".config/opencode/agents/personal.md", ".opencode/agents/other.md"):
+        (home / file).write_text("---\ndescription: PERSONAL_AGENT\n---\nx\n")
     for folder in (".claude/skills", ".agents/skills"):
         (home / folder / "personal/SKILL.md").write_text(
             "---\nname: personal\ndescription: PERSONAL_SKILL\n---\nx\n")
@@ -231,7 +254,7 @@ def main():
         limit = round(2 * (time.monotonic() - started)) + 5
         spent = len(requests)
 
-        jobs = {"main": (), "leaves": (), "twice": (), "partly": (), "together": (), "asks": (), "other": (),
+        jobs = {"main": (), "leaves": (), "twice": (), "partly": (), "together": (), "copies": (), "asks": (), "other": (),
                 "costly": ("--token-limit", "5000"), "skill": ()}
         with concurrent.futures.ThreadPoolExecutor() as pool:
             wrong = {name: pool.submit(hwb, "check", where=base / name) for name in broken}
@@ -292,6 +315,7 @@ def main():
         "the run is graded": record["status"] == "success",
         "the harness is loaded": "two agents help you" in told and "you are the builder" in told,
         "nothing personal is loaded": "PERSONAL_" not in everything,
+        "the project is below the home folder": "home/Projects/shop" in everything,
         "the instructions of the clone are not loaded": "run-harness-workbench" not in everything,
         "the command of the scenario is accepted": not output_of("-m unittest")["error"],
         "the other commands are refused": all(
@@ -302,6 +326,11 @@ def main():
         "a command that only reads the project is accepted": "Initial commit" in output_of("git log")["output"],
         "nothing outside the project, nor the web, is read": output_of("/etc/hostname")["error"]
         and output_of("example.com\"")["error"],
+        "the agent can change and clean its temporary folder, and nothing around it": [
+            s["error"] for s in results["copies"][1] if s["kind"] == "result"] == [False, False, False, True, True],
+        "the temporary folder is the one of the run, and it is removed": not any(
+            Path(s["input"]["path"]).exists() or Path(s["input"]["path"]).parent == Path(tempfile.gettempdir()).resolve() / "opencode"
+            for s in results["copies"][1] if s["kind"] == "tool" and "path" in s["input"]),
         "the agent can change the project": "+Sums" in changes,
         "the work of nested subagents is in the trace": ("builder", "tool") in kinds and ("reviewer", "tool") in kinds,
         "each agent has its model": record["models"] == {
