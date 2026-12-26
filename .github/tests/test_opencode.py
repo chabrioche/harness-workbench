@@ -175,7 +175,8 @@ class Server:
     def play(self):
         """Gives the events up to the next REPLY: OpenCode sends the others once it has the answer."""
         while self.later and (event := self.later.pop(0)) != REPLY:
-            self.events.put({"type": f"session.{event[0]}", "data": {"sessionID": "s", **event[1]}})
+            kind = event[0] if event[0] == "permission.asked" else f"session.{event[0]}"
+            self.events.put({"type": kind, "data": {"sessionID": "s", **event[1]}})
 
     def call(self, method, path, body=None, seconds=30):
         self.calls.append((method, path, body))
@@ -239,6 +240,25 @@ class RunTest(unittest.TestCase):
             text("ended", 0, text="Done."), ("execution.succeeded", {}))
         self.assertEqual(run.problem, "")
         self.assertEqual([step["text"] for step in self.trace], ["The plan", "Done."])
+
+    def test_a_refusal_waits_for_the_commands_that_came_with_it(self):
+        asked = [("no", "curl x"), ("also-no", "curl y"), ("yes", "ls")]
+        gone = opencode._Refused('404 {"_tag":"PermissionNotFoundError"}')
+
+        def call(server, method, path, body=None, seconds=30):
+            server.calls.append((method, path, body))
+            if path.endswith("/prompt"):
+                server.play()
+            # As OpenCode does, a refusal cancels the other requests.
+            if "/also-no/" in path:
+                raise gone
+
+        with unittest.mock.patch.object(Server, "call", call):
+            run = self.follow(*[("permission.asked", {"id": name, "action": "shell", "resources": [command]})
+                                for name, command in asked], seconds=0.5)
+        sent = [(path.split("/")[-2], body["decision"]) for _, path, body in self.server.calls if path.endswith("/reply")]
+        self.assertEqual(sent, [("yes", "once"), ("no", "reject"), ("also-no", "reject")])
+        self.assertEqual(run.problem, "Time limit reached.")
 
     def test_a_session_that_is_not_the_one_of_the_run_is_ignored(self):
         self.follow(("tool.called", {"sessionID": "other", "id": "t", "input": {}}), ("execution.succeeded", {}))

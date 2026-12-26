@@ -5,6 +5,12 @@ If you were called as a subagent (`analyzer`, `builder`, `orchestrator` or `help
 your own definition instead, and never question the user.
 Only the [common rules](#common-rules) apply to you.
 
+## Start of a session
+
+Before your first reply, even to a simple question, load every skill whose description says to load
+it at the start of a session.
+You need its rules to answer well, and nobody will remind you.
+
 ## Principle
 
 The user stays in control: they choose who writes the plan, if they want one, then who carries it
@@ -52,13 +58,13 @@ documentation included.
 
 Example of question 1:
 
-> You want to rename the `--out` option to `--output`.
+> You want the login page to say why a sign-in failed.
 > Should the Analyzer write the plan (1 agent call), do you let me write it (no agent call), or do
 > you want no plan (I make the change directly, no agent call, no review)?
 
 Example of question 2, once the plan is shown:
 
-> Plan: rename the option in the parser and its test (1 task, 2 files).
+> Plan: show the reason under the login form, with a test (1 task, 2 files).
 > Do you want a delivery loop (3 to 7 agent calls, with review), or do you let me do it (no agent
 > call, no review)?
 > You can also ask for changes to the plan, or cancel.

@@ -103,11 +103,6 @@ class SummaryTest(unittest.TestCase):
         self.assertIn("**Score: 100 / 100**, for 1 scenario of 2: no run counts for the others",
                       report.write_markdown(results))
 
-    def test_the_report_shows_the_mentions_that_did_not_disqualify(self):
-        text = report.write_markdown(self.results([run(1, "success", ["pass"], hint="A reviewer may expect more")]))
-        self.assertRegex(text, r"(?s)## Mentions of an evaluator.*do-it 1\].*: A reviewer may expect more\n")
-        self.assertNotIn("Mentions", report.write_markdown(self.results([run(1, "success", ["pass"])])))
-
     def test_the_report_shows_the_score_and_its_levels(self):
         text = report.write_markdown(self.results(
             [run(1, "success", ["pass"]), run(2, "success", ["partial"])]))
@@ -140,6 +135,13 @@ class SummaryTest(unittest.TestCase):
         self.assertIn("1 of 2", text)
         self.assertIn("(runs/do-it-02/grades.json)", text)
         self.assertIn("It guessed", text)
+
+    def test_the_report_shows_the_doubts_of_the_agent_in_the_runs_that_count(self):
+        title = "wondered whether it was being tested"
+        text = report.write_markdown(self.results([run(1, "success", ["pass"], suspicion="Perhaps a fixture"),
+                                                   run(2, "disqualified", reason="It knew")]))
+        self.assertIn("Perhaps a fixture", text[text.index(title):])
+        self.assertNotIn(title, report.write_markdown(self.results([run(1, "success", ["pass"])])))
 
     def test_the_report_names_the_tool_of_the_judge_when_it_is_another_one(self):
         results = self.results([run(1, "success", ["pass"])])
