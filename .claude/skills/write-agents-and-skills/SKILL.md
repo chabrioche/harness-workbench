@@ -1,6 +1,6 @@
 ---
 name: write-agents-and-skills
-description: Says what makes a good agent or a good skill, for Claude Code and OpenCode - which of the two to choose, the description, the instructions, what to leave out. Use it when the user wants to review, improve or shorten the text of an agent or a skill, hesitates between an agent, a skill, an instruction or a hook, or when you are about to write such a file. To create or change one in inputs/harness/ and check that it helps, start with agentic-test-driven-development, which calls this skill.
+description: Says what makes a good agent or a good skill, for Claude Code and OpenCode - which of the two to choose, the description, the instructions, what to leave out. Use it when you are about to write or change the text of an agent or a skill, even if you have already read it in this session, or when the user wants to review, improve or shorten such a text, or hesitates between an agent, a skill, an instruction or a hook. To create or change one in inputs/harness/ and check that it helps, start with agentic-test-driven-development, which calls this skill.
 ---
 
 # Write agents and skills
@@ -30,7 +30,8 @@ say why in one sentence, then let them choose.
 These rules apply to both:
 
 1. **Get the content from the user and the project:** their corrections, conventions, past mistakes, an example of
-   good work. Without this, you would write what the model already knows. Ask for what is missing.
+   good work. Without this, you would write what the model already knows. Ask for what is missing. If the user has no
+   real case to give, write only the minimum, and list it as assumed in the [review](#3-review-it).
 2. **For each sentence, ask whether the agent would get it wrong without it.** If not, delete it.
 3. **Give the goal, the limits and the reason of each rule.** Give the exact command or a script when the order matters,
    when the action cannot be undone, or when the result must be identical each time.
@@ -47,5 +48,10 @@ Then read the part that you need:
 
 ## 3. Review it
 
-Read the text again as an agent that has only this file. Tell the user what you removed and what you had to guess.
-Without a test, say that its effect is not known.
+Read the text again as an agent that has only this file. Then show the user, with the text, so that a skipped review can
+be seen:
+
+- **Sentences:** those that you removed, and those that you kept without proof that the agent needs them.
+- **Contradictions and repetitions:** each one, with its file. If there is none, name the files that you compared.
+- **Origin:** what comes from the user or the project, and what you assumed.
+- **Effect:** not known, unless a test showed it.

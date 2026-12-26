@@ -54,9 +54,10 @@ runs in each pass: from 0 of 4 to 4 of 4 is then a clear change.
 
 ## 4. Create or change it
 
-Use `write-agents-and-skills` for the text. Take each instruction from the specification and from a failure, never
-from the text of a scenario. Show the text to the user before you write it in `inputs/harness/`,
-next to the other agents or skills.
+Invoke `write-agents-and-skills` right before you write the text, even if you have already read it: rules applied from
+memory get skipped. Take each instruction from the specification and from a failure, never from the text of a scenario.
+Show the text to the user, with the review that this skill asks for, before you write it in `inputs/harness/`, next to
+the other agents or skills.
 
 ## 5. Second pass
 
