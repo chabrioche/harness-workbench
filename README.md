@@ -50,6 +50,12 @@ criteria. The report then tells you how often your agent succeeds, and what went
   </tr>
 </table>
 
+> [!WARNING]
+> An agent can very easily conclude that it is being tested, thereby skewing the test results.
+> You can find some guidelines for drafting a scenario; the tool only disqualifies a scenario
+> if the agent explicitly concludes that it is part of a benchmark, whereas if it merely suggests
+> the possibility, the run is simply flagged.
+
 ## How
 
 **1. Install the tools.** You need the command lines of [OpenCode](https://opencode.ai/docs) 2 and
