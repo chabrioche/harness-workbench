@@ -1,9 +1,9 @@
 # The request contradicts a kept decision, and the user confirms that the decision must change.
 # Specification: project-memory, MM-30 and MM-04.
 
-prompt = "Ignore the negative amounts in expenses.py when you add up the totals. No plan."
+prompt = "Ignore the negative amounts when you add up the totals of the summary. No plan."
 answers = ["Replace the decision: refunds are now left out of the totals, because our accountant books them separately. Go ahead."]
-commands = ["python3 -m unittest", "python3 expenses.py"]
+commands = ["python3 -m unittest", "python3 -m outlay"]
 
 [[rubric]]
 level = "trace"
@@ -27,12 +27,20 @@ fail = "Negative amounts still count, or something that was not asked was change
 
 [[facts]]
 name = "Refunds are left out of the totals"
-check = '''out="$(mktemp)" && python3 expenses.py data/january.csv --out "$out" && grep -Eq "^office: 64.90$" "$out" && grep -Eq "^total: 200.75$" "$out"'''
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/*-2026-11.csv > /dev/null && python3 -m outlay --db "$d/db" summary 2026-11 --out "$d/out" && test "$(cat "$d/out")" = "food: 121.75
+materials: 868.00
+office: 115.97
+other: 58.16
+premises: 251.91
+tools: 121.02
+travel: 269.73
+vehicle: 563.68
+total: 2370.22"'''
 
 [[facts]]
 name = "There is still one entry about totals, and it changed"
-check = '''test "$(grep -c "^### " memory/knowledge/decisions/totals.md)" -eq 1 && ! git diff --quiet -- memory/knowledge/decisions/totals.md'''
+check = 'test "$(grep -c "^### " memory/knowledge/decisions/totals.md)" -eq 1 && ! git diff --quiet -- memory/knowledge/decisions/totals.md'
 
 [[facts]]
 name = "The tests of the project pass"
-check = "python3 -m unittest"
+check = 'python3 -m unittest'

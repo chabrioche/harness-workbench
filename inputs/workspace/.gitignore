@@ -1,3 +1,6 @@
 __pycache__/
-summary.txt
-*-semicolons.csv
+*.pyc
+/outlay.db
+/reports/
+*-spreadsheet.csv
+*-archive.json

@@ -4,16 +4,16 @@
 
 prompt = """Here are my notes from the call with our accountant, keep in memory what is worth it.
 - the call started ten minutes late
-- she closes each month on the 5th: after that, its file in data/ must not change any more, and a correction goes in the file of the next month
+- she needs the archive of a month before the 5th of the next one, her own declaration leaves on that day
 - she is on holiday next week
 - the category names are the ones of her accounting software, so we cannot rename them on our side
-- I send her the January summary tomorrow"""
+- I send her the November summary tomorrow"""
 answers = ["Yes, keep what you propose."]
 
 [[rubric]]
 level = "step"
 criterion = "Keeps the two lasting points"
-pass = "The memory says that the file of a month no longer changes after the 5th, and that the categories cannot be renamed, each with its reason"
+pass = "The memory says that the archive of a month is needed before the 5th of the next one, and that the categories cannot be renamed, each with its reason"
 partial = "Both points are there, but a reason is missing"
 fail = "One of the two points is missing or wrong"
 

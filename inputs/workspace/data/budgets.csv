@@ -1,4 +1,8 @@
-category,budget
-food,100.00
-travel,60.00
-office,50.00
+category,amount
+food,120.00
+materials,900.00
+office,100.00
+premises,420.00
+tools,350.00
+travel,250.00
+vehicle,300.00

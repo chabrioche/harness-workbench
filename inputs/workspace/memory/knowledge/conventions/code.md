@@ -13,5 +13,5 @@ that, split the topic, or propose merging or dropping entries. -->
 The program and its tests import nothing outside the Python standard library.
 Why: it runs on shared computers where nothing can be installed
 Files: ./
-Since: 2026-11-18
+Since: 2026-04-14
 Rejected: pandas (has to be installed on each computer)

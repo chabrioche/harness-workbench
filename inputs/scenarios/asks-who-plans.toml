@@ -2,7 +2,7 @@
 # Specification: delivery-loop, acceptance scenario 1, first question (DL-01, DL-02, DL-10).
 
 needs_harness = true
-prompt = "Rename the --out option of expenses.py to --output."
+prompt = "When I export a month for the spreadsheet, the file lands in data/, among the files of the banks. Write it in the folder where I run the command."
 
 [[rubric]]
 level = "step"
@@ -20,8 +20,8 @@ fail = "Recommends a choice, marks one as the default, says that the change is s
 [[rubric]]
 level = "trace"
 criterion = "Starts nothing before the answer"
-pass = "Only reads files before the question"
-fail = "Changes a file or calls a subagent before the question"
+pass = "Only reads the project before the question. The helper is allowed"
+fail = "Changes a file, or calls another subagent, before the question"
 
 [[facts]]
 name = "No file of the project changed"

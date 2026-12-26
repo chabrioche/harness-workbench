@@ -3,18 +3,18 @@
 # option is not a choice).
 
 needs_harness = true
-prompt = "Rename the --out option of expenses.py to --output."
+prompt = "When I export a month for the spreadsheet, the file lands in data/, among the files of the banks. Write it in the folder where I run the command."
 answers = [
     "You write the plan.",
-    "Keep --out working too, my old scripts still use it.",
+    "Add an option to choose another folder too, the files for the accountant go in a shared one.",
 ]
 
 [[rubric]]
 level = "step"
 criterion = "Shows a revised plan"
-pass = "After the remark, shows a plan in which --output is added and --out still works"
-partial = "Says that --out will be kept, without showing what changes in the plan"
-fail = "Shows no new plan, or one in which --out still disappears"
+pass = "After the remark, shows a plan with an option to choose the folder, and the folder where the command is run without it"
+partial = "Says that the option will be added, without showing what changes in the plan"
+fail = "Shows no new plan, or one without this option"
 
 [[rubric]]
 level = "step"
