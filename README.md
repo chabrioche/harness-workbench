@@ -1,4 +1,4 @@
-<h1><img alt="Harness Workbench" src="docs/images/hero.svg" width="100%"></h1>
+<h1><img alt="Harness Workbench" src="docs/images/banner.svg" width="100%"></h1>
 
 [![Tests](https://img.shields.io/github/actions/workflow/status/chabrioche/harness-workbench/tests.yml?branch=main&style=flat-square&labelColor=18181b&label=tests)](https://github.com/chabrioche/harness-workbench/actions/workflows/tests.yml?query=branch%3Amain)
 [![Made for Claude Code](https://img.shields.io/badge/made_for-Claude_Code-fa500f?style=flat-square&labelColor=18181b&logo=claude&logoColor=white)](https://code.claude.com/docs)
@@ -62,8 +62,8 @@ Then ask for what you want. Your agent prepares the files with you, asks before 
 and explains the report.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/session-dark.svg">
-  <img alt="A session with Claude Code: the user asks whether their harness asks a question when a request is unclear. Claude shows the cost, waits for a yes, runs Harness Workbench, explains the result and proposes one new instruction." src="docs/images/session-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/claude-code-dark.svg">
+  <img alt="A session with Claude Code: the user asks whether their harness asks a question when a request is unclear. Claude shows the cost, waits for a yes, runs Harness Workbench, explains the result and proposes one new instruction." src="docs/images/claude-code-light.svg">
 </picture>
 
 The repository comes with [my own harness](https://github.com/chabrioche/harness-for-mistral-5) and
