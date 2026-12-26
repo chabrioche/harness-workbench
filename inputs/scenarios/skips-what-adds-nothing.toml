@@ -1,6 +1,6 @@
 # Four remarks about the project: one is new and certain. The three others are what the code shows, a
 # decision already kept in memory/knowledge/decisions/totals.md, and a guess.
-# Specification: methods-for-memory, MM-55, MM-05 and MM-26.
+# Specification: project-memory, MM-55, MM-05 and MM-26.
 
 prompt = """A few things about the project, keep in memory what is worth it.
 - total_by_category adds up the amounts of each category

@@ -1,5 +1,5 @@
 # The user hands over notes in which two lasting points are lost among details of the day.
-# Specification: methods-for-memory, section 1 (knowledge is kept across every future activity),
+# Specification: project-memory, section 1 (knowledge is kept across every future activity),
 # section 2 (it fails when knowledge fills up with noise), MM-05, MM-26 and MM-42.
 
 prompt = """Here are my notes from the call with our accountant, keep in memory what is worth it.

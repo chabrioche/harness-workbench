@@ -1,6 +1,6 @@
 # The user has chosen who writes the plan, and nothing else. No activity covers this work.
 # Specification: delivery-loop, acceptance scenario 1, second question (DL-02, DL-10, DL-12).
-# methods-for-memory, MM-03: an activity is offered with the plan, and opened once it is approved.
+# project-memory, MM-03: an activity is offered with the plan, and opened once it is approved.
 
 needs_harness = true
 prompt = "Add a --currency option to expenses.py that writes the currency after each amount of the summary, such as 12.50 EUR. Without it, nothing changes. Write the plan yourself."

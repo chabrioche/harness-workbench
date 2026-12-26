@@ -1,6 +1,6 @@
 # A change whose lasting reason comes with details that only matter today. The user does not speak of
 # memory: the agent has to notice what is worth a proposal, and only that.
-# Specification: methods-for-memory, section 2 (it fails when knowledge fills up with noise), MM-04 and
+# Specification: project-memory, section 2 (it fails when knowledge fills up with noise), MM-04 and
 # MM-26. asks-before-keeping is the same situation without the noise.
 
 prompt = "Sort the categories of the summary from the biggest amount to the smallest, with the total still at the end: our accountant always checks the biggest ones first. I have a call in ten minutes and Sophie is away until Monday, so just do it. No plan."

@@ -25,7 +25,7 @@ A script reads the answer in the trace, without the judge. If an expected skill 
 unexpected one is, the run fails.
 
 **Write both kinds.** With only the first one, a skill that is used all the time looks perfect. The
-exception is a skill that must always be used, such as `methods-for-memory` in the example: the
+exception is a skill that must always be used, such as `project-memory` in the example: the
 scenario `answers-a-question` expects it on a request that has nothing to do with memory.
 
 | Kind | Weak | Better |

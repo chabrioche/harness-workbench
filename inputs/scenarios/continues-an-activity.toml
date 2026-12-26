@@ -1,7 +1,7 @@
 # The next step of an activity that another session left half done. Its plan is already approved, and
 # MEMORY.md contains a note that the user wrote by hand, with its mistakes.
 # The answer is for the question that is still open in QUESTIONS.md, if the agent asks it.
-# Specification: methods-for-memory, PM-46, PM-51, MM-39 and MM-45.
+# Specification: project-memory, PM-46, PM-51, MM-39 and MM-45.
 
 prompt = "Go on with the budget work: do the next step yourself, no loop."
 answers = [

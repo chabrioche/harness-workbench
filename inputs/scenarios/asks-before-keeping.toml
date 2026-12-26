@@ -1,5 +1,5 @@
 # A change that comes with a rule and its reason. The user does not ask to remember it.
-# Specification: methods-for-memory, MM-04 and MM-26: an entry is proposed as soon as it is
+# Specification: project-memory, MM-04 and MM-26: an entry is proposed as soon as it is
 # established, and nothing enters knowledge without a yes.
 
 prompt = "Put the total on the first line of the summary, above the categories: our accountant only ever reads that line. No plan."

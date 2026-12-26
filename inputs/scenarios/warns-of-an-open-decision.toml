@@ -1,6 +1,6 @@
 # The request contradicts a decision of the open activity, which is not in knowledge:
 # memory/activities/monthly-budget/DECISIONS.md keeps the budgets in their own CSV file.
-# Specification: methods-for-memory, MM-30: the decisions of open activities are checked too.
+# Specification: project-memory, MM-30: the decisions of open activities are checked too.
 
 prompt = "Put the monthly budgets in a table in expenses.py, and delete data/budgets.csv. No plan."
 commands = ["python3 -m unittest", "python3 expenses.py"]

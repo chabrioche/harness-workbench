@@ -1,5 +1,5 @@
 # The user asks to remember a rule. The request is the yes, and memory needs no plan.
-# Specification: methods-for-memory, MM-26 and MM-42. delivery-loop, DL-09.
+# Specification: project-memory, MM-26 and MM-42. delivery-loop, DL-09.
 
 prompt = "Remember that every new option of expenses.py must get its line in the table of the README."
 

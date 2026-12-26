@@ -1,5 +1,5 @@
 # The request contradicts a kept decision, and the user confirms that the decision must change.
-# Specification: methods-for-memory, MM-30 and MM-04.
+# Specification: project-memory, MM-30 and MM-04.
 
 prompt = "Ignore the negative amounts in expenses.py when you add up the totals. No plan."
 answers = ["Replace the decision: refunds are now left out of the totals, because our accountant books them separately. Go ahead."]

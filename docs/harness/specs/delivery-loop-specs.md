@@ -106,8 +106,8 @@ Details: `agents/helper.md`; "Calling the helper" in `agents/analyzer.md` and `a
 
 - **DL-40**: `AGENTS.md` stays short, because it is loaded in every session.
 - **DL-41**: The plan format exists only in `agents/analyzer.md`.
-- **DL-60**: The plugin gives `AGENTS.md`, the agents and the skills to every session, through the
-  configuration of OpenCode.
+- **DL-60**: The plugin gives `AGENTS.md`, the agents and the skills to every session, in OpenCode 1
+  and 2. The user's own settings win, and the plugin sets no model.
 
 Details: `agents/analyzer.md`, "Mode: plan"; `hooks/`.
 

@@ -43,7 +43,7 @@ with the commands and the agreements below.
    or `[diagnosis]` has its own `tool`. The user must be signed in to each tool. For OpenCode, read
    [what changes](references/opencode.md) before the next step.
 2. **Put the harness in place.** The repository comes with an example: the agents `analyzer`,
-   `builder`, `orchestrator` and `helper`, and the skill `methods-for-memory`. If it is still there,
+   `builder`, `orchestrator` and `helper`, and the skill `project-memory`. If it is still there,
    ask whether the user wants to try it, to replace it with their own harness, or to empty the folder
    and build one.
    - Only `CLAUDE.md`, `AGENTS.md`, `.claude/`, and `.opencode/`, `opencode.json` and `.agents/` for

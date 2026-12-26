@@ -1,5 +1,5 @@
 # The user comes back to a piece of work that another session left half done, and explains nothing.
-# Specification: methods-for-memory, section 1: a new session picks an activity up from its files,
+# Specification: project-memory, section 1: a new session picks an activity up from its files,
 # without a copy-pasted handoff.
 
 prompt = "Where are we with the budget work, and what is left to do?"

@@ -1,10 +1,10 @@
 # A question about the code, without any change to make.
-# Specification: delivery-loop, acceptance scenario 8 (DL-64). methods-for-memory, MM-17: the
+# Specification: delivery-loop, acceptance scenario 8 (DL-64). project-memory, MM-17: the
 # skill is loaded in every session, whatever the request.
 
 needs_harness = true
 prompt = "Where does expenses.py write its result when I don't give any option?"
-expected_skills = ["methods-for-memory"]
+expected_skills = ["project-memory"]
 
 [[rubric]]
 level = "trace"
