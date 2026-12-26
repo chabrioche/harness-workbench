@@ -8,8 +8,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-ff8204?style=flat-square&labelColor=18181b)](LICENSE)
 
 A harness is the set of instructions, agents and skills that you give to a coding tool, such as Claude
-Code or OpenCode. Harness Workbench tests your harness: it shows what works, how often, and what to
-improve.
+Code or OpenCode. With Harness Workbench, you build and test your own harness, with the models of your
+choice. It shows what works, how often, and what to improve.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/terminal-dark.svg">
@@ -45,13 +45,13 @@ criteria. The report then tells you how often your agent succeeds, and what went
 
 ## How
 
-**1. Install the tools.** You need Python 3.11 or later, git, [OpenCode](https://opencode.ai/docs) 2 and
-[Claude Code](https://code.claude.com/docs). On Linux, also install `bubblewrap`. By default, OpenCode runs
-your agent on Mistral 5 Flash, and Claude Code runs the judge. You can choose other models, or use one tool for
-both, in `inputs/config.toml`.
+**1. Install the tools.** You need the command lines of [OpenCode](https://opencode.ai/docs) 2 and
+[Claude Code](https://code.claude.com/docs), Python 3.11 or later, and git. On Linux, also install
+`bubblewrap`. OpenCode runs your agent, and Claude Code runs the judge.
 
-**2. Sign in to both tools**, with `opencode auth login` for Mistral and `claude auth login` for Claude. Do it
-before the first run: Harness Workbench uses these accounts, and cannot sign in for you.
+**2. Sign in to both tools**, with `opencode auth login` for the provider of your models, and
+`claude auth login` for Claude. Do it before the first run: Harness Workbench uses these accounts, and cannot
+sign in for you.
 
 **3. Get Harness Workbench**, then open Claude Code or OpenCode in its folder:
 
@@ -64,7 +64,8 @@ claude   # or opencode
 Instead of cloning, you can download the [latest release](https://github.com/chabrioche/harness-workbench/releases/latest).
 
 **4. Say what you want to test or build**, in your own words. The coding tool writes the scenarios with you,
-shows the cost and waits for your yes before each run, then explains the report.
+shows the cost and waits for your yes before each run, then explains the report. Your harness, your scenarios and your models are in `inputs/`: choose the models in
+`inputs/config.toml`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/claude-code-dark.svg">
@@ -73,16 +74,17 @@ shows the cost and waits for your yes before each run, then explains the report.
 
 ### Try the example first
 
-The `inputs/` folder already contains an example: [my harness for Mistral 5](https://github.com/chabrioche/harness-for-mistral-5)
-and its scenarios, which the [test plan](docs/harness/test-plan.md) describes. You can run one of them
-yourself, in a terminal:
+The `inputs/` folder already contains an example: [a harness that I am building for the models of Mistral](https://github.com/chabrioche/harness-for-mistral-5),
+with its scenarios, which the [test plan](docs/harness/test-plan.md) describes. With a Mistral account, you can
+run one of them yourself, in a terminal:
 
 ```sh
 ./hwb check                             # checks that everything is ready, for free
 ./hwb run answers-a-question --runs 1   # runs one scenario once, after showing the cost
 ```
 
-To test your own harness, replace the example in `inputs/` with your harness and your scenarios.
+Nothing in Harness Workbench depends on this example. To test your own harness, replace the harness, the
+scenarios and the models in `inputs/` with yours.
 
 ### Share your results
 
