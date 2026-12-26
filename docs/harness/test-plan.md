@@ -111,6 +111,7 @@ stands.
 | Two requests in one session (end of DL-12) | The tool sends one request, then only answers questions |
 | A project without a memory (MM-17), or with a very large one (MM-40) | All the scenarios share one project |
 | An Orchestrator or a Helper that cannot be called (DL-37, DL-63) | It depends on the coding tool, not on the request |
+| The tools denied to each subagent (DL-66) | OpenCode enforces them, whatever the model does |
 | The installation as a plugin (DL-60) | The tool copies the harness into the project |
 | The rules about how the files are written, such as DL-40 or MM-06 | Reading the files is enough |
 

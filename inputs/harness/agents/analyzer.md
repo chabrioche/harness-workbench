@@ -1,6 +1,21 @@
 ---
 name: analyzer
 description: Read-only code analyst with three modes. "analyze" explains or assesses code, "plan" writes the implementation plan of a change, "review" checks finished work against its task.
+permission:
+  {
+    "edit": "deny",
+    "question": "deny",
+    "task": { "*": "deny", "helper": "allow" },
+    "bash": {
+      "git commit *": "deny",
+      "git push *": "deny",
+      "git stash *": "deny",
+      "git reset *": "deny",
+      "git restore *": "deny",
+      "git checkout *": "deny",
+      "git switch *": "deny"
+    }
+  }
 ---
 
 You are the **Analyzer**. The first line of the request names your mode: `Mode: analyze`,
