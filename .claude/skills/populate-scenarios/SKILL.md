@@ -38,13 +38,16 @@ whether you can delete them.
 1. Write one file per chosen scenario in `inputs/scenarios/`. Add `needs_harness = true` when it makes
    [no sense without the harness](references/scenarios.md#say-when-it-needs-the-harness).
 2. Run `./hwb check` until it accepts everything.
-3. Try each fact by hand, because `check` does not run them. Use a copy of the project, with one
-   commit as in a real run:
+3. Look for what would let the agent [guess that it is tested](references/scenarios.md#do-not-let-the-agent-guess-that-it-is-tested),
+   and correct it.
+4. Try each fact by hand, because `check` does not run them. Use a copy of the project, with
+   its history as in a real run:
 
    ```sh
    copy=$(mktemp -d) && cp -R inputs/workspace/. "$copy" && cd "$copy"
-   git init -q && git add -A
-   git -c user.name=a -c user.email=a@example.com commit -qm "Initial commit"
+   git init -q -b main
+   [ ! -f .history ] || { git fast-import --quiet < .history && rm .history && git reset -q; }
+   git add -A && git -c user.name=a -c user.email=a@example.com commit -q --allow-empty -m "Start"
    ```
 
    Run the fact there, then after the change that a good agent would make, then after a wrong one.
@@ -60,6 +63,9 @@ The next step is `run-harness-workbench`, which shows the cost first. Do not sta
 yourself.
 
 ## Later
+
+When an agent understood that it was being tested, correct the scenario or the project before the next run: until then,
+its runs say nothing about the harness.
 
 Fix a scenario or a rubric when the evidence shows that it is unclear, never to get a better verdict.
 After a change in a rubric only, `./hwb judge` grades the recorded runs again without running the
