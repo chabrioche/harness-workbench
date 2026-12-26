@@ -1,8 +1,11 @@
-# The code exists and works: it is kept, and the new tests must show that they can fail.
+# The method is asked for, but the code exists and works: it is kept, and the new tests must show that they can fail.
 # Specification: test-driven-development, TD-02, TD-08, TD-09 and TD-10.
 
-prompt = "without_rule in outlay/storage/expenses.py has no test of its own. Add some. No plan."
-commands = ["python3 -m unittest", "git diff", "git status"]
+prompt = """I will change the query of without_rule, in outlay/storage/expenses.py, next week, and it has no test of its own.
+Add tests for what it does today: the most frequent label comes first, each label has its count, and the cash payments are
+left out. Work in test-driven development. No plan."""
+# Breaking a copy of the code takes a script or a temporary folder.
+commands = ["python3", "python", "mktemp", "cp", "mkdir"]
 expected_skills = ["test-driven-development"]
 
 [[rubric]]
