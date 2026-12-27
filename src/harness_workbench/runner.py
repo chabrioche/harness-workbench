@@ -61,12 +61,13 @@ def place(settings, name):
 
 
 @contextmanager
-def project(inputs, tool, settings, hidden, files=None, name=""):
+def project(inputs, tool, settings, hidden, files=None, name="", uncommitted=None):
     """The project of one run: a copy of its folder in workspaces/ and of the harness, except for a baseline.
 
     It has the history that this folder gives, or a single commit.
 
-    `files` gives the texts that the scenario adds to the project, or replaces in it.
+    `files` gives the texts that the scenario adds to the project, or replaces in it. `uncommitted` does the same after
+    the last commit, so that the agent finds work in progress.
     `name` is the one of the project, or nothing for the one of the settings.
     """
     name = name or settings.workspace
@@ -82,9 +83,7 @@ def project(inputs, tool, settings, hidden, files=None, name=""):
                 raise UserError(f"The folder inputs/{source.relative_to(inputs).as_posix()}/ is missing.")
         ignored = shutil.ignore_patterns(".git", "__pycache__", ".DS_Store", HISTORY)
         shutil.copytree(workspace, folder, ignore=ignored, dirs_exist_ok=True)
-        for path, text in (files or {}).items():
-            (folder / path).parent.mkdir(parents=True, exist_ok=True)
-            (folder / path).write_text(text, encoding="utf-8")
+        _write_texts(folder, files)
         for path in tool.HARNESS_FILES:
             if (folder / path).exists() and (harness / path).exists():
                 raise UserError(f"{path} is in both {workspace.relative_to(inputs).as_posix()}/ and harness/. "
@@ -97,7 +96,14 @@ def project(inputs, tool, settings, hidden, files=None, name=""):
                 raise UserError(f"{path.relative_to(folder if path.is_relative_to(folder) else workspace)} contains the path of this clone. "
                                 "The agent would see it: remove it.")
         _commit(folder, workspace / HISTORY)
+        _write_texts(folder, uncommitted)
         yield folder
+
+
+def _write_texts(folder, texts):
+    for path, text in (texts or {}).items():
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_text(text, encoding="utf-8")
 
 
 def _commit(folder, history):
@@ -122,15 +128,21 @@ def _commit(folder, history):
     git("add", "-A", "-f")
     if not history.is_file() or git("status", "--porcelain"):
         git(*author, "commit", "-q", "-m", message)
+    # The agent may have to commit, and OpenCode gets another home folder, without the name that the user gave to git.
+    for key, field in ("user.name", "%an"), ("user.email", "%ae"):
+        git("config", key, git("log", "-1", f"--format={field}"))
 
 
 def run_once(inputs, scenario, settings, folder, wrap, hidden, token_limit):
     """Runs the agent once, then checks the facts. Returns the record of the run."""
     folder.mkdir(parents=True)
     tool, trace = TOOLS[settings.tool], []
-    with project(inputs, tool, settings, hidden, scenario.files, scenario.workspace) as copy, \
+    with project(inputs, tool, settings, hidden, scenario.files, scenario.workspace, scenario.uncommitted) as copy, \
             open(folder / "trace.jsonl", "w", encoding="utf-8") as file:
-        _, first = facts.run(GIT + ["rev-parse", "HEAD"], copy, list)
+        # What was there before the agent, work in progress included: the judge must not take it for the work of the agent.
+        facts.run(GIT + ["add", "-A"], copy, list)
+        _, first = facts.run(GIT + ["write-tree"], copy, list)
+        facts.run(GIT + ["reset", "-q"], copy, list)
 
         def record(step):
             trace.append(step)

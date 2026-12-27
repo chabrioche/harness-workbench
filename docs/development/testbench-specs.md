@@ -172,7 +172,8 @@ named. The version of a project that a scenario names belongs to this scenario: 
 campaigns of the others.
 
 The file `.history` of a project, written by `git fast-export`, gives the commits, the branches and the tags that the
-agent finds. Without it, the project has a single commit.
+agent finds. Without it, the project has a single commit. The agent commits in the name of the last author, without the git
+settings of the user.
 
 ```toml
 # inputs/scenarios/asks-who-plans.toml, shortened
@@ -210,6 +211,8 @@ check = 'test -z "$(git status --porcelain)"'
   a skill that is not written yet: `check` and `run` show a warning.
 - `answers` lists what the user replies to the questions of the agent, in order. They are fixed texts,
   not a model that plays the user: each run gets the same ones, and they cost nothing.
+- `[uncommitted]` does the same as `[files]` after the last commit: the agent finds work in progress, which is not staged. It is not part
+  of the changes that the judge reads.
 - `[files]` gives the texts that a scenario adds to the project, or replaces in it, before the first commit. A trap that
   only one scenario needs goes there: in the project, the other agents would meet it, and could guess a test.
 - `needs_harness = true` says that a scenario makes no sense without the harness, for example because it

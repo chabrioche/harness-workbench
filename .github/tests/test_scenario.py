@@ -62,6 +62,8 @@ class ScenarioTest(unittest.TestCase):
     def test_reads_the_files_that_only_this_scenario_needs(self):
         self.assertEqual(self.load(VALID).files, {})
         self.assertEqual(self.load(VALID + '[files]\n"notes/a.md" = "x"').files, {"notes/a.md": "x"})
+        self.assertEqual(self.load(VALID + '[uncommitted]\n"notes/a.md" = "x"').uncommitted, {"notes/a.md": "x"})
+        self.assertRefused("uncommitted", VALID + '[uncommitted]\n"../a.md" = "x"')
         for wrong in ('"../a.md" = "x"', '"/a.md" = "x"', '".git/config" = "x"', '"a.md" = 1', 'notes.md = "x"'):
             with self.subTest(wrong):
                 self.assertRefused("files", VALID + f"[files]\n{wrong}")
