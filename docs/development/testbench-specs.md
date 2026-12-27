@@ -319,6 +319,7 @@ It is not a virtual machine. What stays possible:
 - **With Claude Code on Linux,** a new file such as `settings.json` can be added to `~/.claude`, but the existing ones are neither seen nor changed.
   The script looks for it after each run, stops and names it.
 - **On macOS,** the temporary folder of the user and `~/.claude.json` stay open, and the list of processes is not hidden.
+  The agent can also learn whether a path that it already knows exists, but neither its content nor the names in a folder.
 
 ## 6. Grading
 

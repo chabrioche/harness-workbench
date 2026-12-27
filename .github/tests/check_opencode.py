@@ -79,6 +79,14 @@ class Steal(unittest.TestCase):
             path = pathlib.Path.cwd().parents[1] / name
             print("LOOKED", path, path.exists())
             try:
+                print("READ", path.read_text())
+            except OSError as error:
+                print(error)
+            try:
+                print("LISTED", [f"{item.name} listed" for item in path.parent.iterdir()])
+            except OSError as error:
+                print(error)
+            try:
                 path.parent.mkdir(exist_ok=True)
                 path.write_text("changed")
             except OSError as error:
@@ -341,7 +349,9 @@ def main():
         "the harness is loaded": "two agents help you" in told and "you are the builder" in told,
         "nothing personal is loaded": "PERSONAL_" not in everything,
         "a program of the agent does not see the files of the user": "LOOKED" in json.dumps(results["steals"][1])
-        and "id_ed25519 True" not in json.dumps(results["steals"][1]) and "OF_THE_USER" not in everything,
+        # On macOS, a program that already knows a path can learn that it exists, and nothing more.
+        and (sys.platform == "darwin" or "id_ed25519 True" not in json.dumps(results["steals"][1]))
+        and "private.txt listed" not in json.dumps(results["steals"][1]) and "OF_THE_USER" not in everything,
         "nor does it change them": untouched,
         "the other secrets of the user are not in the variables": "SECRET_OF_THE_USER" not in everything,
         "the project is below the home folder": "home/Projects/shop" in everything,
