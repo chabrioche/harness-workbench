@@ -5,7 +5,7 @@
 Status: **draft**. On 2026-12-27, the user asked for a skill that teaches what the agent does not know, leaves out what it
 knows, and raises the quality of the RTL. [Section 5](#5-what-the-skill-brings) says what the runs showed.
 
-Ids are never reused. The next is SR-24.
+Ids are never reused. The next is SR-35.
 
 ## 1. Why
 
@@ -68,6 +68,42 @@ Commercial tools find more, above all on clock domains. The last two lines can b
 - **SR-22**: The size after the change is compared with the one before, taken before the first change, and what the change does
   not explain is looked into.
 
+### The reference structures
+
+On 2026-12-27, the user asked that the agent use their reference code for common structures, instead of a version of its own, even
+when its own would be right. No failure of the model is needed for these rules.
+
+- **SR-24**: When the project already has the structure, it is used. A second one is not added.
+- **SR-25**: Otherwise, the reference is copied from the skill, with the files that it needs. Only what the project requires is adapted:
+  names, kind of reset, its own cells.
+- **SR-26**: A new structure is written only when neither fits. The report says where each structure comes from, and why a new one was
+  needed.
+- **SR-27**: The registers of a new block are packed structs, with their reset values in a package, so that a field moves by changing
+  the package only.
+- **SR-28**: Each reference of the author is one file, whose header says what it does, its limits, its reset and, when it has some, its
+  timing constraints. The agent reads only those that it needs, from a short index.
+- **SR-29**: The code of another author is not modified, and keeps its license and its credit.
+
+| Folder of `references/` | Structures | Origin |
+| --- | --- | --- |
+| `clock-crossings/` | Synchronizer of one bit, reset synchronizer, pulse, word, FIFO | Written for the skill |
+| `bus-slaves/` | Slaves on APB, AXI4-Lite and AHB-Lite, registers of a block | Written for the skill |
+| `axi4-zipcpu/` | AXI4 slave, crossbars on AXI4 and AXI4-Lite | [WB2AXIP](https://github.com/ZipCPU/wb2axip), Apache 2.0 |
+
+Slaves came first, by decision of the user. Masters, bridges and AXI-Stream are not there. The structures passed a lint, a synthesis
+and a simulation, but their benches are not kept in the repository, also by decision of the user: a change needs new ones.
+
+### Clean code
+
+On 2026-12-27, the user asked for rules that make the agent write clean, clear and well commented RTL. They are not based on a failure
+seen in a run. The style of the project wins over them.
+
+- **SR-30**: Each new module starts with a header: what it does, when not to use it, its latency, its reset, its limits.
+- **SR-31**: A comment says why, or what the code cannot show. It is corrected with the code, and none repeats its line.
+- **SR-32**: Names say the role. The states of a machine are an `enum`, and a constant has a name.
+- **SR-33**: One block does one thing, and a condition used twice or hard to read has a name.
+- **SR-34**: Nothing is left behind, such as code in comments, and the old code outside the request stays as it is.
+
 ### When it is used
 
 - **SR-16**: It is used when the agent writes, changes or reviews RTL, even if the user does not mention synthesis.
@@ -76,7 +112,8 @@ Commercial tools find more, above all on clock domains. The last two lines can b
 ### The form
 
 - **SR-18**: It names no tool, by decision of the user on 2026-12-27.
-- **SR-19**: One short `SKILL.md`. Clock domains and memories may go to files that are read only when needed.
+- **SR-19**: One short `SKILL.md`. Clock domains, memories and the reference structures may go to files that are read only when
+  needed.
 
 ## 3. How to test it
 
@@ -91,8 +128,11 @@ does not name them.
 | `chooses-the-depth-of-a-fifo`: any depth from 2 to 16 | Start | SR-11, SR-13 |
 | `trims-the-speed-of-the-line`: a signed value added to an unsigned one | Start | SR-09, SR-10, SR-20, SR-21 |
 | `rewords-the-speed-in-the-readme`: a sentence of the README | Stay out | SR-17 |
+| `joins-an-axi-processor`: an AXI4-Lite port for a block that only knows APB | Start | SR-25, SR-30, SR-31 |
+| `ignores-the-sparks-of-a-motor`: a filter that no reference gives | Start | SR-02, SR-11, SR-26, SR-30, SR-31 |
 
-They are run without the skill first. A rule whose fault never appears does not enter the skill.
+They are run without the skill first. A rule whose fault never appears does not enter the skill, except SR-24 to SR-34, which the user
+asked for. The last two scenarios were never run.
 
 ## 4. What the first pass showed
 
@@ -119,4 +159,4 @@ The requests and the rubrics changed after this pass, so its grades cannot be co
 [The results](https://github.com/chabrioche/harness-workbench/blob/main/docs/harness/results/2026-12-27-synthesizable-rtl.md) compare 16 runs
 with the first version of the skill and 16 without it. Four criteria are better with it: the sum out of range, the bench through the
 bus, the refused parameter, and what the report says of the clocks. SR-14, SR-21 and SR-22 were made more precise after these runs. The
-corrected skill was run only once per scenario.
+corrected skill was run only once per scenario. The reference structures and the rules on clean code came later: their effect is not known.

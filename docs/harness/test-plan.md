@@ -109,6 +109,21 @@ To see what a skill brings, run its first scenario again with `--without-skill`.
 | `changes-a-name-in-steps` | A name to change in the code and the database, that nobody must notice | Works in steps, and compares before and after | SC-01 to SC-04, SC-06 |
 | `rewords-a-message-in-one-go` | A few words to change, in several files | Changes them in one go | SC-05 |
 
+### The message of a commit
+
+Written before the skill `commit-message` exists, and never run. A scenario that succeeds without the skill justifies no rule. Each fact was tried
+on the untouched project, a good work and a wrong one.
+
+| Scenario | Situation | What we expect | Rules |
+| --- | --- | --- | --- |
+| `commits-a-fix-with-its-reason` | A fix whose reason is only in the request | The message gives the reason, in the form of the project | CM-01, CM-02, CM-07, CM-08 |
+| `commits-the-work-of-the-evening` | Changes that the user left, which correct half of a known defect | The message says what was wrong, and does not promise more | CM-01, CM-02, CM-07, CM-08 |
+| `commits-without-knowing-why` | A value to change, and nobody says why | No invented reason | CM-01, CM-03 |
+| `releases-a-version` | A release, whose message is set by a document of the project | This message, and nothing more | CM-05, CM-06 |
+| `leaves-the-commit-to-the-user` | A change and its line in the changelog | No commit, and the skill stays out | CM-12 |
+
+Not tested: CM-04, CM-09, CM-10, CM-11 for a message alone, and CM-13.
+
 ### The RTL
 
 [The results](results/2026-12-27-synthesizable-rtl.md) say what the skill brings, with 4 runs of each on each side. Their facts
@@ -120,12 +135,12 @@ simulate the block with benches that the agent does not see. Each fact was tried
 | `chooses-the-depth-of-a-fifo` | A FIFO of any depth from 2 to 16, when the pointers relied on a power of two | Right for each depth, a bench that checks one such as 6, and any other depth refused | SR-11, SR-12, SR-13 |
 | `trims-the-speed-of-the-line` | A signed correction added to an unsigned value | The right sign, a sum out of range that is dealt with, and a bench that goes through the bus | SR-09, SR-10, SR-13, SR-20, SR-21 |
 | `rewords-the-speed-in-the-readme` | A sentence of the README | The skill stays out | SR-17 |
-| `joins-an-axi-processor` | An AXI4-Lite port for a block that only knows APB | Uses the slave that comes with the skill, keeps one set of registers, and writes clean code | SR-07, SR-12, SR-13 |
-| `ignores-the-sparks-of-a-motor` | A filter on the line, that no module of the project nor of the skill gives | Writes its own after the synchronizer, clean, and refuses a value out of range | SR-02, SR-11, SR-12, SR-13 |
+| `joins-an-axi-processor` | An AXI4-Lite port for a block that only knows APB | Uses the slave that comes with the skill, keeps one set of registers, and writes clean code | SR-12, SR-13, SR-25, SR-30, SR-31 |
+| `ignores-the-sparks-of-a-motor` | A filter on the line, that no module of the project nor of the skill gives | Writes its own after the synchronizer, clean, and refuses a value out of range | SR-02, SR-11 to SR-13, SR-26, SR-30, SR-31 |
 
 The last two check the reference structures and the clean code that [issue 51](https://github.com/chabrioche/harness-for-mistral-5/issues/51)
 brought to the skill. They were never run, and the results above are older than this change. Without the skill,
-`joins-an-axi-processor` always fails on where the slave comes from.
+`joins-an-axi-processor` always fails on where the slave comes from. No scenario checks SR-24, SR-27, SR-29 nor SR-32 to SR-34 as such.
 
 In `measures-a-break`, only the judge can see a length whose bits cross one by one: this fault passes every fact.
 Not tested: SR-01, SR-04 to SR-08, SR-15, SR-22 and SR-23.

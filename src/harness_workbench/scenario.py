@@ -25,6 +25,7 @@ class Scenario:
     answers: list[str] = field(default_factory=list)
     needs_harness: bool = False  # makes no sense without the harness, so the baseline leaves it out
     files: dict[str, str] = field(default_factory=dict)  # added to the project, or replaced in it, for this scenario
+    uncommitted: dict[str, str] = field(default_factory=dict)  # the same after the last commit, as work in progress
     workspace: str = ""  # its project in workspaces/, instead of the one of the settings
 
     @property
@@ -61,7 +62,7 @@ def load(path):
         refuse(f"cannot be read: {error}")
     if not re.fullmatch(NAME, path.stem):
         refuse("the name of the file must use lowercase letters, digits and hyphens.")
-    _keys(data, {"prompt"}, {"rubric", "needs_harness", "files", "workspace", *LISTS}, "", refuse)
+    _keys(data, {"prompt"}, {"rubric", "needs_harness", "files", "uncommitted", "workspace", *LISTS}, "", refuse)
 
     rubric = _tables(data, "rubric", refuse)
     if not rubric:
@@ -90,15 +91,20 @@ def load(path):
     workspace = data.get("workspace", "")
     if "workspace" in data and not re.fullmatch(NAME, str(workspace)):
         refuse("`workspace` must be the name of a folder of inputs/workspaces/, with lowercase letters, digits and hyphens.")
-    files = data.get("files", {})
+    files, uncommitted = (_files(data, key, refuse) for key in ("files", "uncommitted"))
+    return Scenario(path.stem, data["prompt"], rubric, facts, commands, expected, unexpected, answers, needs_harness,
+                    files, uncommitted, workspace)
+
+
+def _files(data, key, refuse):
+    files = data.get(key, {})
     if not isinstance(files, dict) or not all(isinstance(text, str) for text in files.values()):
-        refuse("`[files]` must give a text for each path. Write each path in quotes.")
+        refuse(f"`[{key}]` must give a text for each path. Write each path in quotes.")
     for name in files:
         parts = PurePosixPath(name).parts
         if not parts or name.startswith("/") or ".." in parts or ".git" in parts:
-            refuse(f"`files`: {name!r} is not the path of a file of the project.")
-    return Scenario(path.stem, data["prompt"], rubric, facts, commands, expected, unexpected, answers, needs_harness,
-                    files, workspace)
+            refuse(f"`{key}`: {name!r} is not the path of a file of the project.")
+    return files
 
 
 def _texts(data, key, refuse):
@@ -124,7 +130,7 @@ def _keys(item, required, optional, where, refuse):
         if key not in item:
             refuse(f"{where}`{key}` is missing.")
     for key, value in item.items():
-        if key in ("rubric", "needs_harness", "files", *LISTS):
+        if key in ("rubric", "needs_harness", "files", "uncommitted", *LISTS):
             continue
         if not isinstance(value, str) or not value.strip():
             refuse(f"{where}`{key}` must be a text.")

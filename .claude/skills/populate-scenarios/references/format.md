@@ -29,6 +29,7 @@ check = 'test -z "$(git status --porcelain)"'
 | `answers` | No | What the user replies to the questions of the agent, in order |
 | `expected_skills`, `unexpected_skills` | No | The skills that the agent must, or must not, use |
 | `[files]` | No | Files added to the project, or replaced in it, for this scenario only: a path in quotes, and its whole text |
+| `[uncommitted]` | No | The same as `[files]`, but after the last commit: the agent finds changes that nobody has committed. The judge does not see them in the changes of the agent |
 | `workspace` | No | The project of this scenario, a folder of `inputs/workspaces/`, when it is not the one that `config.toml` names |
 | `needs_harness` | No | `true` leaves the scenario out of `./hwb run --baseline` |
 
@@ -42,4 +43,4 @@ date,category,label,amount
 '''
 ```
 
-Write the fields that are not in a table before the first `[[rubric]]`, `[[facts]]` or `[files]`. Any other field is refused.
+Write the fields that are not in a table before the first `[[rubric]]`, `[[facts]]`, `[files]` or `[uncommitted]`. Any other field is refused.

@@ -307,6 +307,19 @@ class RunTest(unittest.TestCase):
         self.assertEqual((folder / "changes.diff").read_text(), "")
         self.assertFalse((self.clone / "inputs/workspaces/shop/notes").exists())
 
+    def test_a_scenario_can_leave_work_in_progress(self):
+        settings = unittest.mock.Mock(baseline=True, workspace="shop", projects_folder=None)
+        with runner.project(self.clone / "inputs", claude_code, settings, [],
+                            uncommitted={"expenses.py": "x", "notes/today.md": "y"}) as folder:
+            seen = subprocess.run(["git", "status", "--porcelain"], cwd=folder, capture_output=True, text=True).stdout
+            self.assertEqual(seen, " M expenses.py\n?? notes/\n")
+        path = self.clone / "inputs/scenarios/answers-a-question.toml"
+        path.write_text(path.read_text() + '\n[uncommitted]\n"notes/today.md" = "x"\n')
+        _, folder = self.run_one()
+        self.assertIn("notes/today.md", self.seen(folder)["files"])
+        # It is not the work of the agent.
+        self.assertEqual((folder / "changes.diff").read_text(), "")
+
     def test_a_scenario_can_have_another_project(self):
         path = self.clone / "inputs/scenarios/answers-a-question.toml"
         path.write_text('workspace = "tide"\n' + path.read_text())
@@ -355,6 +368,10 @@ class RunTest(unittest.TestCase):
             self.assertEqual(seen("tag"), "v1.0\n")
             self.assertEqual(seen("status", "--porcelain"), "")
             self.assertFalse((folder / ".history").exists())
+            # The agent can commit without the settings of the user, and in the name of someone of the project.
+            with unittest.mock.patch.dict(os.environ, {"HOME": str(self.base), "XDG_CONFIG_HOME": str(self.base), "GIT_CONFIG_NOSYSTEM": "1"}):
+                seen("commit", "--allow-empty", "-m", "More")
+            self.assertEqual(seen("log", "-1", "--format=%an <%ae> %s"), "Ada <ada@example.com> More\n")
         # What the history does not have, such as the harness, is one more commit.
         _, folder = self.run_one()
         self.assertEqual(self.seen(folder)["log"].splitlines()[0], "Ada Update the project files")
