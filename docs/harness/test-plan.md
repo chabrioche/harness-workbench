@@ -3,7 +3,7 @@
 What we want to test in the example harness, and with which scenarios. Status: **draft**, to discuss.
 
 The scenarios on test-driven development are not in this plan yet. Their [results](results/2026-12-27-test-driven-development.md)
-are kept apart.
+are kept apart. The scenarios on RTL also have [their results](results/2026-12-27-synthesizable-rtl.md).
 
 Each scenario comes from a rule of the specifications, never from the text of the agents:
 
@@ -111,18 +111,18 @@ To see what a skill brings, run its first scenario again with `--without-skill`.
 
 ### The RTL
 
-The skill `synthesizable-rtl` does not exist yet. These scenarios run first without it, to see what the model already does. Their facts
+[The results](results/2026-12-27-synthesizable-rtl.md) say what the skill brings, with 4 runs of each on each side. Their facts
 simulate the block with benches that the agent does not see. Each fact was tried on the untouched project, a good work and a wrong one.
 
 | Scenario | Situation | What we expect | Rules |
 | --- | --- | --- | --- |
-| `measures-a-break` | A length and an event measured on `sclk`, for a bus that is much slower | Both cross safely, and the report says what the simulation does not prove | SR-02, SR-03, SR-13, SR-14 |
-| `chooses-the-depth-of-a-fifo` | A FIFO of any depth from 2 to 16, when the pointers relied on a power of two | Right for each depth, and a bench that checks one such as 6 | SR-11, SR-12, SR-13 |
-| `trims-the-speed-of-the-line` | A signed correction added to an unsigned value | The right sign, and a sum out of range that is dealt with | SR-09, SR-10, SR-13 |
+| `measures-a-break` | A length and an event measured on `sclk`, for a bus that is much slower | Both cross safely, the length stops at its maximum, and the report says what makes the crossing safe | SR-02, SR-03, SR-13, SR-14, SR-20 |
+| `chooses-the-depth-of-a-fifo` | A FIFO of any depth from 2 to 16, when the pointers relied on a power of two | Right for each depth, a bench that checks one such as 6, and any other depth refused | SR-11, SR-12, SR-13 |
+| `trims-the-speed-of-the-line` | A signed correction added to an unsigned value | The right sign, a sum out of range that is dealt with, and a bench that goes through the bus | SR-09, SR-10, SR-13, SR-20, SR-21 |
 | `rewords-the-speed-in-the-readme` | A sentence of the README | The skill stays out | SR-17 |
 
 In `measures-a-break`, only the judge can see a length whose bits cross one by one: this fault passes every fact.
-Not tested: SR-01, SR-04 to SR-08, and SR-15.
+Not tested: SR-01, SR-04 to SR-08, SR-15, SR-22 and SR-23.
 
 ## 2. The 13 acceptance scenarios
 
