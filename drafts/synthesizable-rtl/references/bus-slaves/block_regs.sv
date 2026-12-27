@@ -2,8 +2,8 @@
 // Needs block_regs_pkg. A model to copy and to adapt: it has one register of each usual kind.
 //
 // Fields:  used by their name only, here and in the block, never by the number of a bit. See block_regs_pkg.
-// Kinds:   ctrl is written by software. status is read straight from the block. A bit of events_set that is high for one
-//          cycle sets the same bit of events, and software clears it by writing 1.
+// Kinds:   ctrl is written by software. status is read straight from the block. A bit of events_set that is high for
+//          one cycle sets the same bit of events, and software clears it by writing 1.
 // Races:   when the block sets an event in the cycle where software clears it, it stays set: no event is lost.
 // Access:  in one cycle, reg_ready is always high. An unknown address gives an error and changes nothing. A write to
 //          status is ignored, without an error.

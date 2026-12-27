@@ -4,8 +4,8 @@
 // Not for: AXI4 with bursts or identifiers.
 // Port:    reg_req stays high, with the rest stable, until reg_ready. The access takes place in that cycle, and only
 //          then: reg_rdata and reg_error are read in it.
-// Order:   the address and the data of a write come in any order. When a read and a write wait together, they take turns.
-//          As AXI allows, a read can pass a write whose response has not been given.
+// Order:   the address and the data of a write come in any order. When a read and a write wait together, they take
+//          turns. As AXI allows, a read can pass a write whose response has not been given.
 // Latency: without wait, the response is valid two edges after the address. One write and one read every two cycles at
 //          best, on a port that they share.
 // Address: in bytes. The bits inside a word are ignored.

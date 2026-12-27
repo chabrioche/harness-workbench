@@ -63,6 +63,25 @@ The report says where each structure comes from, what you adapted, and for one o
 - **Each width and each limit has one source:** a parameter, a constant of the package or `$bits`. A number copied into
   another module stays behind when the first one changes.
 
+## Clean code
+
+RTL that works and that nobody understands is not finished: somebody will change it without you. The style of the project wins.
+Where it has none, take `references/bus-slaves/axil_slave.sv` as the model.
+
+- **Each new module starts with a header:** what it does, when not to use it, its latency, its reset, and what happens at its
+  limits. Somebody can use the module without reading its body.
+- **A comment says why,** or what the code cannot show: a choice, a trap, an assumption on another block. Remove one that repeats
+  the line, such as `// increment the counter`. When you change the code, correct its comments and its header too.
+- **A name says the role,** with its unit or its active level when they matter: `timeout_cycles`, `rst_n`. A signal keeps its
+  name from one module to the next.
+- **The states of a machine are an `enum`, and a constant has a name.** Only an obvious 0 or 1 stays bare.
+- **One block does one thing.** Registers that change for the same reason are together, the others have their own `always_ff`.
+  A condition used twice, or hard to read, becomes a signal with a name. No conditional operator inside another one.
+- **Nothing is left behind:** no code in comments, no signal without a use, no trace of a trial.
+- **Leave the old code as it is** outside the request, even when you would write it better.
+
+Before the report, read your whole change as somebody who discovers it. Rewrite each place where you have to stop to understand.
+
 ## In the benches
 
 - **Check the new behavior from the ports of the top,** through the bus or the pins that the user will use. A bench on the

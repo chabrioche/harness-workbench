@@ -1,4 +1,5 @@
-// The registers of a block: the address of each one, the place of each field and its value after a reset. A model to copy and to adapt.
+// The registers of a block: the address of each one, the place of each field and its value after a reset.
+// A model to copy and to adapt.
 //
 // This is the only place that knows where a bit is. To move a field, change its line here: the bank and the block use
 // its name. The first field of a struct is the upper one.
