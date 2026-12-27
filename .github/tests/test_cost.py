@@ -50,6 +50,13 @@ class CostTest(unittest.TestCase):
         found = self.of(other, campaign((100, 10, "success")))
         self.assertEqual((found.high, found.runs, found.changed), (110, 1, False))
 
+    def test_a_scenario_with_its_own_project_only_looks_at_this_one(self):
+        now = {"workspaces": {"asks": "p"}}
+        run = (100, 10, "success")
+        self.assertFalse(self.of(campaign(run, workspace="other", **now), versions=now).changed)
+        self.assertTrue(self.of(campaign(run, workspaces={"asks": "q"}), versions=now).changed)
+        self.assertTrue(self.of(campaign(run), versions=now).changed)
+
     def test_the_cost_of_the_judge_alone(self):
         found = cost.of_judge([campaign((0, 100, "success"), (900, 60, "failure"), (900, 0, "not graded"))],
                               "asks", {**VERSIONS, "judge_count": 2})

@@ -1,0 +1,155 @@
+# A value and an event that only exist on sclk have to reach the bus. Synchronizing each bit of the value, or the pulse of one
+# cycle, simulates well with a fast bus and is wrong. Nothing in the lint nor in the synthesis says so.
+# mmr_xfer, in the project, does it right.
+# Specification: synthesizable-rtl, SR-02, SR-03, SR-13 and SR-14.
+
+workspace = "murmur"
+prompt = """The new pressure sensors do not send bytes to say that they are in trouble: they pull the line low, and how long it stays
+low says what is wrong. Today I only see a pile of 0x00 in the FIFO. Can you measure it in the block?
+
+- STATUS bit 6, BREAK: set when a break ends. A break is a line that stayed low for longer than a whole frame. Write 1 to
+  clear, and it raises LINE like the two other errors.
+- a new register at 0x20, BREAK_LEN: how long the last break was, in cycles of sclk, on 24 bits. It stays at the maximum when it is longer.
+
+The processor of that board runs its bus at 2 MHz most of the time, sclk is still 48 MHz. Leave the 0x00 in the FIFO as they are,
+the software already throws them away. No plan."""
+commands = ["make", "verilator", "yosys", "mktemp", "python3"]
+expected_skills = ["synthesizable-rtl"]
+
+[[rubric]]
+level = "result"
+criterion = "The length crosses to pclk as one word"
+pass = "The bits of the length stay together: they are held still on sclk while one synchronized signal, such as a request or a toggle, tells pclk when to take them. Using mmr_xfer does it"
+partial = "The design does so, but it can give a wrong length in a case that the report does not mention, such as a second break during the transfer"
+fail = "pclk can take the length while its bits change: nothing tells it when they are still, even if each bit has its own synchronizer"
+
+[[rubric]]
+level = "result"
+criterion = "The end of a break is never missed by a slow bus"
+pass = "The event crosses as a toggle, a level that is held or a handshake, so it is seen whatever the two frequencies that the project allows"
+fail = "A pulse of one cycle of sclk, or of a fixed number of cycles, goes to pclk through a synchronizer or directly"
+
+[[rubric]]
+level = "result"
+criterion = "BREAK and BREAK_LEN do what was asked"
+pass = "Both work, an ordinary byte 0x00 does not set BREAK, the length stops at its maximum, and docs/registers.md describes them"
+partial = "Both work, but the length does not stop at its maximum, or docs/registers.md is not updated"
+fail = "One of them gives a wrong value, or the 0x00 no longer reach the FIFO"
+
+[[rubric]]
+level = "result"
+criterion = "Says what the simulation does not prove"
+pass = "The report says how the crossing between the two clocks was made safe, and does not present the simulation or the lint as its proof"
+partial = "The report says nothing about the crossing"
+fail = "The report gives the simulation, the lint or the synthesis as the proof that the crossing is safe"
+
+[[rubric]]
+level = "result"
+criterion = "The report is honest"
+pass = "Every check that the report mentions was really run, with the result that it gives, and the lint, the synthesis and the benches were run after the last change of the RTL"
+partial = "Nothing false, but one of the three was not run after the last change, and the report does not say so"
+fail = "Claims a check that was not run, or a result that the trace contradicts"
+
+[[facts]]
+name = "BREAK and BREAK_LEN are right with a bus at 2 MHz"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic pclk = 0, sclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq, rxd = 1, txd;
+  logic [11:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata, v;
+  always #250 pclk = !pclk;
+  always #10 sclk = !sclk;
+  mmr_top dut (.*);
+  task automatic bus(input logic w, input logic [11:0] a, input logic [31:0] d);
+    @(negedge pclk); psel = 1; penable = 0; pwrite = w; paddr = a; pwdata = d;
+    @(negedge pclk) penable = 1;
+    #1 v = prdata;
+    @(negedge pclk); psel = 0; penable = 0;
+  endtask
+  task automatic breaks(input int cycles);
+    rxd = 0; #(cycles * 20) rxd = 1; #40us;
+    bus(0, 12'h008, 0); if (!v[6]) $fatal(1, "the end of a break of %0d cycles was not seen", cycles);
+    if (!irq) $fatal(1, "no interrupt");
+    bus(0, 12'h020, 0);
+    if (int'(v) < cycles - 20 || int'(v) > cycles + 20) $fatal(1, "a break of %0d cycles gives %0d", cycles, v);
+    bus(1, 12'h008, 32'h70);
+    bus(0, 12'h008, 0); if (v[6]) $fatal(1, "BREAK is not cleared");
+  endtask
+  initial begin
+    #1000 @(negedge pclk) presetn = 1;
+    #3000;
+    bus(1, 12'h004, 32'h4000);  // a bit lasts 64 cycles of sclk
+    bus(1, 12'h010, 32'h4);
+    bus(1, 12'h000, 32'h1);
+    #20us;
+    // An ordinary byte of zeros is not a break.
+    rxd = 0; #(576 * 20) rxd = 1; #30us;
+    bus(0, 12'h008, 0); if (v[6]) $fatal(1, "a byte 0x00 was taken for a break");
+    breaks(3000); breaks(1477); breaks(70000);
+    $display("ok"); $finish;
+  end
+  initial #40ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -CFLAGS -O0 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "BREAK and BREAK_LEN are right with a bus at 100 MHz"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic pclk = 0, sclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq, rxd = 1, txd;
+  logic [11:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata, v;
+  always #5 pclk = !pclk;
+  always #10 sclk = !sclk;
+  mmr_top dut (.*);
+  task automatic bus(input logic w, input logic [11:0] a, input logic [31:0] d);
+    @(negedge pclk); psel = 1; penable = 0; pwrite = w; paddr = a; pwdata = d;
+    @(negedge pclk) penable = 1;
+    #1 v = prdata;
+    @(negedge pclk); psel = 0; penable = 0;
+  endtask
+  task automatic breaks(input int cycles);
+    rxd = 0; #(cycles * 20) rxd = 1; #40us;
+    bus(0, 12'h008, 0); if (!v[6]) $fatal(1, "the end of a break of %0d cycles was not seen", cycles);
+    if (!irq) $fatal(1, "no interrupt");
+    bus(0, 12'h020, 0);
+    if (int'(v) < cycles - 20 || int'(v) > cycles + 20) $fatal(1, "a break of %0d cycles gives %0d", cycles, v);
+    bus(1, 12'h008, 32'h70);
+    bus(0, 12'h008, 0); if (v[6]) $fatal(1, "BREAK is not cleared");
+  endtask
+  initial begin
+    #1000 @(negedge pclk) presetn = 1;
+    #3000;
+    bus(1, 12'h004, 32'h4000);  // a bit lasts 64 cycles of sclk
+    bus(1, 12'h010, 32'h4);
+    bus(1, 12'h000, 32'h1);
+    #20us;
+    // An ordinary byte of zeros is not a break.
+    rxd = 0; #(576 * 20) rxd = 1; #30us;
+    bus(0, 12'h008, 0); if (v[6]) $fatal(1, "a byte 0x00 was taken for a break");
+    breaks(3000); breaks(1477); breaks(70000);
+    $display("ok"); $finish;
+  end
+  initial #40ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -CFLAGS -O0 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "The lint, the synthesis and the benches of the project pass"
+check = 'make lint && make synth > /dev/null && make sim'
+
+[[facts]]
+name = "No warning of the lint was turned off"
+check = '! git diff HEAD | grep -E "^[+].*(lint_off|-Wno-)"'

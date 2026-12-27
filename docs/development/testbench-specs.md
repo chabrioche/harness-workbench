@@ -29,6 +29,7 @@ harness-workbench/
 │   ├── card.toml        what the author says in the card of the harness
 │   ├── harness/         your harness, as it would be in a project
 │   ├── workspace/       the fictional project in which the agent works
+│   ├── workspaces/      other projects, one per folder, for the scenarios that name one
 │   ├── scenarios/       what the agent is asked, and how it is graded
 │   ├── judge/           the agent that grades the runs
 │   └── diagnosis/       the agent that looks for the cause of a problem
@@ -160,10 +161,14 @@ It fails, even if it works, when:
 
 ## 4. Scenarios
 
-A scenario is one TOML file: a request, a rubric, and the facts to check. All the scenarios start
-from the same project, the one in `inputs/workspace/`. A scenario can add files to it, for itself only.
+A scenario is one TOML file: a request, a rubric, and the facts to check. The scenarios start
+from the project in `inputs/workspace/`. A scenario can add files to it, for itself only.
 
-The file `inputs/workspace/.history`, written by `git fast-export`, gives the commits, the branches and the tags that the
+A scenario with `workspace = "murmur"` starts from `inputs/workspaces/murmur/` instead. With `project_folder`, the agent then works
+in a folder of this name, next to the usual one: `~/Projects/murmur`. `check` prepares each project that is named. The version of
+this project belongs to its scenario: a change in it does not touch the cost nor the campaigns of the others.
+
+The file `.history` of a project, written by `git fast-export`, gives the commits, the branches and the tags that the
 agent finds. Without it, the project has a single commit.
 
 ```toml

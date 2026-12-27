@@ -55,32 +55,44 @@ def _place(wanted):
                 break
 
 
+def source_of(inputs, name):
+    """The folder of a project: the usual one, or the one that a scenario names."""
+    return Path(inputs) / "workspaces" / name if name else Path(inputs) / "workspace"
+
+
+def place(folder, name):
+    """Where the agent works. A project with a name has its own folder: another name would look strange in it."""
+    return str(Path(folder).with_name(name)) if folder and name else folder
+
+
 @contextmanager
-def project(inputs, tool, settings, hidden, files=None):
+def project(inputs, tool, settings, hidden, files=None, name=""):
     """The project of one run: a copy of workspace/ and of the harness, except for a baseline.
 
     It has the history that workspace/ gives, or a single commit.
 
     `files` gives the texts that the scenario adds to the project, or replaces in it.
+    `name` is a project of workspaces/, to use instead of workspace/. Its folder has its name, next to the usual one.
     """
-    wanted = settings.project_folder
+    wanted = place(settings.project_folder, name)
     if wanted and any(Path(wanted).expanduser().resolve().is_relative_to(path) for path in hidden):
         raise UserError(f"`project_folder` is inside the clone: {wanted}. Choose another place.")
     with _place(wanted) as folder:
         if any(folder.is_relative_to(path) for path in hidden):
             raise UserError(f"The temporary folder is inside the clone: {folder.parent}. Change TMPDIR.")
-        workspace, harness = Path(inputs) / "workspace", Path(inputs) / "harness"
+        workspace, harness = source_of(inputs, name), Path(inputs) / "harness"
         for source in (workspace, harness):
             if not source.is_dir():
-                raise UserError(f"The folder inputs/{source.name}/ is missing.")
+                raise UserError(f"The folder inputs/{source.relative_to(inputs).as_posix()}/ is missing.")
         ignored = shutil.ignore_patterns(".git", "__pycache__", ".DS_Store", HISTORY)
         shutil.copytree(workspace, folder, ignore=ignored, dirs_exist_ok=True)
-        for name, text in (files or {}).items():
-            (folder / name).parent.mkdir(parents=True, exist_ok=True)
-            (folder / name).write_text(text, encoding="utf-8")
-        for name in tool.HARNESS_FILES:
-            if (folder / name).exists() and (harness / name).exists():
-                raise UserError(f"{name} is in both workspace/ and harness/. Keep only one.")
+        for path, text in (files or {}).items():
+            (folder / path).parent.mkdir(parents=True, exist_ok=True)
+            (folder / path).write_text(text, encoding="utf-8")
+        for path in tool.HARNESS_FILES:
+            if (folder / path).exists() and (harness / path).exists():
+                raise UserError(f"{path} is in both {workspace.relative_to(inputs).as_posix()}/ and harness/. "
+                                "Keep only one.")
         if not settings.baseline:
             tool.install_harness(harness, folder, settings.agent_models)
             remove_skills(folder, tool.SKILLS, settings.without_skills)
@@ -120,7 +132,7 @@ def run_once(inputs, scenario, settings, folder, wrap, hidden, token_limit):
     """Runs the agent once, then checks the facts. Returns the record of the run."""
     folder.mkdir(parents=True)
     tool, trace = TOOLS[settings.tool], []
-    with project(inputs, tool, settings, hidden, scenario.files) as copy, \
+    with project(inputs, tool, settings, hidden, scenario.files, scenario.workspace) as copy, \
             open(folder / "trace.jsonl", "w", encoding="utf-8") as file:
         _, first = facts.run(GIT + ["rev-parse", "HEAD"], copy, list)
 

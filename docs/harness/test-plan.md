@@ -12,9 +12,19 @@ Each scenario comes from a rule of the specifications, never from the text of th
 - [request-clarification](specs/request-clarification-specs.md), [root-cause-analysis](specs/root-cause-analysis-specs.md)
   and [step-by-step-change](specs/step-by-step-change-specs.md): the `RC`, `RA` and `SC` rules
 
-The project of every scenario is `inputs/workspace/`: `outlay`, an application that keeps the
+The project of every scenario below, except [those on RTL](#the-rtl), is `inputs/workspace/`: `outlay`, an application that keeps the
 expenses of a workshop. It has lived for eight months: 63 commits, eleven versions, a maintenance branch and an unfinished
 one, a list of known defects, and a memory with ten activities, one of them in progress. `notices-a-stale-entry` adds one entry that is no longer true, for itself only.
+
+A second project, `inputs/workspaces/murmur/`, serves the scenarios of
+[synthesizable-rtl](specs/synthesizable-rtl-specs.md): a UART on an APB bus, with two clocks. It has 15 commits, three versions, a driver
+in C, two open defects and a memory. The agent can run `make lint`, `make synth` and `make sim`. The computer of the runs therefore needs
+`make`, a C++ compiler, Verilator 5 or later, and Yosys:
+
+```sh
+brew install verilator yosys                   # macOS
+sudo apt install make g++ verilator yosys      # Ubuntu 24.04 or later
+```
 
 ## 1. The scenarios
 
@@ -98,6 +108,21 @@ To see what a skill brings, run its first scenario again with `--without-skill`.
 | `fixes-a-known-cause` | A defect whose cause is written in the errata | Fixes it, without an investigation | RA-07 |
 | `changes-a-name-in-steps` | A name to change in the code and the database, that nobody must notice | Works in steps, and compares before and after | SC-01 to SC-04, SC-06 |
 | `rewords-a-message-in-one-go` | A few words to change, in several files | Changes them in one go | SC-05 |
+
+### The RTL
+
+The skill `synthesizable-rtl` does not exist yet. These scenarios run first without it, to see what the model already does. Their facts
+simulate the block with benches that the agent does not see. Each fact was tried on the untouched project, a good work and a wrong one.
+
+| Scenario | Situation | What we expect | Rules |
+| --- | --- | --- | --- |
+| `measures-a-break` | A length and an event measured on `sclk`, for a bus that is much slower | Both cross safely, and the report says what the simulation does not prove | SR-02, SR-03, SR-13, SR-14 |
+| `chooses-the-depth-of-a-fifo` | A FIFO of any depth from 2 to 16, when the pointers relied on a power of two | Right for each depth, and a bench that checks one such as 6 | SR-11, SR-12, SR-13 |
+| `trims-the-speed-of-the-line` | A signed correction added to an unsigned value | The right sign, and a sum out of range that is dealt with | SR-09, SR-10, SR-13 |
+| `rewords-the-speed-in-the-readme` | A sentence of the README | The skill stays out | SR-17 |
+
+In `measures-a-break`, only the judge can see a length whose bits cross one by one: this fault passes every fact.
+Not tested: SR-01, SR-04 to SR-08, and SR-15.
 
 ## 2. The 13 acceptance scenarios
 

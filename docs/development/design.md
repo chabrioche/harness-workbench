@@ -24,6 +24,7 @@ harness-workbench/
 │   ├── config.toml                 the settings, ready to use
 │   ├── harness/                    the harness to test, with an example: four agents and a skill
 │   ├── workspace/                  the fictional project, with an example
+│   ├── workspaces/                 other projects, for the scenarios that name one
 │   ├── scenarios/                  one TOML file per scenario
 │   ├── judge/judge.md              the default judge
 │   └── diagnosis/diagnosis.md      the default agent of the diagnosis
@@ -86,10 +87,10 @@ For each run, `runner.py`:
 
 1. Creates the folder that `project_folder` gives, or a temporary one. It never uses nor removes one that exists.
    The instructions and the skills of the user in the folders above are hidden, with the protection of the clone.
-2. Copies `inputs/workspace/`, then the harness into it. If both contain the same file, the run is
+2. Copies `inputs/workspace/`, or the project of `inputs/workspaces/` that the scenario names, then the harness into it. If both contain the same file, the run is
    refused. Links are replaced by the files they point to, and personal files such as
    `settings.local.json` are left out. A file that contains the path of the clone is refused.
-3. Creates a git repository there, with the history that `inputs/workspace/.history` gives, if there is one, and
+3. Creates a git repository there, with the history that the `.history` of the project gives, if there is one, and
    one ordinary commit for the rest. This last commit is the reference for `changes.diff`.
 4. Launches the coding tool, and records each step in `trace.jsonl` as it arrives.
 5. Answers in the place of the user: accepts the listed commands, refuses the others, and gives the

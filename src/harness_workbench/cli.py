@@ -127,6 +127,9 @@ class Setup:
         with runner.project(INPUTS, self.tool, self.settings, self.hidden) as copy:
             found = self.tool.check(
                 copy, models.pop(self.settings.tool), self.settings.agent_models, self.wrap, self.hidden)
+        for name in sorted({item.workspace for item in self.scenarios} - {""}):
+            with runner.project(INPUTS, self.tool, self.settings, self.hidden, name=name):
+                pass  # it can be prepared
         for name, wanted in models.items():
             with tempfile.TemporaryDirectory() as empty:
                 TOOLS[name].check_account(Path(empty).resolve(), wanted, self.wrap, self.hidden)
@@ -477,6 +480,7 @@ def _judge(options):
     data = {**_data(setup), "graded_again_from": source.name, "target": old["target"]}
     for name in ("main_model", "agent_models", "tool", "tool_version", "harness", "workspace"):
         data["versions"][name] = old["versions"][name]
+    data["versions"]["workspaces"] = old["versions"].get("workspaces", {})
     data["versions"]["baseline"] = old["versions"].get("baseline", False)
     data["versions"]["without_skills"] = old["versions"].get("without_skills", [])
     data["options"] = {"results": source.name, "judges": settings.judge_count}
@@ -719,6 +723,9 @@ def _data(setup):
             "judge": hashlib.sha256((_fingerprint(settings.judge_file) + judge.FORMAT).encode()).hexdigest(),
             "harness": "" if settings.baseline else _fingerprint(INPUTS / "harness"),
             "workspace": _workspace(settings.project_folder),
+            # The other projects, for the scenarios that name one.
+            "workspaces": {s.name: _workspace(settings.project_folder, s.workspace)
+                           for s in setup.scenarios if s.workspace},
             "scenarios": {s.name: _fingerprint(INPUTS / f"scenarios/{s.name}.toml") for s in setup.scenarios},
         },
         "needs_harness": setup.needs_harness,
@@ -729,9 +736,10 @@ def _data(setup):
     }
 
 
-def _workspace(folder):
+def _workspace(folder, name=""):
     """The version of the project. The agent sees the path of its folder, so another path is another version."""
-    content = _fingerprint(INPUTS / "workspace")
+    content = _fingerprint(runner.source_of(INPUTS, name))
+    folder = runner.place(folder, name)
     # Without a folder of its own, it stays the version of the campaigns made before this setting.
     return hashlib.sha256((content + folder).encode()).hexdigest() if folder else content
 
