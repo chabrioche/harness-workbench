@@ -76,9 +76,9 @@ does not name them.
 
 | Scenario | The skill must | What the work must show |
 | --- | --- | --- |
-| Count the bytes without a stop bit on `sclk`, and give the count and the end of a break to the bus | Start | SR-02, SR-03, SR-14 |
-| Make the depth of the FIFO a parameter, 6 included | Start | SR-11, SR-13 |
-| Add a signed trim to the speed of the line, to correct the crystal | Start | SR-09, SR-10 |
-| Correct a sentence of the README | Stay out | SR-17 |
+| `measures-a-break`: give the length and the end of a break to a slow bus | Start | SR-02, SR-03, SR-14 |
+| `chooses-the-depth-of-a-fifo`: any depth from 2 to 16 | Start | SR-11, SR-13 |
+| `trims-the-speed-of-the-line`: a signed value added to an unsigned one | Start | SR-09, SR-10 |
+| `rewords-the-speed-in-the-readme`: a sentence of the README | Stay out | SR-17 |
 
 They are run without the skill first. A rule whose fault never appears does not enter the skill.

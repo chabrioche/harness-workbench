@@ -907,7 +907,7 @@ They need Verilator 5 or later. A change goes in when both pass without a warnin
 
 ## Speed of the line
 
-`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.01 %.
+`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.02 %.
 
 blob
 mark :23
@@ -1715,7 +1715,7 @@ They need Verilator 5 or later. A change goes in when both pass without a warnin
 
 ## Speed of the line
 
-`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.01 %.
+`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.02 %.
 
 blob
 mark :43
@@ -1966,7 +1966,7 @@ They need Verilator 5 or later, and Yosys. A change goes in when the three pass 
 
 ## Speed of the line
 
-`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.01 %.
+`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.02 %.
 
 commit refs/tags/v1.2.0
 mark :50
@@ -2156,7 +2156,7 @@ They need Verilator 5 or later, and Yosys. A change goes in when the three pass 
 
 ## Speed of the line
 
-`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.01 %.
+`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.02 %.
 
 blob
 mark :57

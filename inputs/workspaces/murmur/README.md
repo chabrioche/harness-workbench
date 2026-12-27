@@ -32,4 +32,4 @@ They need Verilator 5 or later, and Yosys. A change goes in when the three pass 
 
 ## Speed of the line
 
-`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.01 %.
+`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.02 %.
