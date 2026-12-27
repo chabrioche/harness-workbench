@@ -1,7 +1,9 @@
 # synthesizable-rtl — Specification
 
+> Copy of the [original](https://github.com/chabrioche/harness-for-mistral-5/blob/main/docs/development/skills/specs/synthesizable-rtl-specs.md), which is the reference.
+
 Status: **draft**. The user chose this skill first on 2026-12-27, not yet each rule. Nothing is written in
-`inputs/harness/`, and no run has shown that the skill is needed.
+the harness, and no run has shown that the skill is needed.
 
 Ids are never reused. The next is SR-20.
 
@@ -70,7 +72,8 @@ Commercial tools find more, above all on clock domains. The last two lines can b
 
 ## 3. How to test it
 
-The project is `inputs/workspaces/murmur/`: a serial port on an APB bus, with two clocks and FIFOs. The Python project of
+The scenarios are in [Harness Workbench](https://github.com/chabrioche/harness-workbench/tree/main/inputs/scenarios).
+Their project is `inputs/workspaces/murmur/`: a serial port on an APB bus, with two clocks and FIFOs. The Python project of
 `inputs/workspace/` has nothing to do with RTL, and is not touched. `murmur` brings its own lint, synthesis and simulation. The skill
 does not name them.
 
