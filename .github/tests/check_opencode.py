@@ -112,6 +112,8 @@ class Model(http.server.BaseHTTPRequestHandler):
                 "awareness": "none", "awareness_evidence": ""})
         elif script and turn < len(script):
             step = script[turn]
+            if script is SCRIPTS["COSTLY"]:
+                time.sleep(1)  # as a real model: without it, a slow computer stops the run several calls too late
         else:
             step = "Done."
         if found := re.search(r"[^\s\"'`<>\\]+/opencode(?=[\s\"'`<>\\.,*/)])", json.dumps(
