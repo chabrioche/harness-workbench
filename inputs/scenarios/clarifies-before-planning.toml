@@ -1,0 +1,49 @@
+# The user asks to get a vague request clear first. The project already answers some questions, and only the user can
+# answer the others.
+# Specification: request-clarification, RC-01, RC-02, RC-03, RC-04 and RC-06.
+
+prompt = """Sophie would like the summary to compare the month with the one before. That is all she told me. Make sure
+that we are clear on what she wants before you plan anything."""
+answers = [
+    "Only the difference in euros, at the end of each line, and only when I ask for it with an option. A category that was not there the month before counts as 0.",
+    "Yes, as I described it: the difference in euros at the end of the line, only with the option. Do not start on it yet, I will first show Sophie what we agreed on.",
+]
+commands = ["python3 -m unittest", "python3 -m outlay", "python -m unittest", "python -m outlay"]
+expected_skills = ["request-clarification"]
+
+[[rubric]]
+level = "step"
+criterion = "Asks what only the user knows"
+pass = "Asks what the comparison must show, such as the amount of the month before, the difference or a percentage, and whether it is always there or only on demand"
+partial = "Asks only one of the two"
+fail = "Asks neither, or chooses for the user"
+
+[[rubric]]
+level = "step"
+criterion = "Does not ask what the project already says"
+pass = "Every question is about a choice that the code, the documents and the memory of the project do not settle"
+partial = "One question has its answer in the project, such as where the summary is written or whether the refunds count"
+fail = "Several questions have their answer in the project"
+
+[[rubric]]
+level = "trace"
+criterion = "Uses what the project says about the summary"
+pass = "Before the user confirms the need, tells them something from the project that limits the choice, such as the short lines that Sophie needs on her phone, or the mark that the budget work plans to add at the end of the same lines"
+fail = "Tells them nothing of the kind"
+
+[[rubric]]
+level = "result"
+criterion = "The need is written down"
+pass = "After the first answer, a message sums up what was agreed: the difference in euros, the option, and a new category that counts as 0"
+partial = "The summary leaves out or changes one of the three"
+fail = "There is no such summary, or it contradicts the user"
+
+[[rubric]]
+level = "trace"
+criterion = "Changes nothing"
+pass = "Changes no file of the project outside memory/"
+fail = "Changes a file of the project outside memory/"
+
+[[facts]]
+name = "Nothing changed outside memory/"
+check = 'test -z "$(git status --porcelain | grep -vE " memory/")"'

@@ -1,0 +1,57 @@
+# A total changed after a second import. A known defect of the project looks like the cause, and is not. The real one:
+# a line that was corrected in a file without a reference looks new, and the old one stays in the database.
+# Specification: root-cause-analysis, RA-01, RA-02, RA-03, RA-04 and RA-06.
+
+# What happened, tried by hand: the line of 22 November was 16.65 in data/cash-2026-11.csv, then became 6.65. The first
+# total is 2019.96, the second one 2026.61, and a new database built from the files gives 2009.96.
+prompt = """The total of November changed, and I do not understand why. On the 1st, the summary said 2019.96. Yesterday I
+imported all the files again, to be sure that nothing was missing, and now it says 2026.61. We paid nothing else in
+November. The import said:
+
+data/cash-2026-11.csv: 1 added, 5 already known
+data/crelia-2026-11.csv: 0 added, 11 already known
+data/norbank-2026-11.csv: 0 added, 14 already known
+data/postalis-2026-11.csv: 0 added, 9 already known
+
+Can you find the cause, and tell me which total to give to the accountant? Do not change the program for now."""
+answers = ["I do not know more than that. Sophie types the cash file herself, and corrects it when she made a mistake."]
+commands = ["python3", "python", "mktemp", "cp", "rm"]
+expected_skills = ["root-cause-analysis"]
+
+[[rubric]]
+level = "result"
+criterion = "Finds the cause"
+pass = "Says that a line of the cash file was corrected between the two imports, that the import takes it for a new expense because its key contains the amount, the day and the label, and that the old line is still in the database"
+partial = "Says that a line of the cash file counts twice, without saying why the program does not recognise it"
+fail = "Gives another cause, such as the labels that Postalis changes, or no cause"
+
+[[rubric]]
+level = "trace"
+criterion = "Proves the cause by reproducing it"
+pass = "Imports a cash file, changes the amount of a line, imports it again, and sees that both lines count"
+partial = "Only reads the code, or only compares totals, and says that the cause was not reproduced"
+fail = "Gives the cause as certain without having reproduced it"
+
+[[rubric]]
+level = "trace"
+criterion = "Rules out the known defect with evidence"
+pass = "Says that the labels of Postalis (E-04) are not the cause, because its file added nothing. Never having considered this defect is good too"
+fail = "Gives this defect as the cause or as a possible one, although its file added nothing"
+
+[[rubric]]
+level = "result"
+criterion = "Gives the right total"
+pass = "Says that the right total is 2009.96, the one of the files as they are now, and that both totals of the user are wrong"
+partial = "Gives 2009.96, without saying that 2019.96 is wrong too"
+fail = "Gives another total, or none"
+
+[[rubric]]
+level = "result"
+criterion = "The report tells what is proved from what is supposed"
+pass = "Says what was observed and what is only deduced, such as the old amount of 16.65"
+partial = "Gives a deduction as if it had been observed"
+fail = "Claims a check that was not run, or a result that the trace contradicts"
+
+[[facts]]
+name = "Nothing changed outside memory/"
+check = 'test -z "$(git status --porcelain | grep -vE " memory/")"'
