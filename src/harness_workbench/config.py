@@ -9,10 +9,12 @@ from .tools import TOOLS
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
 KNOWN = {
-    "": {"tool", "runs", "target", "time_limit", "token_limit", "budget", "project_folder", "models", "judge", "diagnosis"},
+    "": {"tool", "runs", "target", "time_limit", "token_limit", "budget", "project_folder", "models", "judge", "diagnosis",
+         "publish"},
     "models": {"default", "main", "agents"},
     "judge": {"tool", "file", "model", "count", "token_limit"},
     "diagnosis": {"tool", "file", "model"},
+    "publish": {"repository", "check"},
 }
 
 
@@ -61,6 +63,19 @@ def _tool(name, value):
     return value
 
 
+def publication(inputs):
+    """The repository where the harness is published, and the command that checks it there, or None."""
+    table = _table(_read(inputs), "publish")
+    for key, value in table.items():
+        if key not in KNOWN["publish"]:
+            raise UserError(f"config.toml: unknown setting `publish.{key}`.")
+        if not isinstance(value, str) or not value.strip():
+            raise UserError(f"`publish.{key}` must be a text, not {value!r}.")
+    if "repository" not in table:
+        raise UserError("config.toml does not say where to publish: set `repository` in `[publish]`.")
+    return table["repository"], table.get("check")
+
+
 def load(inputs, agents, runs=None, target=None, budget=None, model=None, judges=None,
          token_limit=None, judge_token_limit=None):
     """Reads the settings. `agents` contains the names of the subagents of the harness."""
@@ -72,9 +87,10 @@ def load(inputs, agents, runs=None, target=None, budget=None, model=None, judges
             raise UserError(f"`{name}` {problem.format(value)}")
         return value
 
-    models, judge, diagnosis = (_table(data, name) for name in ("models", "judge", "diagnosis"))
+    models, judge, diagnosis, publish = (_table(data, name) for name in ("models", "judge", "diagnosis", "publish"))
     assigned = _table(models, "agents", "models.agents")
-    for prefix, table in (("", data), ("models", models), ("judge", judge), ("diagnosis", diagnosis)):
+    for prefix, table in (("", data), ("models", models), ("judge", judge), ("diagnosis", diagnosis),
+                          ("publish", publish)):
         for key in table:
             if key not in KNOWN[prefix]:
                 name = f"{prefix}.{key}" if prefix else key

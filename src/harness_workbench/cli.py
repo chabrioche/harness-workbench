@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import math
+import shlex
 import shutil
 import sys
 import tempfile
@@ -12,7 +13,7 @@ from pathlib import Path
 
 from . import (
     INPUTS, OUTPUTS, ROOT, UserError, __version__, card, compare, config, cost, diagnose, judge, leaks,
-    protect, report, runner, scenario, terminal,
+    protect, publish, report, runner, scenario, terminal,
 )
 from .shared import PERSONAL_FILES, remove_skills
 from .tools import TOOLS
@@ -78,6 +79,9 @@ def _parser():
     diagnosis.add_argument("--token-limit", type=int, help="above this size, the diagnosis does not start")
     diagnosis.add_argument("--yes", action="store_true", help="accept the cost that is shown")
     diagnosis.set_defaults(action=_diagnose, accept_any_cost=False)
+
+    publication = commands.add_parser("publish", help="prepare the harness for its own repository, without pushing")
+    publication.set_defaults(action=_publish)
 
     for command in (run, page):
         command.add_argument("--judge-token-limit", type=int, help="tokens that the judges of a run cannot exceed")
@@ -222,6 +226,40 @@ def _check(options):
         print(f"\nNot copied from inputs/harness/: {', '.join(ignored)}")
     tools = " and ".join(f"{TOOLS[name].NAME} {version}" for name, version in setup.versions.items())
     print(f"\n{terminal.paint('✓', terminal.GREEN)} Everything is ready, with {tools}. Next: ./hwb run")
+    return 0
+
+
+def _publish(options):
+    repository, check = config.publication(INPUTS)
+    harness = INPUTS / "harness"
+    commit = publish.version(harness)
+    # What is pushed can be public, and stays in the history.
+    names = [path.name for path in harness.iterdir()]
+    if secrets := leaks.warnings(names, harness):
+        raise UserError("Nothing was prepared. Remove these first:\n" + "\n".join(f"  {text}" for text in secrets))
+    folder, number = OUTPUTS / "publish" / commit, 2
+    while folder.exists():
+        folder, number = OUTPUTS / "publish" / f"{commit}-{number}", number + 1
+    prepared = publish.prepare(harness, repository, folder, commit)
+    if not prepared:
+        print(f"{terminal.paint('✓', terminal.GREEN)} {repository} already has this harness.")
+        return 0
+    branch, summary = prepared
+    terminal.title(f"Changes for {repository}")
+    for line in summary.splitlines():
+        print(f"  {terminal.clean(line)}")
+    if check:
+        print()
+        terminal.title("Check")
+        sys.stdout.flush()
+        if not publish.passes(check, folder):
+            print(f"\nThe check failed: do not publish this version. It is in {folder}")
+            return 1
+    place = shlex.quote(str(folder))
+    print(f"\n{terminal.paint('✓', terminal.GREEN)} Ready, and nothing was pushed. Read the changes:\n"
+          f"  git -C {place} show\n"
+          "Then push the branch, open a pull request and merge it:\n"
+          f"  git -C {place} push -u origin {branch}")
     return 0
 
 

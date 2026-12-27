@@ -62,6 +62,7 @@ is ignored.
 | `./hwb diagnose` | Looks for the instruction behind each finding | Yes, once |
 | `./hwb card` | Runs the scenarios, then writes the card of the harness | Yes, like `run` |
 | `./hwb card --from` | Writes the card from a finished campaign | No |
+| `./hwb publish` | Prepares the harness for [its own repository](#publishing-the-harness), without pushing | No |
 
 ### Settings
 
@@ -101,6 +102,10 @@ token_limit = 200000 # tokens of all the judges per run
 tool = "claude-code" # the one of the agent by default
 file = "diagnosis/diagnosis.md"
 model = "claude-opus-5-6" # frontier for harness analysis
+
+[publish] # only used by ./hwb publish
+repository = "https://github.com/chabrioche/harness-for-mistral-5.git" # where the harness goes once it is tested
+check = "python3 -m unittest discover -s tests/repository" # run there before anything is pushed
 ```
 
 `tool` chooses what runs the agent. The judge and the diagnosis use the same one, unless `[judge]` or
@@ -490,6 +495,25 @@ like the [skill cards](https://docs.nvidia.com/skills/skill-cards.md) of NVIDIA.
 
 `--from` takes a finished campaign, by default the latest, and runs nothing. A campaign that was stopped
 gives no card: it must be finished first.
+
+### Publishing the harness
+
+The harness is improved and tested here, then published in a repository of its own, from which other projects install
+it. `./hwb publish` prepares this step, and never pushes:
+
+1. It refuses a harness with changes that are not committed, or with a secret.
+2. It clones the `repository` of `[publish]` in `outputs/publish/`.
+3. It replaces there what `inputs/harness/` contains: each file or folder at its root, such as `AGENTS.md` or `skills/`.
+   Everything else, such as the README or a plugin, belongs to the published repository and is left alone.
+4. It commits the result on a branch, `harness-<commit>`, and shows the changed files.
+5. It runs `check` there, if there is one. When it fails, the version must not be published.
+
+The user then reads the changes, pushes the branch and opens a pull request.
+
+- **The harness is changed here only.** When a file of the published repository has a content that it never had here,
+  the command stops and names it. It does not notice a file that was deleted there, or put back to an older version:
+  the changes that it shows do.
+- It does not know whether this version of the harness was tested: this stays with the user.
 
 ### Without the harness
 

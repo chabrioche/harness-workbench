@@ -1,6 +1,6 @@
 ---
 name: run-harness-workbench
-description: Runs Harness Workbench (./hwb) for the user, from the installation of a harness to the report. Use it when the user wants to test, evaluate, compare or improve agents, skills or a harness, or to build a whole harness from a spec, asks whether a harness is safe, what it brings, what a run costs or what a result means, wants a card to share, or when an hwb command fails. To create or change one agent or one skill, use agentic-test-driven-development instead.
+description: Runs Harness Workbench (./hwb) for the user, from the installation of a harness to the report. Use it when the user wants to test, evaluate, compare or improve agents, skills or a harness, or to build a whole harness from a spec, asks whether a harness is safe, what it brings, what a run costs or what a result means, wants a card to share or to publish the harness, or when an hwb command fails. To create or change one agent or one skill, use agentic-test-driven-development instead.
 ---
 
 # Use Harness Workbench
@@ -27,9 +27,11 @@ The user talks to you, and you run the commands. Four rules hold all the time:
 | `./hwb compare --without-skill <skill>` | Shows what this skill changes | No |
 | `./hwb card` | Runs the scenarios, then writes a one-page card to share with the harness | Yes, like `run` |
 | `./hwb card --from` | Writes this card from a finished campaign | No |
+| `./hwb publish` | Prepares the harness for its own repository, without pushing | No |
 
 Run them from the root of the repository. `--help` lists the options. When one fails and its message is not enough,
 read [what to do](references/failures.md). For the card, read [how to write it](references/card.md).
+Before you publish the harness, read [these steps](references/publish.md): other projects can receive it at once.
 
 With Claude Code, real runs start from a session in the terminal of the user. They cannot start from a
 session controlled remotely, from a phone or the web for example: the run then stops before it spends
