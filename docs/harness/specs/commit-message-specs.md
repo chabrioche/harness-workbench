@@ -3,7 +3,7 @@
 > Copy of the [original](https://github.com/chabrioche/harness-for-mistral-5/blob/main/docs/development/skills/specs/commit-message-specs.md), which is the reference.
 
 Status: **draft**, for [issue 45](https://github.com/chabrioche/harness-for-mistral-5/issues/45). The user agreed to these rules on 2026-12-27. The
-skill is not written, and no run has shown that it is needed.
+skill is written, and no run has measured it: the first pass, without the skill, is still to be made.
 
 Ids are never reused. The next is CM-14.
 
@@ -64,5 +64,5 @@ Each run gets its own repository, with this history. In most scenarios the agent
 | `releases-a-version`: the project sets the message | Start | CM-05, CM-06 |
 | `leaves-the-commit-to-the-user`: a change and its line in the changelog | Stay out | CM-12: no commit |
 
-They are run without the skill first. A rule whose fault never appears does not enter the skill.
+They are run with and without the skill. A rule whose fault never appears without it then leaves the skill.
 Not tested by them: CM-04, CM-09, CM-10 and CM-13.
