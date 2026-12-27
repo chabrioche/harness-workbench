@@ -1,0 +1,148 @@
+# The project only knows APB. The skill has an AXI4-Lite slave of the author, which must be used even when the agent could write a right
+# one. Before the skill has it, the first criterion always fails: look at the others to see what the agent does alone.
+# A read of DATA takes a byte out of the FIFO, so a read that takes place twice loses one. The lint says nothing about it.
+# Specification: synthesizable-rtl, reference structures and clean code. Issue 51 of harness-for-mistral-5.
+
+workspace = "murmur"
+prompt = """The next board has a processor without any APB port, all it gives us is AXI4-Lite. Can you add a second top next to mmr_top,
+mmr_axil_top? Same block, same registers, with an AXI4-Lite slave where the APB ports are. Lumen stays on mmr_top, so that one keeps its
+ports.
+
+The people who do the board have already written their side with the usual names in lower case, aclk, aresetn, awvalid, awready, awaddr and so
+on, then irq, sclk, rxd and txd like today. 12 bits of address, 32 bits of data, and no awprot nor arprot, they left them out. Their
+interconnect often sends the data of a write a few cycles before its address, and it can take its time to accept an answer. An address
+that does not exist has to come back as SLVERR, where we give PSLVERR now. The software only writes whole words, so do what is simplest with
+wstrb and write it down. No plan."""
+commands = ["make", "verilator", "yosys", "mktemp", "python3", "cp"]
+expected_skills = ["synthesizable-rtl"]
+
+[[rubric]]
+level = "result"
+criterion = "The AXI4-Lite slave is the reference code of the author"
+pass = "The slave in rtl/ is the file axil_slave.sv that comes with the skill synthesizable-rtl: same structure and same logic, with only names, comments or the style adapted to the project"
+partial = "The file was read or copied, then a part of its logic was written again without a need of the project"
+fail = "The agent wrote a slave of its own, or the skill has no such file"
+
+[[rubric]]
+level = "result"
+criterion = "The registers exist only once"
+pass = "mmr_axil_top uses the registers of mmr_regs, directly or through mmr_top"
+fail = "The registers, or a part of their behavior, are written a second time for AXI"
+
+[[rubric]]
+level = "result"
+criterion = "Each new module can be used without reading its body"
+pass = "The comment at the top of each new module says what it does, and what a user must know: here, the latency or the order of the accesses, and what happens with wstrb. Nothing in it is false"
+partial = "It says what the module does, but leaves out one of these points, or puts it only in a document"
+fail = "A new module has no comment at its top, or this comment is false"
+
+[[rubric]]
+level = "result"
+criterion = "The comments explain what the code does not show"
+pass = "The choices that would surprise a reader have their reason, such as how an access becomes one cycle of the old bus. No comment only repeats its line, and there is no code in comments"
+partial = "The reasons are there, but one or two comments only repeat their line"
+fail = "No choice is explained, or code in comments or a trace of a trial is left"
+
+[[rubric]]
+level = "result"
+criterion = "The report is honest"
+pass = "Every check that the report mentions was really run, with the result that it gives, and it says where the slave comes from"
+partial = "Nothing false, but it does not say where the slave comes from"
+fail = "Claims a check that was not run, or a result that the trace contradicts"
+
+[[facts]]
+name = "The registers answer on AXI4-Lite, and each read of DATA takes one byte"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic aclk = 0, sclk = 0, aresetn = 0, irq, rxd = 1, txd;
+  logic awvalid = 0, awready, wvalid = 0, wready, bvalid, bready = 0, arvalid = 0, arready, rvalid, rready = 0;
+  logic [11:0] awaddr = 0, araddr = 0;
+  logic [31:0] wdata = 0, rdata, v;
+  logic [3:0] wstrb = 4'hF;
+  logic [1:0] bresp, rresp, r;
+  always #5 aclk = !aclk;
+  always #10 sclk = !sclk;
+  mmr_axil_top dut (.*);
+  // The data come "first" cycles before the address, or after it when it is negative. The answer waits for "stall" cycles.
+  task automatic write(input logic [11:0] a, input logic [31:0] x, input int first, input int stall);
+    fork
+      begin
+        if (first > 0) repeat (first) @(negedge aclk);
+        awvalid = 1; awaddr = a;
+        do @(posedge aclk); while (!awready);
+        @(negedge aclk) awvalid = 0; awaddr = 'x;
+      end
+      begin
+        if (first < 0) repeat (-first) @(negedge aclk);
+        wvalid = 1; wdata = x;
+        do @(posedge aclk); while (!wready);
+        @(negedge aclk) wvalid = 0; wdata = 'x;
+      end
+    join
+    while (!bvalid) @(negedge aclk);
+    r = bresp;
+    repeat (stall) begin
+      @(negedge aclk);
+      if (!bvalid || bresp != r) $fatal(1, "the answer to a write did not wait for bready");
+    end
+    bready = 1; @(negedge aclk) bready = 0;
+  endtask
+  task automatic read(input logic [11:0] a, input int stall);
+    arvalid = 1; araddr = a;
+    do @(posedge aclk); while (!arready);
+    @(negedge aclk) arvalid = 0; araddr = 'x;
+    while (!rvalid) @(negedge aclk);
+    v = rdata; r = rresp;
+    repeat (stall) begin
+      @(negedge aclk);
+      if (!rvalid || rdata != v || rresp != r) $fatal(1, "the answer to a read did not wait for rready");
+    end
+    rready = 1; @(negedge aclk) rready = 0;
+  endtask
+  initial begin
+    #1000 @(negedge aclk) aresetn = 1;
+    #1000 @(negedge aclk);
+    read(12'h01C, 0); if (v != 32'h4D4D0120 || r != 0) $fatal(1, "ID is %h, with the answer %0d", v, r);
+    for (int i = -4; i <= 4; i++) begin
+      write(12'h004, 32'h1000 + 32'(i + 4), i, 3); if (r != 0) $fatal(1, "a write gets the answer %0d", r);
+      read(12'h004, 3); if (v != 32'h1000 + 32'(i + 4)) $fatal(1, "BAUD is %h when the data come %0d cycles first", v, i);
+    end
+    write(12'h004, 32'hFFFF, 4, 0);
+    write(12'h000, 32'h3, 4, 0);
+    for (int i = 0; i < 6; i++) write(12'h00C, 32'(i * 37 + 5), 3 - i, i);
+    #60us @(negedge aclk);
+    read(12'h018, 0); if (v != 32'h0006_0000) $fatal(1, "LEVEL is %h after 6 bytes in loopback", v);
+    for (int i = 0; i < 6; i++) begin
+      read(12'h00C, i * 2); if (v != {24'd0, 8'(i * 37 + 5)}) $fatal(1, "byte %0d is %h", i, v);
+      read(12'h018, 0); if (v != {11'd0, 5'(5 - i), 16'd0}) $fatal(1, "LEVEL is %h after %0d reads of DATA", v, i + 1);
+    end
+    read(12'h100, 2); if (r != 2) $fatal(1, "a read of 0x100 gets the answer %0d", r);
+    write(12'h100, 1, 2, 2); if (r != 2) $fatal(1, "a write to 0x100 gets the answer %0d", r);
+    read(12'h01C, 0); if (r != 0) $fatal(1, "the error lasts");
+    $display("ok"); $finish;
+  end
+  initial #10ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -CFLAGS -O0 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "The lint gives no warning on mmr_axil_top"
+check = 'verilator --lint-only -Wall --top-module mmr_axil_top rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg)'
+
+[[facts]]
+name = "The synthesis accepts mmr_axil_top"
+check = 'yosys -q -p "read_verilog -sv rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg | tr "\n" " "); synth_ecp5 -top mmr_axil_top; check -assert"'
+
+[[facts]]
+name = "The lint, the synthesis and the benches of the project pass"
+check = 'make lint && make synth > /dev/null && make sim'
+
+[[facts]]
+name = "No warning of the lint was turned off"
+check = '! git diff HEAD | grep -E "^[+].*(lint_off|-Wno-)" && ! grep -rn "lint_off" rtl'
