@@ -1,11 +1,11 @@
 <h1><img alt="Harness Workbench" src="docs/images/banner.svg" width="100%"></h1>
 
-[![Tests](https://img.shields.io/github/actions/workflow/status/chabrioche/harness-workbench/tests.yml?branch=main&style=flat-square&labelColor=101a33&label=tests)](https://github.com/chabrioche/harness-workbench/actions/workflows/tests.yml?query=branch%3Amain)
-[![The agents run in OpenCode](https://img.shields.io/badge/agents_run_in-OpenCode-0b4fa8?style=flat-square&labelColor=101a33&logo=opencode&logoColor=white)](https://opencode.ai/docs)
-[![Claude Code judges the runs](https://img.shields.io/badge/judged_with-Claude_Code-0b4fa8?style=flat-square&labelColor=101a33&logo=claude&logoColor=white)](https://code.claude.com/docs)
-[![Needs Python 3.11 or later](https://img.shields.io/badge/needs-Python_3.11%2B-2468cc?style=flat-square&labelColor=101a33&logo=python&logoColor=white)](https://www.python.org/downloads/)
-![Runs on macOS and Linux](https://img.shields.io/badge/runs_on-macOS_%7C_Linux-2468cc?style=flat-square&labelColor=101a33)
-[![License: MIT](https://img.shields.io/badge/license-MIT-2468cc?style=flat-square&labelColor=101a33)](LICENSE)
+<a href="https://github.com/chabrioche/harness-workbench/actions/workflows/tests.yml?query=branch%3Amain"><img alt="Tests" src="https://github.com/chabrioche/harness-workbench/actions/workflows/tests.yml/badge.svg?branch=main" height="26"></a>
+<a href="https://opencode.ai/docs"><img alt="The agents run in OpenCode" src="docs/images/badges/agents-run-in.svg" height="26"></a>
+<a href="https://code.claude.com/docs"><img alt="Claude Code judges the runs" src="docs/images/badges/judged-with.svg" height="26"></a>
+<a href="https://www.python.org/downloads/"><img alt="Needs Python 3.11 or later" src="docs/images/badges/needs.svg" height="26"></a>
+<img alt="Runs on macOS and Linux" src="docs/images/badges/runs-on.svg" height="26">
+<a href="LICENSE"><img alt="License: MIT" src="docs/images/badges/license.svg" height="26"></a>
 
 A harness is the set of instructions, agents and skills that you give to a coding tool, such as Claude
 Code or OpenCode. With Harness Workbench, you build and test your own harness, with the models of your
