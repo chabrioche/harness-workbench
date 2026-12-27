@@ -37,22 +37,26 @@ module cdc_fifo #(
     $error("Depth must be a power of two, 2 or more");
   end
 
-  localparam int unsigned Aw = (Depth < 2) ? 1 : $clog2(Depth);
+  // At least 1, so that a refused Depth gives the message above, and not an error on a width.
+  localparam int unsigned AddrWidth = (Depth < 2) ? 1 : $clog2(Depth);
 
   // In Gray code, a pointer that is Depth words ahead differs only by its two upper bits.
-  localparam logic [Aw:0] FullMask = (Aw+1)'(3) << (Aw - 1);
+  localparam logic [AddrWidth:0] FullMask = (AddrWidth+1)'(3) << (AddrWidth - 1);
 
   logic [Width-1:0] mem [Depth];
-  // One more bit than the address, to tell full from empty.
-  logic [Aw:0]      wr_ptr, wr_ptr_next, wr_gray, wr_gray_rd;
-  logic [Aw:0]      rd_ptr, rd_ptr_next, rd_gray, rd_gray_wr;
   logic             write, read;
 
-  // Write side
+  // Each pointer exists in binary, to address the memory, and in Gray code, to cross to the other clock. They have one
+  // more bit than the address, to tell full from empty. _rd and _wr give the clock that a copy has reached.
+  logic [AddrWidth:0] wr_ptr, wr_ptr_next, wr_gray, wr_gray_rd;
+  logic [AddrWidth:0] rd_ptr, rd_ptr_next, rd_gray, rd_gray_wr;
+
+  // Write side. The copy of the read pointer is late: wr_ready can stay low for a little too long, but it is never high
+  // when there is no room.
 
   assign wr_ready    = (wr_gray != (rd_gray_wr ^ FullMask));
   assign write       = wr_valid && wr_ready;
-  assign wr_ptr_next = wr_ptr + (Aw+1)'(write);
+  assign wr_ptr_next = wr_ptr + (AddrWidth+1)'(write);
 
   always_ff @(posedge wr_clk or negedge wr_rst_n) begin
     if (!wr_rst_n) begin
@@ -64,14 +68,15 @@ module cdc_fifo #(
     end
   end
 
+  // No reset: a memory that has one cannot become block RAM.
   always_ff @(posedge wr_clk) begin
-    if (write) mem[wr_ptr[Aw-1:0]] <= wr_data;
+    if (write) mem[wr_ptr[AddrWidth-1:0]] <= wr_data;
   end
 
   // Read side: the next word goes to the output register as soon as there is room.
 
   assign read        = (rd_gray != wr_gray_rd) && (!rd_valid || rd_ready);
-  assign rd_ptr_next = rd_ptr + (Aw+1)'(read);
+  assign rd_ptr_next = rd_ptr + (AddrWidth+1)'(read);
 
   always_ff @(posedge rd_clk or negedge rd_rst_n) begin
     if (!rd_rst_n) begin
@@ -85,13 +90,14 @@ module cdc_fifo #(
     end
   end
 
+  // This register belongs to the block RAM, so it has no reset either. rd_valid says when to read it.
   always_ff @(posedge rd_clk) begin
-    if (read) rd_data <= mem[rd_ptr[Aw-1:0]];
+    if (read) rd_data <= mem[rd_ptr[AddrWidth-1:0]];
   end
 
-  // One synchronizer per bit is safe here only because one bit of a Gray code changes at a time.
+  // Crossing. One synchronizer per bit is safe here only because one bit of a Gray code changes at a time.
 
-  for (genvar i = 0; i <= Aw; i++) begin : g_sync
+  for (genvar i = 0; i <= AddrWidth; i++) begin : g_sync
     cdc_sync_bit #(.Stages(Stages)) u_wr (.clk(rd_clk), .rst_n(rd_rst_n), .d(wr_gray[i]), .q(wr_gray_rd[i]));
     cdc_sync_bit #(.Stages(Stages)) u_rd (.clk(wr_clk), .rst_n(wr_rst_n), .d(rd_gray[i]), .q(rd_gray_wr[i]));
   end

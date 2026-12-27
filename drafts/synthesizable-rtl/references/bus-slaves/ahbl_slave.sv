@@ -9,13 +9,14 @@
 // Bursts:  accepted, as each beat brings its own address. hburst is not needed.
 // Address: in bytes, little-endian. reg_addr is the one of the word, and reg_wstrb gives the bytes from hsize.
 // Errors:  reg_error, or an hsize wider than the bus, which never reaches the register port.
-// Not used: hprot and hmastlock.
+// Reset:   hresetn, asserted at any time and released on an edge of hclk. A transfer under way is dropped.
+// Left out: hprot and hmastlock. Check hprot here if the block has protected registers.
 module ahbl_slave #(
   parameter int unsigned AddrWidth = 12,  // 4 or more
   parameter int unsigned DataWidth = 32   // 32 or 64
 ) (
   input  logic                   hclk,
-  input  logic                   hresetn,  // released on an edge of hclk
+  input  logic                   hresetn,
 
   input  logic                   hsel,
   input  logic                   hready,
@@ -46,28 +47,56 @@ module ahbl_slave #(
   end
 
   localparam int unsigned Bytes   = DataWidth / 8;
-  localparam int unsigned Lsb     = $clog2(Bytes);
+  localparam int unsigned Lsb     = $clog2(Bytes);  // the bits of the address that are inside a word
   localparam logic [2:0]  MaxSize = 3'(Lsb);
   localparam logic [1:0]  NonSeq  = 2'b10;
   localparam logic [1:0]  Seq     = 2'b11;
 
-  // What the address phase gave, for the data phase that follows.
-  logic                   selected;  // the address phase is for this slave, and is not IDLE nor BUSY
+  // The data of a transfer come one phase after its address: what the address phase says is kept for the data phase.
+  logic                   selected;  // the address phase is a transfer for this slave
+  logic [Bytes-1:0]       size_strb;
   logic                   active;    // a transfer is in its data phase
   logic                   write, too_wide;
-  logic [Bytes-1:0]       strb, strb_next;
+  logic [Bytes-1:0]       strb;
   logic [AddrWidth-1:Lsb] word;
 
-  logic fails;   // first cycle of an error: hresp is high and hreadyout is low
+  // AHB gives an error in two cycles, so that the master can cancel the transfer that it has already announced.
+  logic fails;   // first cycle: hresp is high and hreadyout is low
   logic failed;  // second cycle: both are high
 
+  // Address phase
+
+  // The two other values of htrans, IDLE and BUSY, transfer nothing.
   assign selected = hsel && (htrans == NonSeq || htrans == Seq);
 
-  // One bit per byte of the transfer, then moved to its place in the word.
+  // One bit per byte of the transfer, at the bottom of the word.
   always_comb begin
-    for (int unsigned i = 0; i < Bytes; i++) strb_next[i] = (i < (32'd1 << hsize));
-    strb_next = strb_next << haddr[Lsb-1:0];
+    for (int unsigned i = 0; i < Bytes; i++) size_strb[i] = (i < (32'd1 << hsize));
   end
+
+  // hready, and not hreadyout: the address phase also ends when another slave finishes its transfer.
+  always_ff @(posedge hclk or negedge hresetn) begin
+    if (!hresetn) begin
+      active <= 1'b0;
+      failed <= 1'b0;
+    end else begin
+      failed <= fails;
+      if (hready)     active <= selected;
+      else if (fails) active <= 1'b0;  // the access is over: its second cycle must not start another one
+    end
+  end
+
+  // No reset: nobody reads them before active is high.
+  always_ff @(posedge hclk) begin
+    if (hready && selected) begin
+      write    <= hwrite;
+      word     <= haddr[AddrWidth-1:Lsb];
+      strb     <= size_strb << haddr[Lsb-1:0];
+      too_wide <= (hsize > MaxSize);
+    end
+  end
+
+  // Data phase
 
   assign reg_req   = active && !too_wide;
   assign reg_write = write;
@@ -79,25 +108,5 @@ module ahbl_slave #(
   assign hreadyout = !active || (reg_ready && !fails);
   assign hresp     = fails || failed;
   assign hrdata    = reg_rdata;
-
-  always_ff @(posedge hclk or negedge hresetn) begin
-    if (!hresetn) begin
-      active <= 1'b0;
-      failed <= 1'b0;
-    end else begin
-      failed <= fails;
-      if (hready)     active <= selected;
-      else if (fails) active <= 1'b0;
-    end
-  end
-
-  always_ff @(posedge hclk) begin
-    if (hready && selected) begin
-      write    <= hwrite;
-      word     <= haddr[AddrWidth-1:Lsb];
-      strb     <= strb_next;
-      too_wide <= (hsize > MaxSize);
-    end
-  end
 
 endmodule

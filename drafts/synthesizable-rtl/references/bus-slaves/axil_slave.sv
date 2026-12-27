@@ -10,13 +10,14 @@
 //          best, on a port that they share.
 // Address: in bytes. The bits inside a word are ignored.
 // Errors:  reg_error gives SLVERR, and OKAY otherwise.
-// Not used: awprot and arprot. Check them here if the block has protected registers.
+// Reset:   aresetn, asserted at any time and released on an edge of aclk. Transfers under way are dropped.
+// Left out: awprot and arprot. Check them here if the block has protected registers.
 module axil_slave #(
   parameter int unsigned AddrWidth = 12,  // 4 or more
   parameter int unsigned DataWidth = 32   // 32 or 64
 ) (
   input  logic                   aclk,
-  input  logic                   aresetn,  // released on an edge of aclk
+  input  logic                   aresetn,
 
   input  logic                   awvalid,
   output logic                   awready,
@@ -58,27 +59,28 @@ module axil_slave #(
   localparam logic [1:0]           Okay     = 2'b00;
   localparam logic [1:0]           SlvErr   = 2'b10;
 
-  // One place for each channel, so that no ready depends on a valid, nor on another channel.
+  // Each channel has a place for one transfer, which is ready as long as it is empty. No ready depends on a valid or on
+  // another channel, so the master can send the address and the data of a write in the order that it wants.
   logic                   aw_full, w_full, ar_full;
   logic [AddrWidth-1:0]   aw_addr, ar_addr;
   logic [DataWidth-1:0]   w_data;
   logic [DataWidth/8-1:0] w_strb;
 
-  // An access starts only when the place of its response is free, so that its request never has to be withdrawn.
-  logic write_waits, read_waits;
-  logic locked;        // the current access waits for reg_ready
-  logic locked_write;  // and it is a write
-  logic write_done, read_done;
+  logic       write_waits, read_waits;  // all that the access needs is there
+  logic       write_done, read_done;    // the access takes place in this cycle
+  logic       locked;                   // the access of the previous cycle still waits for reg_ready
+  logic       locked_write;             // and it is a write
+  logic [1:0] response;
 
-  assign awready = !aw_full;
-  assign wready  = !w_full;
-  assign arready = !ar_full;
+  // Choice of the access
 
+  // Without a free place for its response, an access does not start: once shown, reg_req can never be withdrawn.
   assign write_waits = aw_full && w_full && !bvalid;
   assign read_waits  = ar_full && !rvalid;
 
+  // A write goes first. Its response then takes the place for one cycle at least, so a read that waits comes next.
+  // Without locked, a write that arrives would take the port from a read that waits for reg_ready.
   assign reg_req   = write_waits || read_waits;
-  // A write goes first. Its response then takes its place for one cycle at least, so a read that waits comes next.
   assign reg_write = locked ? locked_write : write_waits;
   assign reg_addr  = (reg_write ? aw_addr : ar_addr) & ~ByteMask;
   assign reg_wdata = w_data;
@@ -86,47 +88,73 @@ module axil_slave #(
 
   assign write_done = reg_req && reg_ready && reg_write;
   assign read_done  = reg_req && reg_ready && !reg_write;
+  assign response   = reg_error ? SlvErr : Okay;
+
+  always_ff @(posedge aclk or negedge aresetn) begin
+    if (!aresetn) begin
+      locked       <= 1'b0;
+      locked_write <= 1'b0;
+    end else begin
+      locked       <= reg_req && !reg_ready;
+      locked_write <= reg_write;
+    end
+  end
+
+  // The registers of data below have no reset: nobody reads them before the full or the valid that goes with them.
+
+  // Writes
+
+  assign awready = !aw_full;
+  assign wready  = !w_full;
 
   always_ff @(posedge aclk or negedge aresetn) begin
     if (!aresetn) begin
       aw_full <= 1'b0;
       w_full  <= 1'b0;
-      ar_full <= 1'b0;
       bvalid  <= 1'b0;
-      rvalid  <= 1'b0;
-      locked  <= 1'b0;
     end else begin
       if (awvalid && awready) aw_full <= 1'b1;
       else if (write_done)    aw_full <= 1'b0;
 
-      if (wvalid && wready)   w_full <= 1'b1;
-      else if (write_done)    w_full <= 1'b0;
-
-      if (arvalid && arready) ar_full <= 1'b1;
-      else if (read_done)     ar_full <= 1'b0;
+      if (wvalid && wready) w_full <= 1'b1;
+      else if (write_done)  w_full <= 1'b0;
 
       if (write_done)  bvalid <= 1'b1;
       else if (bready) bvalid <= 1'b0;
-
-      if (read_done)   rvalid <= 1'b1;
-      else if (rready) rvalid <= 1'b0;
-
-      locked <= reg_req && !reg_ready;
     end
   end
 
   always_ff @(posedge aclk) begin
     if (awvalid && awready) aw_addr <= awaddr;
-    if (arvalid && arready) ar_addr <= araddr;
     if (wvalid && wready) begin
       w_data <= wdata;
       w_strb <= wstrb;
     end
-    locked_write <= reg_write;
-    if (write_done) bresp <= reg_error ? SlvErr : Okay;
+    if (write_done) bresp <= response;
+  end
+
+  // Reads
+
+  assign arready = !ar_full;
+
+  always_ff @(posedge aclk or negedge aresetn) begin
+    if (!aresetn) begin
+      ar_full <= 1'b0;
+      rvalid  <= 1'b0;
+    end else begin
+      if (arvalid && arready) ar_full <= 1'b1;
+      else if (read_done)     ar_full <= 1'b0;
+
+      if (read_done)   rvalid <= 1'b1;
+      else if (rready) rvalid <= 1'b0;
+    end
+  end
+
+  always_ff @(posedge aclk) begin
+    if (arvalid && arready) ar_addr <= araddr;
     if (read_done) begin
-      rresp <= reg_error ? SlvErr : Okay;
       rdata <= reg_rdata;
+      rresp <= response;
     end
   end
 

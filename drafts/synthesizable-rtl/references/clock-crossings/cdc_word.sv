@@ -44,6 +44,7 @@ module cdc_word #(
     else if (src_valid && src_ready) req <= !req;
   end
 
+  // No reset: dst_valid says when to read it.
   always_ff @(posedge src_clk) begin
     if (src_valid && src_ready) data <= src_data;
   end

@@ -7,7 +7,8 @@
 // Races:   when the block sets an event in the cycle where software clears it, it stays set: no event is lost.
 // Access:  in one cycle, reg_ready is always high. An unknown address gives an error and changes nothing. A write to
 //          status is ignored, without an error.
-// Reserved bits read as 0.
+// Reserved: these bits read as 0, whatever software writes.
+// Reset:   rst_n, released on an edge of clk. The values are in block_regs_pkg.
 // Clocks:  everything here is on the clock of the bus. From or to another clock, cross first.
 module block_regs (
   input  logic                                          clk,
@@ -34,11 +35,15 @@ module block_regs (
     $error("Each register of block_regs_pkg must be RegWidth bits wide");
   end
 
-  logic             write;
-  logic [Width-1:0] wmask;  // the bits of the bytes that are written
+  logic             write_ctrl, write_events;
+  logic [Width-1:0] wmask;    // the bits of the bytes that software writes
+  logic [Width-1:0] cleared;  // the events that software clears in this cycle
 
-  assign write     = reg_req && reg_write;
-  assign reg_ready = 1'b1;
+  // Access
+
+  assign reg_ready    = 1'b1;
+  assign write_ctrl   = reg_req && reg_write && (reg_addr == block_regs_pkg::CtrlAddr);
+  assign write_events = reg_req && reg_write && (reg_addr == block_regs_pkg::EventsAddr);
 
   always_comb begin
     for (int unsigned i = 0; i < Width; i++) wmask[i] = reg_wstrb[i/8];
@@ -55,6 +60,8 @@ module block_regs (
     endcase
   end
 
+  // ctrl: software writes it
+
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       ctrl            <= '0;
@@ -62,21 +69,21 @@ module block_regs (
       ctrl.mode       <= block_regs_pkg::CtrlModeReset;
       ctrl.irq_enable <= block_regs_pkg::CtrlIrqEnableReset;
       ctrl.enable     <= block_regs_pkg::CtrlEnableReset;
-    end else if (write && reg_addr == block_regs_pkg::CtrlAddr) begin
+    end else if (write_ctrl) begin
       ctrl          <= (ctrl & ~wmask) | (reg_wdata & wmask);
       ctrl.reserved <= '0;
     end
   end
 
+  // events: the block sets them, software clears them
+
+  assign cleared = write_events ? (reg_wdata & wmask) : '0;
+
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       events <= '0;
     end else begin
-      if (write && reg_addr == block_regs_pkg::EventsAddr) begin
-        events <= (events & ~(reg_wdata & wmask)) | events_set;
-      end else begin
-        events <= events | events_set;
-      end
+      events          <= (events & ~cleared) | events_set;  // events_set comes last, so that it wins
       events.reserved <= '0;
     end
   end

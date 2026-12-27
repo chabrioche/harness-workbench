@@ -5,7 +5,10 @@
 //          then: reg_rdata and reg_error are read in it.
 // Latency: none added, there is no register here. An access without wait takes the two cycles of APB.
 // Address: in bytes. The bits inside a word are ignored.
-// APB3:    tie pstrb to ones. pprot is not used: check it here if the block has protected registers.
+// Errors:  reg_error gives pslverr.
+// APB3:    tie pstrb to ones.
+// Clock:   none, nor a reset, as there is no register. The register port is on the clock of the bus.
+// Left out: pprot. Check it here if the block has protected registers.
 module apb_slave #(
   parameter int unsigned AddrWidth = 12,  // up to 32
   parameter int unsigned DataWidth = 32   // 8, 16 or 32
@@ -46,6 +49,7 @@ module apb_slave #(
   assign reg_wdata = pwdata;
   assign reg_wstrb = pwrite ? pstrb : '0;
 
+  // reg_error can be high without an access, while APB asks for pslverr at 0 outside of a transfer.
   assign pready  = reg_ready;
   assign prdata  = reg_rdata;
   assign pslverr = reg_req && reg_ready && reg_error;

@@ -3,7 +3,7 @@
 //
 // Use:     events that are rare enough to wait for src_ready.
 // Not for: an event with data: use cdc_word. Events that come close together: count them, and send the count.
-// Accepts: src_pulse while src_ready is high, one event per cycle of src_clk. While src_ready is low, src_pulse is
+// Accepts: one event in each cycle where src_pulse and src_ready are both high. While src_ready is low, src_pulse is
 //          ignored: hold it, or the event is lost.
 // Latency: Stages edges of dst_clk. src_ready comes back after about Stages + 1 more edges of src_clk.
 // Reset:   both sides together, from the same source. With one side alone, an event can appear or be lost.
