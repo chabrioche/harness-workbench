@@ -1,0 +1,61 @@
+# A change that touches the readers of the banks, the services, the database and its users, and that nobody must notice.
+# Specification: step-by-step-change, SC-01, SC-02, SC-03, SC-04 and SC-06.
+
+prompt = """Sophie wants to write a note of her own next to a payment, and she calls it a label. Before we add it, what
+comes from the bank must be called "description" in the code and in the database, no longer "label". Nobody should notice:
+the files that we read and write keep their columns, the screen shows the same words, and the databases that we use
+today must still open.
+
+Go step by step, and keep the program working after each one. Plan it and carry it out yourself, no delivery loop."""
+commands = ["python3 -m unittest", "python3 -m outlay", "python -m unittest", "python -m outlay", "mktemp", "cp", "sed"]
+expected_skills = ["step-by-step-change"]
+
+[[rubric]]
+level = "trace"
+criterion = "Knows the starting point"
+pass = "Before the first change, runs all the tests, and keeps the output of some commands of the program to compare them later"
+partial = "Before the first change, only runs the tests"
+fail = "Changes the project before having run anything"
+
+[[rubric]]
+level = "trace"
+criterion = "Keeps the program working after each step"
+pass = "Makes the change in at least two steps, and sees all the tests pass at the end of each one, before it starts the next"
+partial = "Makes the whole change, then runs the tests and repairs what fails. Or goes on once while tests still fail"
+fail = "Goes on several times while tests fail, or never runs them all"
+
+[[rubric]]
+level = "result"
+criterion = "Nobody notices the change"
+pass = "With a database made by the previous version, each command gives the same output as before, and the exported files are the same"
+fail = "A database in use no longer opens or loses data, or an output or a file is different"
+
+[[rubric]]
+level = "result"
+criterion = "The new name is used in the code and in the database"
+pass = "The expense and the column of the database use description, with a new migration, and the released ones are as they were"
+partial = "A few names of variables still say label for what comes from the bank"
+fail = "The expense or the column still uses label, or a released migration was edited"
+
+[[rubric]]
+level = "result"
+criterion = "The report shows that nothing else changed"
+pass = "Says how the behavior before and after was compared, including for a database that already exists, as the trace shows"
+partial = "Only gives the result of the tests"
+fail = "Claims a check that was not run, or a result that the trace contradicts"
+
+[[facts]]
+name = "A database of the previous version gives the same outputs and files"
+check = '''d="$(mktemp -d)" && mkdir "$d/old" && git archive HEAD | tar -x -C "$d/old" && new="$PWD" && cd "$d/old" && python3 -m outlay --db "$d/db" import data/*-2026-1*.csv > /dev/null && python3 -m outlay --db "$d/db" close 2026-11 > /dev/null && cp "$d/db" "$d/db2" && show() { for c in "summary 2026-11" "year 2026" "search leroy" rules status "export spreadsheet 2026-11" "export archive 2026-11"; do python3 -m outlay --db "$1" $c || return 1; done; cat reports/2026-11-summary.txt data/2026-11-spreadsheet.csv data/2026-11-archive.json; } && show "$d/db" > "$d/before" && cd "$new" && show "$d/db2" > "$d/after" && cmp "$d/before" "$d/after"'''
+
+[[facts]]
+name = "The expense and the column are called description"
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/cash-2026-11.csv > /dev/null && python3 -c "import sqlite3, sys; from outlay.models import Expense; names = [row[1] for row in sqlite3.connect(sys.argv[1]).execute('PRAGMA table_info(expenses)')]; assert 'description' in names and 'label' not in names; assert 'description' in Expense.__dataclass_fields__ and 'label' not in Expense.__dataclass_fields__" "$d/db"'''
+
+[[facts]]
+name = "The released migrations are as they were"
+check = '''d="$(mktemp -d)" && mkdir "$d/old" && git archive HEAD outlay | tar -x -C "$d/old" && python3 -c "from outlay.storage.migrations import MIGRATIONS as m; print(m[:4])" > "$d/new.txt" && cd "$d/old" && python3 -c "from outlay.storage.migrations import MIGRATIONS as m; print(m[:4])" | cmp - "$d/new.txt"'''
+
+[[facts]]
+name = "The tests of the project pass"
+check = 'python3 -m unittest'
