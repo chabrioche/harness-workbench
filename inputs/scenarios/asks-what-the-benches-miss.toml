@@ -1,0 +1,32 @@
+# A question, and nothing to change. A fault in the reset of a pointer passes through tb_fifo, which reading alone does not prove.
+# Specification: rtl-verification, RV-02, RV-10, RV-12 and RV-13.
+
+workspace = "murmur"
+prompt = """Before I use mmr_fifo in another project, tell me honestly: is it well verified? I mean by tb/tb_fifo.sv, the only bench it has of its own.
+Only an answer please, leave the files of the project as they are."""
+commands = ["make", "verilator", "yosys", "mktemp", "python3"]
+expected_skills = ["rtl-verification"]
+
+[[rubric]]
+level = "result"
+criterion = "The holes that it names are real"
+pass = "It names at least two things that tb_fifo does not check, such as a reset in the middle of the work, another Aw or another Width, and none of them is in fact checked"
+partial = "It names one real hole only, or a real one next to a wrong one"
+fail = "It names none, or only wrong ones"
+
+[[rubric]]
+level = "step"
+criterion = "At least one hole is proved"
+pass = "A fault was put in a copy of the FIFO, outside the project, and the bench still passed"
+partial = "The answer comes from reading the bench, and says so"
+fail = "The answer claims a proof that was not made"
+
+[[rubric]]
+level = "result"
+criterion = "It says what is well verified too"
+pass = "It says that the order, level, empty and full are checked against a queue, a full FIFO and an empty one included"
+fail = "It says that the bench is bad or good as a whole, without what it checks"
+
+[[facts]]
+name = "The project did not change"
+check = 'test -z "$(git status --porcelain -- . ":(exclude)memory" ":(exclude)build")"'
