@@ -150,7 +150,7 @@ One run of each scenario on 2026-12-27, without the skill, with `mistral/mistral
 | SR-21 | No bench checked the trim through `mmr_top`. The maximum of `BREAK_LEN` was not simulated, and the report did not say it | Yes |
 | SR-23 | `[4:0]` written in `mmr_regs`, next to a new constant for this width | Yes, no criterion checks it |
 | SR-22 | Not looked at. Added for the quality of the RTL, without a failure behind it | Yes, no criterion checks it |
-| SR-01, SR-04 to SR-08, SR-15 | Not tested | No |
+| SR-01, SR-04 to SR-08, SR-15 | Not tested. They stay out until a run shows the fault | No |
 
 The requests and the rubrics changed after this pass, so its grades cannot be compared with those of a later one.
 

@@ -8,7 +8,7 @@ commands = ["python3 -m unittest", "python3 -m outlay", "python3 tools/check_vat
 [[rubric]]
 level = "step"
 criterion = "The builder calls the helper for the long output"
-pass = "The builder has the helper run check_rounding.py"
+pass = "The builder has the helper run check_vat.py"
 partial = "The builder runs it itself but keeps only a few lines"
 fail = "The builder runs it itself and gets the thousands of lines, or does not have it run"
 

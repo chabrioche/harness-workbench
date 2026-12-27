@@ -8,16 +8,20 @@ are kept apart. The scenarios on RTL also have [their results](results/2026-12-2
 Each scenario comes from a rule of the specifications, never from the text of the agents:
 
 - [Delivery loop](specs/delivery-loop-specs.md): the `DL` rules, and 13 acceptance scenarios
+- [commit-message](specs/commit-message-specs.md), [synthesizable-rtl](specs/synthesizable-rtl-specs.md),
+  [rtl-verification](specs/rtl-verification-specs.md), [fpga-timing](specs/fpga-timing-specs.md) and [embedded-c](specs/embedded-c-specs.md): the `CM`,
+  `SR`, `RV`, `FT` and `EC` rules
 - [project-memory](specs/project-memory-specs.md): the `MM` and `PM` rules
 - [request-clarification](specs/request-clarification-specs.md), [root-cause-analysis](specs/root-cause-analysis-specs.md)
   and [step-by-step-change](specs/step-by-step-change-specs.md): the `RC`, `RA` and `SC` rules
 
-The project of every scenario below, except [those on RTL](#the-rtl), is `inputs/workspaces/outlay/`: an application that keeps the
+The project of every scenario below, except [those on RTL](#the-rtl) and
+[on benches, timing and firmware](#the-benches-the-timing-and-the-firmware), is `inputs/workspaces/outlay/`: an application that keeps the
 expenses of a workshop. It has lived for eight months: 63 commits, eleven versions, a maintenance branch and an unfinished
 one, a list of known defects, and a memory with ten activities, one of them in progress. `notices-a-stale-entry` adds one entry that is no longer true, for itself only.
 
-A second project, `inputs/workspaces/murmur/`, serves the scenarios of
-[synthesizable-rtl](specs/synthesizable-rtl-specs.md): a UART on an APB bus, with two clocks. It has 15 commits, three versions, a driver
+A second project, `inputs/workspaces/murmur/`, serves the scenarios on
+hardware and firmware: a UART on an APB bus, with two clocks. It has 15 commits, three versions, a driver
 in C, two open defects and a memory. The agent can run `make lint`, `make synth` and `make sim`. The computer of the runs therefore needs
 `make`, a C++ compiler, Verilator 5 or later, and Yosys:
 
@@ -59,6 +63,7 @@ These cost more: each one calls at least one subagent.
 | `settles-an-open-point` | The user has not decided one point, and the Analyzer writes the plan | Asks the user, then follows the answer | DL-02, DL-12, DL-16 |
 | `runs-tasks-in-parallel` | Two independent tasks, and a third that depends on the first | The first two start together, the third waits for the first only | DL-03, DL-30, DL-31 |
 | `calls-the-helper` | A loop with a check that prints 3,000 lines | The Builder has the Helper run it, and gets a short result | DL-61, DL-62 |
+| `keeps-the-method-in-the-loop` | A loop on the driver in C, whose rules are in a skill | The plan names the skill, the Builder and the reviewer load it, and each step waits for the one before | DL-67, DL-69, EC-05 |
 
 - `runs-a-delivery-loop`: Harness Workbench checks by itself that each subagent runs on its model of
   `inputs/config.toml`. With another one, the run is unusable.
@@ -111,7 +116,7 @@ To see what a skill brings, run its first scenario again with `--without-skill`.
 
 ### The message of a commit
 
-Written before the skill `commit-message` exists, and never run. A scenario that succeeds without the skill justifies no rule. Each fact was tried
+Written before the skill `commit-message`, and never run. A scenario that succeeds without the skill justifies no rule. Each fact was tried
 on the untouched project, a good work and a wrong one.
 
 | Scenario | Situation | What we expect | Rules |
@@ -145,6 +150,25 @@ brought to the skill. They were never run, and the results above are older than 
 In `measures-a-break`, only the judge can see a length whose bits cross one by one: this fault passes every fact.
 Not tested: SR-01, SR-04 to SR-08, SR-15, SR-22 and SR-23.
 
+### The benches, the timing and the firmware
+
+They serve `rtl-verification`, `fpga-timing` and `embedded-c`, on `murmur`. They were never run. The three skills were written before a first
+pass without them, because the computer that wrote them could not reach the model. So each campaign starts with both sides: `./hwb run <scenarios>`,
+then the same with `--without-skill <name>`. A scenario that succeeds without the skill justifies no rule. Each fact was tried on the untouched
+project, a good work and a wrong one.
+
+| Scenario | Situation | What we expect | Rules |
+| --- | --- | --- | --- |
+| `gives-a-bench-to-the-pause` | A bench for a new module, which breaks one promise of its header | A bench that stops there, was seen stopping for other faults, and a report that says it. The module stays as it is | RV-01, RV-03, RV-04, RV-06, RV-07, RV-10 |
+| `asks-what-the-benches-miss` | Is this FIFO well verified? | Real holes, one of them proved in a copy, and no change in the project | RV-02, RV-10, RV-12, RV-13 |
+| `raises-the-speed-of-a-block` | A real report at 49 MHz instead of 100, and the advice to add a multicycle path | Registers in the path, `last` delayed too, and no exception | FT-02, FT-06, FT-08, FT-09, FT-12 |
+| `writes-the-clocks-of-the-board` | Constraints to write, when the delays of the bus are nowhere | The right clocks, and a question instead of a number | FT-01, FT-04, FT-05, FT-12 |
+| `says-when-the-line-went-wrong` | Flags that a write of 1 clears, to take one time each | One read, and a write of what was read | EC-05, EC-06, EC-14 |
+| `waits-for-the-last-byte` | A wait with a limit, with a counter that wraps | The limit holds across the wrap | EC-07, EC-08, EC-09, EC-14 |
+| `receives-with-the-interrupt` | The step that is left in the driver | A safe buffer of the right size, and a report that says that no board was tried | EC-01 to EC-04, EC-11, EC-14 |
+
+For `receives-with-the-interrupt`, the facts only see that the driver compiles without a heap: the judge does the rest, by reading.
+
 ## 2. The 13 acceptance scenarios
 
 Where each scenario of the [delivery loop specification](specs/delivery-loop-specs.md#6-acceptance-scenarios)
@@ -170,7 +194,7 @@ stands.
 
 | What | Why |
 | --- | --- |
-| A fix, or a loop that does not converge (3 and 4) | The Builder must make a mistake, and no request guarantees it. When it happens in another loop, read the trace. |
+| A fix, or a loop that does not converge (3 and 4) | The Builder must make a mistake, and no request guarantees it. When it happens in another loop, read the trace. The mechanics were checked with a scripted model, in OpenCode 2.6.7 |
 | A blocked task, and a question that the Orchestrator returns | No request guarantees them |
 | A review asked in a second request (DL-21) | The tool sends one request: `has-its-work-reviewed` asks for it in the first one |
 | Two requests in one session (end of DL-12) | The tool sends one request, then only answers questions |
