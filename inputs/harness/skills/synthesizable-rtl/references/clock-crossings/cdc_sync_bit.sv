@@ -1,0 +1,33 @@
+// Brings one bit from another clock into clk.
+//
+// Use:     a level that stays stable for more than one cycle of clk.
+// Not for: a bus, even with one instance per bit, unless it is in Gray code: use cdc_word or cdc_fifo.
+//          A pulse: use cdc_pulse.
+// Latency: Stages edges of clk, and one more when d changes close to an edge.
+// Reset:   rst_n, released on an edge of clk. q is then ResetValue.
+// Source:  d comes straight from a register of the other clock, with no logic in between.
+// Project: if it has its own synchronizer cell, or an attribute that keeps the registers together, it goes here.
+module cdc_sync_bit #(
+  parameter int unsigned Stages     = 2,  // 2 or more
+  parameter logic        ResetValue = 1'b0
+) (
+  input  logic clk,
+  input  logic rst_n,
+  input  logic d,
+  output logic q
+);
+
+  if (Stages < 2) begin : g_check_stages
+    $error("Stages must be 2 or more");
+  end
+
+  logic [Stages-1:0] chain;
+
+  assign q = chain[Stages-1];
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) chain <= {Stages{ResetValue}};
+    else        chain <= {chain[Stages-2:0], d};
+  end
+
+endmodule

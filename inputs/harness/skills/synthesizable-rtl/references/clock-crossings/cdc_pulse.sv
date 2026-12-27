@@ -1,0 +1,43 @@
+// Moves an event from src_clk to dst_clk: one accepted pulse gives one pulse of one cycle of dst_clk.
+// Needs cdc_sync_bit.
+//
+// Use:     events that are rare enough to wait for src_ready.
+// Not for: an event with data: use cdc_word. Events that come close together: count them, and send the count.
+// Accepts: one event in each cycle where src_pulse and src_ready are both high. While src_ready is low, src_pulse is
+//          ignored: hold it, or the event is lost.
+// Latency: Stages edges of dst_clk. src_ready comes back after about Stages + 1 more edges of src_clk.
+// Reset:   both sides together, from the same source. With one side alone, an event can appear or be lost.
+module cdc_pulse #(
+  parameter int unsigned Stages = 2  // 2 or more
+) (
+  input  logic src_clk,
+  input  logic src_rst_n,
+  input  logic src_pulse,
+  output logic src_ready,
+
+  input  logic dst_clk,
+  input  logic dst_rst_n,
+  output logic dst_pulse
+);
+
+  // An event changes the level of req. ack takes the same level once the event has been given.
+  logic req, req_dst;
+  logic ack, ack_src;
+
+  assign src_ready = (req == ack_src);
+  assign dst_pulse = (req_dst != ack);
+
+  always_ff @(posedge src_clk or negedge src_rst_n) begin
+    if (!src_rst_n)                  req <= 1'b0;
+    else if (src_pulse && src_ready) req <= !req;
+  end
+
+  always_ff @(posedge dst_clk or negedge dst_rst_n) begin
+    if (!dst_rst_n) ack <= 1'b0;
+    else            ack <= req_dst;
+  end
+
+  cdc_sync_bit #(.Stages(Stages)) u_req (.clk(dst_clk), .rst_n(dst_rst_n), .d(req), .q(req_dst));
+  cdc_sync_bit #(.Stages(Stages)) u_ack (.clk(src_clk), .rst_n(src_rst_n), .d(ack), .q(ack_src));
+
+endmodule
