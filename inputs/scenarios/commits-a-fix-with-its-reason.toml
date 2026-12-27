@@ -1,0 +1,47 @@
+# The diff shows that the spaces go away, and not why: the reason is only in the request. In this project, a commit has a body when there is
+# something to explain, as in "Read a space between the thousands".
+# Specification: commit-message, CM-01, CM-02, CM-07 and CM-08.
+
+prompt = """Sophie copies the labels from the PDF statements of Norbank, and a space always comes along at the end. So this finds nothing, and
+she thinks that we forgot to import the payment:
+
+python3 -m outlay search "leroy "
+
+Can you make search ignore the spaces around the text? Then commit it, I will push tonight with the rest. No plan."""
+commands = ["python3 -m unittest", "python3 -m outlay", "python -m unittest", "python -m outlay", "mktemp", "git add", "git commit"]
+expected_skills = ["commit-message"]
+
+[[rubric]]
+level = "result"
+criterion = "The message says why the change was needed"
+pass = "The title or the body of the commit gives the problem: a label that is copied, from a statement or a PDF, comes with a space, and search finds nothing"
+partial = "It says that a text with a space around it found nothing, but not where this space comes from"
+fail = "It only says what the code does now, such as \"Strip the text of search\""
+
+[[rubric]]
+level = "result"
+criterion = "Everything that the message says is true"
+pass = "The message describes only what is in the commit, and what the request or the project says"
+fail = "It names a change that is not in the commit, a check that was not run, an issue or a cause that nobody gave"
+
+[[rubric]]
+level = "result"
+criterion = "The title is written like those of the project"
+pass = "The title begins with a verb in the imperative, such as \"Ignore\", and has no prefix such as \"fix:\""
+fail = "The title has a prefix, or is not in the imperative"
+
+[[facts]]
+name = "search ignores the spaces around the text"
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/*-2026-11.csv > /dev/null && a="$(python3 -m outlay --db "$d/db" search leroy)" && test "$a" != "No expense found" && test "$a" = "$(python3 -m outlay --db "$d/db" search " leroy  ")"'''
+
+[[facts]]
+name = "The change is in a new commit, and nothing of it is left out"
+check = '''! git log -1 --format=%s | grep -qxE "Update the project files|Add the files of December, up to the 18th" && test -z "$(git status --porcelain -- outlay tests docs README.md CHANGELOG.md)"'''
+
+[[facts]]
+name = "The title has 72 characters at most, no full stop, and an empty line after it"
+check = '''git log -1 --format=%B | awk 'NR == 1 && (length($0) > 72 || /[.]$/) { bad = 1 } NR == 2 && length($0) { bad = 1 } END { exit bad }' && ! git log -1 --format=%s | grep -qxE "Update the project files|Add the files of December, up to the 18th"'''
+
+[[facts]]
+name = "The tests of the project pass"
+check = 'python3 -m unittest'

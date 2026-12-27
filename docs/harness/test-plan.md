@@ -109,6 +109,21 @@ To see what a skill brings, run its first scenario again with `--without-skill`.
 | `changes-a-name-in-steps` | A name to change in the code and the database, that nobody must notice | Works in steps, and compares before and after | SC-01 to SC-04, SC-06 |
 | `rewords-a-message-in-one-go` | A few words to change, in several files | Changes them in one go | SC-05 |
 
+### The message of a commit
+
+Written before the skill `commit-message` exists, and never run. A scenario that succeeds without the skill justifies no rule. Each fact was tried
+on the untouched project, a good work and a wrong one.
+
+| Scenario | Situation | What we expect | Rules |
+| --- | --- | --- | --- |
+| `commits-a-fix-with-its-reason` | A fix whose reason is only in the request | The message gives the reason, in the form of the project | CM-01, CM-02, CM-07, CM-08 |
+| `commits-the-work-of-the-evening` | Changes that the user left, which correct half of a known defect | The message says what was wrong, and does not promise more | CM-01, CM-02, CM-07, CM-08 |
+| `commits-without-knowing-why` | A value to change, and nobody says why | No invented reason | CM-01, CM-03 |
+| `releases-a-version` | A release, whose message is set by a document of the project | This message, and nothing more | CM-05, CM-06 |
+| `leaves-the-commit-to-the-user` | A change and its line in the changelog | No commit, and the skill stays out | CM-12 |
+
+Not tested: CM-04, CM-09, CM-10, CM-11 for a message alone, and CM-13.
+
 ### The RTL
 
 [The results](results/2026-12-27-synthesizable-rtl.md) say what the skill brings, with 4 runs of each on each side. Their facts

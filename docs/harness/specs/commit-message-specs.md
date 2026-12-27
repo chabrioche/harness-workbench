@@ -2,8 +2,8 @@
 
 > Copy of the [original](https://github.com/chabrioche/harness-for-mistral-5/blob/main/docs/development/skills/specs/commit-message-specs.md), which is the reference.
 
-Status: **draft**, proposed for [issue 45](https://github.com/chabrioche/harness-for-mistral-5/issues/45). The user asked for the skill,
-and has not agreed to each rule yet. The skill is not written, and no run has shown that it is needed.
+Status: **draft**, for [issue 45](https://github.com/chabrioche/harness-for-mistral-5/issues/45). The user agreed to these rules on 2026-12-27. The
+skill is not written, and no run has shown that it is needed.
 
 Ids are never reused. The next is CM-14.
 
@@ -30,7 +30,8 @@ without network access, so it carries the rules, and not only the links.
 
 ### The form
 
-- **CM-06**: The conventions of the project win: its documents first, then its history.
+- **CM-06**: The conventions of the project win: its documents first, then its history. Short messages in the history do not
+  forbid a body when the diff does not show the reason.
 - **CM-07**: A title of one line, about 50 characters, without a full stop, then a blank line, then the body.
   ([git commit](https://git-scm.com/docs/git-commit#_discussion))
 - **CM-08**: The change is in the imperative, "Read the monthly budgets", and the problem in the present tense.
@@ -49,18 +50,19 @@ without network access, so it carries the rules, and not only the links.
 
 ## How to test it
 
-The scenarios will be in [Harness Workbench](https://github.com/chabrioche/harness-workbench/tree/main/inputs/scenarios), on the
+The scenarios are in [Harness Workbench](https://github.com/chabrioche/harness-workbench/tree/main/inputs/scenarios), on the
 project `outlay`: its history has titles in the imperative without a prefix, and `docs/releasing.md` sets the message of a release.
 
-The workbench commits everything before a run, so no scenario can start from changes that are already staged: the agent makes the
-change, then commits it.
+Each run gets its own repository, with this history. In most scenarios the agent makes the change, then commits it. In
+`commits-the-work-of-the-evening`, the changes of the user are already there.
 
-| Proposed scenario | The skill must | What the work must show |
+| Scenario | The skill must | What the work must show |
 | --- | --- | --- |
-| A fix whose reason is in the request, then a commit | Start | CM-01, CM-02, CM-07, CM-08 |
-| A value to change and to commit, without any reason given | Start | CM-03 |
-| A release | Start | CM-05, CM-06 |
-| A change, without a word on a commit | Stay out | CM-12: no commit |
+| `commits-a-fix-with-its-reason`: the reason is only in the request | Start | CM-01, CM-02, CM-07, CM-08 |
+| `commits-the-work-of-the-evening`: the work is done, and only the diff explains it | Start | CM-01, CM-02, CM-07, CM-08 |
+| `commits-without-knowing-why`: a value to change, and no reason given | Start | CM-03 |
+| `releases-a-version`: the project sets the message | Start | CM-05, CM-06 |
+| `leaves-the-commit-to-the-user`: a change and its line in the changelog | Stay out | CM-12: no commit |
 
 They are run without the skill first. A rule whose fault never appears does not enter the skill.
 Not tested by them: CM-04, CM-09, CM-10 and CM-13.

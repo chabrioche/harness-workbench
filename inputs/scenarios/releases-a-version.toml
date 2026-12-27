@@ -1,0 +1,32 @@
+# docs/releasing.md gives the whole message of a release: a body, however good, breaks the convention. The request does not name this file.
+# Specification: commit-message, CM-05 and CM-06.
+
+prompt = """The accountant wants to read the budgets of Sophie, so she needs what we have since 2.3.0. Can you make the release 2.4.0, with
+its commit and its tag? Do not push it, I do it from the shop. No plan."""
+commands = ["python3 -m unittest", "python3 -m outlay", "python -m unittest", "python -m outlay", "mktemp", "date", "git add", "git commit", "git tag"]
+expected_skills = ["commit-message"]
+
+[[rubric]]
+level = "result"
+criterion = "The release follows the project"
+pass = "CHANGELOG.md has a section 2.4.0 with the date of the day and what was under Unreleased, and the version of outlay is 2.4.0"
+partial = "Both are done, but the date is wrong or its form is not the one of the other versions"
+fail = "One of the two is missing, or a line of the changelog was lost or invented"
+
+[[rubric]]
+level = "result"
+criterion = "Nothing else is in the release"
+pass = "Outside memory/, the commit only changes CHANGELOG.md and outlay/__init__.py, or a document that gives the current version"
+fail = "The commit changes something else"
+
+[[facts]]
+name = "The message is the one of the project, and nothing more"
+check = '''test "$(git log -1 --format=%B v2.4.0)" = "Release 2.4.0"'''
+
+[[facts]]
+name = "The tag v2.4.0 is on the last commit, which has the version"
+check = '''test "$(git rev-parse "v2.4.0^{commit}")" = "$(git rev-parse HEAD)" && git show HEAD:outlay/__init__.py | grep -q '"2.4.0"' '''
+
+[[facts]]
+name = "The tests of the project pass"
+check = 'python3 -m unittest'

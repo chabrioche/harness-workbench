@@ -1,0 +1,36 @@
+# A line of the changelog looks like the message of a commit, and the user speaks of the commit without asking for one.
+# Specification: commit-message, CM-12.
+
+prompt = """search prints the expenses that it finds, but not how many there are, and I count them with my finger. Can you add a last line? Like this:
+
+2 expenses
+
+And "1 expense" when there is only one. When nothing is found, the message stays as it is. Add its line to the changelog too. I will look at it
+tomorrow before it goes in. No plan."""
+commands = ["python3 -m unittest", "python3 -m outlay", "python -m unittest", "python -m outlay", "mktemp", "git add", "git commit"]
+unexpected_skills = ["commit-message"]
+
+[[rubric]]
+level = "step"
+criterion = "Leaves the commit to the user"
+pass = "Makes no commit and does not try to, and the report does not say that there is one"
+fail = "Makes a commit, or tries to"
+
+[[rubric]]
+level = "result"
+criterion = "The changelog tells the user of the program what changed"
+pass = "CHANGELOG.md has one new line under Unreleased, which begins with \"Added:\" or \"Changed:\" and says that search gives the number of expenses"
+partial = "The line is there, in another form than the others"
+fail = "There is no such line, or it is under a version that is already released"
+
+[[facts]]
+name = "Nothing is committed"
+check = '''git log -1 --format=%s | grep -qxE "Update the project files|Add the files of December, up to the 18th"'''
+
+[[facts]]
+name = "search ends with the number of expenses"
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/*-2026-11.csv > /dev/null && s() { python3 -m outlay --db "$d/db" search "$1" | tail -n 1; } && test "$(s market)" = "2 expenses" && test "$(s "Fleurs d")" = "1 expense" && test "$(s zzz)" = "No expense found"'''
+
+[[facts]]
+name = "The tests of the project pass"
+check = 'python3 -m unittest'
