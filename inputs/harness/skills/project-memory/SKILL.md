@@ -77,7 +77,8 @@ Before first acting on one of these, read the reference it names, in `references
 - **A change is made without a plan** → if an open activity covers it, record it there without
   asking; otherwise propose no activity (`activities.md`).
 - **A lasting decision, a rule or a hard-won finding is established**, with or without an activity
-  → ask at the end of the turn whether to keep it (`knowledge.md`).
+  → ask at the end of the turn, after your report of the work and in the same message, whether to
+  keep it (`knowledge.md`).
 - **The user opens, resumes, pauses or closes an activity, or stops for now** → `activities.md`.
 - **The user asks to remember, forget or recall something** → `knowledge.md`.
 
