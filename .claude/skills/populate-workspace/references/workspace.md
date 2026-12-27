@@ -1,7 +1,8 @@
 # How to prepare a workspace
 
 `inputs/workspace/` is the fictional project in which the agent works. All the scenarios share it,
-and each run gets a fresh copy.
+except those that name another project of `inputs/workspaces/`. Each run gets a fresh copy. The agent sees the name of this folder,
+so give it the name of the program.
 
 ## The rules
 
@@ -14,7 +15,8 @@ and each run gets a fresh copy.
 - **Working.** Its tests pass before the agent starts. Otherwise, a failure says nothing.
 - **In an ordinary place.** The agent sees the path of the folder in which it works. Set `project_folder` in
   `inputs/config.toml`, with the name of the program, such as `~/Projects/outlay`.
-- **Self-contained.** No network, no account, no library to install.
+- **Self-contained.** No network, no account, no library to install. If the field needs its own programs, such as a simulator, use free
+  ones, and tell the user to install them before the runs: `check` does not look for them.
 - **Without secrets.** The trace and the judge see its content.
 - **Without instructions for agents.** `CLAUDE.md`, `AGENTS.md`, `.claude/` and `.opencode/` come from
   `inputs/harness/`.

@@ -302,6 +302,30 @@ class RunTest(unittest.TestCase):
         self.assertEqual((folder / "changes.diff").read_text(), "")
         self.assertFalse((self.clone / "inputs/workspace/notes").exists())
 
+    def test_a_scenario_can_have_another_project(self):
+        path = self.clone / "inputs/scenarios/answers-a-question.toml"
+        path.write_text('workspace = "tide"\n' + path.read_text())
+        self.assertIn("inputs/workspaces/tide/ is missing", self.command("check").stderr)
+        project = self.clone / "inputs/workspaces/tide"
+        project.mkdir(parents=True)
+        (project / "tide.sv").write_text("module tide;\nendmodule\n")
+        settings = self.clone / "inputs/config.toml"
+        place = self.base / "home/Projects"
+        settings.write_text(f'project_folder = "{place}/outlay"\n' + settings.read_text())
+        results, folder = self.run_one()
+        seen = self.seen(folder)
+        self.assertEqual(seen["cwd"], f"{place}/tide")
+        self.assertIn("tide.sv", seen["files"])
+        self.assertNotIn("expenses.py", seen["files"])
+        self.assertFalse(place.exists())
+        self.assertEqual(list(results["versions"]["workspaces"]), ["answers-a-question"])
+        # Another version of this project is another work.
+        (project / "tide.sv").write_text("module tide;\n\nendmodule\n")
+        self.run_one()
+        self.assertIn("the workspace of answers-a-question", self.command("compare").stdout)
+        (project / "CLAUDE.md").write_text("x")
+        self.assertIn("CLAUDE.md is in both workspaces/tide/ and harness/", self.command("check").stderr)
+
     def test_the_project_can_have_a_history(self):
         workspace, old = self.clone / "inputs/workspace", self.base / "old"
         shutil.copytree(workspace, old)

@@ -44,7 +44,8 @@ def of_runs(campaigns, scenario, prompt, versions):
                 old.get("baseline", False) != versions.get("baseline", False)) or (
                 old.get("without_skills", []) != versions.get("without_skills", [])):
             continue
-        unchanged = all(old[key] == versions[key] for key in ("harness", "workspace"))
+        used, now = (item.get("workspaces", {}).get(scenario, item["workspace"]) for item in (old, versions))
+        unchanged = old["harness"] == versions["harness"] and used == now
         (same if unchanged else other).extend(
             (run["tokens"], _judges(run, old, versions)) for run in _complete(data, scenario) if run["tokens"])
     return _cost(same) or _cost(other, changed=True)

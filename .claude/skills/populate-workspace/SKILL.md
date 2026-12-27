@@ -12,6 +12,9 @@ Read the [rules for a good project](references/workspace.md) first, and follow t
    the harness is still to be built, that folder is empty and the specification is all you need.
 2. **Ask, in one message,** what the agents usually work on, and what the user has already seen go
    wrong.
+   If the agents work in several fields that nobody would mix, such as an application and a circuit, make one project for each: a
+   piece of the second in the first would look like a test. Put it in `inputs/workspaces/<name>/`, and write
+   `workspace = "<name>"` in its scenarios.
 3. **Propose the project in a few lines** before you write it: its files, and which rule each part
    serves. Wait for the agreement of the user. Keep the project that is already there when it suits.
    If it must be replaced, name the scenarios that depend on it, and delete it only after a yes.

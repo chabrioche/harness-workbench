@@ -52,6 +52,13 @@ class ScenarioTest(unittest.TestCase):
         self.assertRefused("rubric", 'prompt = "Do it."')
         self.assertRefused("criterion", VALID + VALID[VALID.index("[[rubric]]"):])
 
+    def test_reads_the_name_of_another_project(self):
+        self.assertEqual(self.load(VALID).workspace, "")
+        self.assertEqual(self.load('workspace = "tide"\n' + VALID).workspace, "tide")
+        for wrong in ('"../tide"', '"a/b"', '"."', '1', '"Tide"', '""'):
+            with self.subTest(wrong):
+                self.assertRefused("workspace", f"workspace = {wrong}\n" + VALID)
+
     def test_reads_the_files_that_only_this_scenario_needs(self):
         self.assertEqual(self.load(VALID).files, {})
         self.assertEqual(self.load(VALID + '[files]\n"notes/a.md" = "x"').files, {"notes/a.md": "x"})

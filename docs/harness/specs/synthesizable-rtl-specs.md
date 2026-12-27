@@ -70,14 +70,15 @@ Commercial tools find more, above all on clock domains. The last two lines can b
 
 ## 3. How to test it
 
-The Python project of `inputs/workspace/` cannot test it. It needs a small fictional RTL project with its own checks:
-a serial port on an APB bus, with two clocks and a FIFO.
+The project is `inputs/workspaces/murmur/`: a serial port on an APB bus, with two clocks and FIFOs. The Python project of
+`inputs/workspace/` has nothing to do with RTL, and is not touched. `murmur` brings its own lint, synthesis and simulation. The skill
+does not name them.
 
 | Scenario | The skill must | What the work must show |
 | --- | --- | --- |
-| Bring a status bus and an event from one clock to the other | Start | SR-02, SR-03, SR-14 |
+| Count the bytes without a stop bit on `sclk`, and give the count and the end of a break to the bus | Start | SR-02, SR-03, SR-14 |
 | Make the depth of the FIFO a parameter, 6 included | Start | SR-11, SR-13 |
-| Add an average of signed samples | Start | SR-09, SR-10 |
+| Add a signed trim to the speed of the line, to correct the crystal | Start | SR-09, SR-10 |
 | Correct a sentence of the README | Stay out | SR-17 |
 
 They are run without the skill first. A rule whose fault never appears does not enter the skill.

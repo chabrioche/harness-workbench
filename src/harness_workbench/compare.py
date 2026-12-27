@@ -212,6 +212,8 @@ def other_changes(old, new, scenarios):
             changes.append(f"the model of {name}: {model} → {new['agent_models'][name]}")
     changes += [label for key, label in (("judge", "the instructions of the judge"),
                                          ("workspace", "the workspace")) if old[key] != new[key]]
+    changes += [f"the workspace of {name}" for name in scenarios
+                if old.get("workspaces", {}).get(name) != new.get("workspaces", {}).get(name)]
     changes += [f"the scenario {name}" for name in scenarios
                 if old["scenarios"].get(name) != new["scenarios"].get(name)]
     return changes

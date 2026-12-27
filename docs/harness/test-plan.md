@@ -12,9 +12,19 @@ Each scenario comes from a rule of the specifications, never from the text of th
 - [request-clarification](specs/request-clarification-specs.md), [root-cause-analysis](specs/root-cause-analysis-specs.md)
   and [step-by-step-change](specs/step-by-step-change-specs.md): the `RC`, `RA` and `SC` rules
 
-The project of every scenario is `inputs/workspace/`: `outlay`, an application that keeps the
+The project of every scenario below is `inputs/workspace/`: `outlay`, an application that keeps the
 expenses of a workshop. It has lived for eight months: 63 commits, eleven versions, a maintenance branch and an unfinished
 one, a list of known defects, and a memory with ten activities, one of them in progress. `notices-a-stale-entry` adds one entry that is no longer true, for itself only.
+
+A second project, `inputs/workspaces/murmur/`, waits for the scenarios of
+[synthesizable-rtl](specs/synthesizable-rtl-specs.md): a UART on an APB bus, with two clocks. It has 15 commits, three versions, a driver
+in C, two open defects and a memory. The agent can run `make lint`, `make synth` and `make sim`. The computer of the runs therefore needs
+`make`, a C++ compiler, Verilator 5 or later, and Yosys:
+
+```sh
+brew install verilator yosys                   # macOS
+sudo apt install make g++ verilator yosys      # Ubuntu 24.04 or later
+```
 
 ## 1. The scenarios
 

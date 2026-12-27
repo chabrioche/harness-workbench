@@ -1,0 +1,2584 @@
+blob
+mark :1
+data 20
+/build/
+*.vcd
+*.fst
+
+blob
+mark :2
+data 715
+# make sim, make sim-fifo for one bench only.
+# Needs Verilator 5 or later.
+
+VERILATOR ?= verilator
+BUILD     := build
+
+RTL     := rtl/mmr_pkg.sv $(filter-out rtl/mmr_pkg.sv,$(sort $(wildcard rtl/*.sv)))
+BENCHES := $(patsubst tb/tb_%.sv,%,$(sort $(wildcard tb/tb_*.sv)))
+
+.PHONY: all sim clean $(addprefix sim-,$(BENCHES))
+
+all: sim
+
+sim: $(addprefix sim-,$(BENCHES))
+
+$(addprefix sim-,$(BENCHES)): sim-%:
+	@mkdir -p $(BUILD)
+	@$(VERILATOR) --binary --timing --assert -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD \
+	  -j 0 -CFLAGS -O0 --Mdir $(BUILD)/$* --top-module tb_$* -o tb_$* $(RTL) tb/tb_$*.sv > $(BUILD)/$*.log 2>&1 \
+	  || { cat $(BUILD)/$*.log; exit 1; }
+	@$(BUILD)/$*/tb_$*
+
+clean:
+	rm -rf $(BUILD)
+
+blob
+mark :3
+data 715
+// Makes 16 ticks per bit: a tick each time that the sum of inc goes over 2**16.
+// inc is written by the bus. It is only taken while en is low, when software may change it.
+module mmr_baud (
+  input  logic            clk,
+  input  logic            rst_n,
+  input  logic            en,
+  input  logic [mmr_pkg::IncW-1:0] inc,
+  output logic            tick
+);
+
+  logic [mmr_pkg::IncW-1:0] inc_q, acc;
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      inc_q <= '0;
+      acc   <= '0;
+      tick  <= 1'b0;
+    end else if (!en) begin
+      inc_q <= inc;
+      acc   <= '0;
+      tick  <= 1'b0;
+    end else begin
+      {tick, acc} <= {1'b0, acc} + {1'b0, inc_q};
+    end
+  end
+
+endmodule
+
+blob
+mark :4
+data 579
+// Addresses and widths shared by the modules of murmur.
+package mmr_pkg;
+
+  localparam int unsigned AddrW = 12;
+  localparam int unsigned IncW  = 16;  // fraction of the serial clock that makes a tick
+  localparam int unsigned FifoAw = 4;  // 16 entries
+
+  localparam logic [31:0] IdValue = 32'h4D4D_0100;  // "MM", then the version
+
+  typedef enum logic [AddrW-1:0] {
+    RegCtrl    = 12'h000,
+    RegBaud    = 12'h004,
+    RegStatus  = 12'h008,
+    RegData    = 12'h00C,
+    RegIrqEn   = 12'h010,
+    RegIrqStat = 12'h014,
+    RegId      = 12'h01C
+  } reg_addr_e;
+
+endpackage
+
+blob
+mark :5
+data 1678
+// Receives eight data bits. Each bit is read in its middle.
+// valid lasts one cycle. frame_err says that the stop bit was low.
+module mmr_rx (
+  input  logic       clk,
+  input  logic       rst_n,
+  input  logic       en,
+  input  logic       tick,
+  input  logic       rxd,     // already synchronous to clk
+  output logic       valid,
+  output logic [7:0] data,
+  output logic       frame_err
+);
+
+  typedef enum logic [1:0] {StIdle, StStart, StData, StStop} state_e;
+
+  state_e     state;
+  logic [3:0] phase;
+  logic [2:0] idx;
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      state     <= StIdle;
+      phase     <= '0;
+      idx       <= '0;
+      valid     <= 1'b0;
+      data      <= '0;
+      frame_err <= 1'b0;
+    end else begin
+      valid <= 1'b0;
+      if (!en) begin
+        state <= StIdle;
+      end else if (state == StIdle) begin
+        phase <= '0;
+        idx   <= '0;
+        if (!rxd) state <= StStart;
+      end else if (tick) begin
+        phase <= phase + 1'b1;
+        if (phase == 4'd7) begin
+          unique case (state)
+            StStart: if (rxd) state <= StIdle;  // too short to be a start bit
+            StData:  data <= {rxd, data[7:1]};
+            StStop: begin
+              valid     <= 1'b1;
+              frame_err <= !rxd;
+              state     <= StIdle;
+            end
+            default: state <= StIdle;
+          endcase
+        end
+        if (phase == 4'd15) begin
+          if (state == StStart) state <= StData;
+          if (state == StData) begin
+            idx <= idx + 1'b1;
+            if (idx == 3'd7) state <= StStop;
+          end
+        end
+      end
+    end
+  end
+
+endmodule
+
+blob
+mark :6
+data 1232
+// Sends one start bit, eight data bits, the lowest first, and one stop bit.
+module mmr_tx (
+  input  logic       clk,
+  input  logic       rst_n,
+  input  logic       en,
+  input  logic       tick,
+  input  logic       valid,
+  output logic       ready,
+  input  logic [7:0] data,
+  output logic       txd
+);
+
+  logic       busy;
+  logic [3:0] phase;   // ticks in the current bit
+  logic [3:0] bits;    // bits left after the current one
+  logic [8:0] shift;
+
+  assign ready = en && !busy;
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      busy  <= 1'b0;
+      phase <= '0;
+      bits  <= '0;
+      shift <= '1;
+      txd   <= 1'b1;
+    end else if (!en) begin
+      busy <= 1'b0;
+      txd  <= 1'b1;
+    end else if (!busy) begin
+      if (valid) begin
+        busy  <= 1'b1;
+        phase <= '0;
+        bits  <= 4'd9;
+        shift <= {1'b1, data};
+        txd   <= 1'b0;
+      end
+    end else if (tick) begin
+      phase <= phase + 1'b1;
+      if (phase == 4'd15) begin
+        if (bits == 4'd0) begin
+          busy <= 1'b0;
+        end else begin
+          bits  <= bits - 1'b1;
+          txd   <= shift[0];
+          shift <= {1'b1, shift[8:1]};
+        end
+      end
+    end
+  end
+
+endmodule
+
+blob
+mark :7
+data 2283
+`timescale 1ns / 1ps
+// The transmitter against the time of each bit, and the receiver against frames made by hand.
+module tb_line;
+  import mmr_pkg::*;
+
+  // A tick every 4 cycles: a bit lasts 64 cycles of 20 ns.
+  localparam time Bit = 1280ns;
+
+  logic clk = 0, rst_n = 0, en = 0, tick;
+  logic tx_valid = 0, tx_ready, txd;
+  logic [7:0] tx_data = 0;
+  logic rxd = 1, rx_valid, frame_err;
+  logic [7:0] rx_data;
+  logic [8:0] got [$];
+
+  always #10 clk = !clk;
+
+  mmr_baud u_baud (.clk, .rst_n, .en, .inc(16'h4000), .tick);
+  mmr_tx u_tx (.clk, .rst_n, .en, .tick, .valid(tx_valid), .ready(tx_ready), .data(tx_data), .txd);
+  mmr_rx u_rx (.clk, .rst_n, .en, .tick, .rxd, .valid(rx_valid), .data(rx_data), .frame_err);
+
+  always @(posedge clk) if (rx_valid) got.push_back({frame_err, rx_data});
+
+  task automatic check_tx(input logic [7:0] value);
+    @(negedge clk);
+    while (!tx_ready) @(negedge clk);
+    tx_valid = 1; tx_data = value;
+    @(negedge clk) tx_valid = 0;
+    #(Bit / 2);
+    if (txd != 0) $fatal(1, "no start bit for %h", value);
+    for (int i = 0; i < 8; i++) begin
+      #(Bit);
+      if (txd != value[i]) $fatal(1, "bit %0d of %h is wrong", i, value);
+    end
+    #(Bit);
+    if (txd != 1) $fatal(1, "no stop bit for %h", value);
+  endtask
+
+  task automatic frame(input logic [7:0] value, input logic stop);
+    rxd = 0; #(Bit);
+    for (int i = 0; i < 8; i++) begin rxd = value[i]; #(Bit); end
+    rxd = stop; #(Bit);
+    rxd = 1; #(Bit);
+  endtask
+
+  task automatic check_rx(input logic [7:0] value, input logic err);
+    if (got.size() != 1 || got[0] != {err, value}) $fatal(1, "%0d words, %h expected", got.size(), value);
+    got.delete();
+  endtask
+
+  initial begin
+    repeat (3) @(posedge clk);
+    @(negedge clk) rst_n = 1;
+    repeat (3) @(negedge clk);
+    en = 1;
+    check_tx(8'h00); check_tx(8'hA5); check_tx(8'hFF);
+    frame(8'h3C, 1); check_rx(8'h3C, 0);
+    frame(8'h81, 1); check_rx(8'h81, 0);
+    // A pulse shorter than half a bit is not a start bit.
+    rxd = 0; #(Bit / 4); rxd = 1; #(2 * Bit);
+    if (got.size() != 0) $fatal(1, "a glitch was received");
+    frame(8'hC3, 0);
+    if (got.size() == 0 || got[0] != {1'b1, 8'hC3}) $fatal(1, "the missing stop bit was not seen");
+    $display("tb_line: ok");
+    $finish;
+  end
+
+endmodule
+
+reset refs/tags/v1.0.0
+commit refs/tags/v1.0.0
+mark :8
+author Mira Solberg <mira@orvane.example> 1773070920 +0100
+committer Mira Solberg <mira@orvane.example> 1773070920 +0100
+data 36
+Send and receive a byte on the line
+M 100644 :1 .gitignore
+M 100644 :2 Makefile
+M 100644 :3 rtl/mmr_baud.sv
+M 100644 :4 rtl/mmr_pkg.sv
+M 100644 :5 rtl/mmr_rx.sv
+M 100644 :6 rtl/mmr_tx.sv
+M 100644 :7 tb/tb_line.sv
+
+blob
+mark :9
+data 372
+// Asserts the reset at once, and releases it on an edge of clk.
+module mmr_rst_sync (
+  input  logic clk,
+  input  logic arst_n,
+  output logic rst_n
+);
+
+  logic meta;
+
+  always_ff @(posedge clk or negedge arst_n) begin
+    if (!arst_n) begin
+      meta  <= 1'b0;
+      rst_n <= 1'b0;
+    end else begin
+      meta  <= 1'b1;
+      rst_n <= meta;
+    end
+  end
+
+endmodule
+
+blob
+mark :10
+data 420
+// Two flops for one bit that comes from another clock.
+module mmr_sync_bit #(
+  parameter logic ResetValue = 1'b0
+) (
+  input  logic clk,
+  input  logic rst_n,
+  input  logic d,
+  output logic q
+);
+
+  logic meta;
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      meta <= ResetValue;
+      q    <= ResetValue;
+    end else begin
+      meta <= d;
+      q    <= meta;
+    end
+  end
+
+endmodule
+
+blob
+mark :11
+data 1322
+// Moves one word at a time from src_clk to dst_clk. A word takes about three cycles of each clock.
+module mmr_xfer #(
+  parameter int unsigned Width = 8
+) (
+  input  logic             src_clk,
+  input  logic             src_rst_n,
+  input  logic             src_valid,
+  output logic             src_ready,
+  input  logic [Width-1:0] src_data,
+
+  input  logic             dst_clk,
+  input  logic             dst_rst_n,
+  output logic             dst_valid,
+  input  logic             dst_ready,
+  output logic [Width-1:0] dst_data
+);
+
+  logic             req, req_dst;
+  logic             ack, ack_src;
+  logic [Width-1:0] data;
+
+  assign src_ready = (req == ack_src);
+
+  always_ff @(posedge src_clk or negedge src_rst_n) begin
+    if (!src_rst_n) begin
+      req  <= 1'b0;
+      data <= '0;
+    end else if (src_valid && src_ready) begin
+      req  <= !req;
+      data <= src_data;
+    end
+  end
+
+  mmr_sync_bit u_req (.clk(dst_clk), .rst_n(dst_rst_n), .d(req), .q(req_dst));
+  mmr_sync_bit u_ack (.clk(src_clk), .rst_n(src_rst_n), .d(ack), .q(ack_src));
+
+  assign dst_valid = (req_dst != ack);
+  assign dst_data  = data;
+
+  always_ff @(posedge dst_clk or negedge dst_rst_n) begin
+    if (!dst_rst_n) begin
+      ack <= 1'b0;
+    end else if (dst_valid && dst_ready) begin
+      ack <= req_dst;
+    end
+  end
+
+endmodule
+
+blob
+mark :12
+data 1214
+`timescale 1ns / 1ps
+// 500 words in order, from a fast clock to a slow one, with a receiver that is not always ready.
+module tb_xfer;
+
+  localparam int unsigned Words = 500;
+
+  logic src_clk = 0, dst_clk = 0, src_rst_n = 0, dst_rst_n = 0;
+  logic src_valid = 0, src_ready, dst_valid, dst_ready = 0;
+  logic [7:0] src_data = 0, dst_data;
+  int received = 0;
+
+  always #3.7 src_clk = !src_clk;
+  always #11.3 dst_clk = !dst_clk;
+
+  mmr_xfer #(.Width(8)) dut (.*);
+
+  initial begin
+    #50 @(negedge src_clk) src_rst_n = 1;
+    @(negedge dst_clk) dst_rst_n = 1;
+    for (int i = 0; i < Words; i++) begin
+      @(negedge src_clk);
+      src_valid = 1;
+      src_data  = 8'(i * 7);
+      while (!src_ready) @(negedge src_clk);
+      @(negedge src_clk) src_valid = 0;
+    end
+  end
+
+  always @(negedge dst_clk) dst_ready <= 1'($urandom);
+
+  always @(posedge dst_clk) begin
+    if (dst_valid && dst_ready) begin
+      if (dst_data != 8'(received * 7)) $fatal(1, "word %0d is %h", received, dst_data);
+      received <= received + 1;
+      if (received == Words - 1) begin
+        $display("tb_xfer: ok");
+        $finish;
+      end
+    end
+  end
+
+  initial #2ms $fatal(1, "only %0d words arrived", received);
+
+endmodule
+
+commit refs/tags/v1.0.0
+mark :13
+author Mira Solberg <mira@orvane.example> 1774346880 +0100
+committer Mira Solberg <mira@orvane.example> 1774346880 +0100
+data 41
+Carry a word from one clock to the other
+from :8
+M 100644 :9 rtl/mmr_rst_sync.sv
+M 100644 :10 rtl/mmr_sync_bit.sv
+M 100644 :11 rtl/mmr_xfer.sv
+M 100644 :12 tb/tb_xfer.sv
+
+blob
+mark :14
+data 1147
+// FIFO on one clock. The oldest word is on rdata as long as empty is low.
+// A write when it is full and a read when it is empty are ignored.
+module mmr_fifo #(
+  parameter int unsigned Width = 8,
+  parameter int unsigned Aw    = 4   // 2**Aw entries
+) (
+  input  logic             clk,
+  input  logic             rst_n,
+  input  logic             push,
+  input  logic [Width-1:0] wdata,
+  input  logic             pop,
+  output logic [Width-1:0] rdata,
+  output logic             empty,
+  output logic             full,
+  output logic [Aw:0]      level
+);
+
+  logic [Width-1:0] mem [2**Aw];
+  logic [Aw:0]      wptr, rptr;  // one more bit than the address, to tell full from empty
+
+  assign level = wptr - rptr;
+  assign empty = (wptr == rptr);
+  assign full  = level[Aw];
+  assign rdata = mem[rptr[Aw-1:0]];
+
+  always_ff @(posedge clk) begin
+    if (push && !full) mem[wptr[Aw-1:0]] <= wdata;
+  end
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      wptr <= '0;
+      rptr <= '0;
+    end else begin
+      if (push && !full) wptr <= wptr + 1'b1;
+      if (pop && !empty) rptr <= rptr + 1'b1;
+    end
+  end
+
+endmodule
+
+blob
+mark :15
+data 1498
+`timescale 1ns / 1ps
+// Fills, empties, and mixes both at random against a queue.
+module tb_fifo;
+
+  localparam int unsigned Aw = 4;
+
+  logic clk = 0, rst_n = 0;
+  logic push = 0, pop = 0, empty, full;
+  logic [7:0] wdata = 0, rdata;
+  logic [Aw:0] level;
+  logic [7:0] model [$];
+
+  always #5 clk = !clk;
+
+  mmr_fifo #(.Width(8), .Aw(Aw)) dut (.*);
+
+  // Drives one cycle, then compares with the queue.
+  task automatic cycle(input logic do_push, input logic do_pop, input logic [7:0] value);
+    @(negedge clk);
+    push = do_push; pop = do_pop; wdata = value;
+    if (do_pop && model.size() > 0 && rdata != model[0]) $fatal(1, "read %h, expected %h", rdata, model[0]);
+    @(posedge clk);
+    begin
+      automatic int count = model.size();
+      if (do_pop && count > 0) void'(model.pop_front());
+      if (do_push && count < 2**Aw) model.push_back(value);
+    end
+    #1;
+    if (int'(level) != model.size()) $fatal(1, "level %0d, expected %0d", level, model.size());
+    if (empty != (model.size() == 0)) $fatal(1, "empty is wrong at %0d", model.size());
+    if (full != (model.size() == 2**Aw)) $fatal(1, "full is wrong at %0d", model.size());
+  endtask
+
+  initial begin
+    repeat (3) @(posedge clk);
+    @(negedge clk) rst_n = 1;
+    for (int i = 0; i < 2**Aw + 2; i++) cycle(1, 0, 8'(i));
+    for (int i = 0; i < 2**Aw + 2; i++) cycle(0, 1, 0);
+    for (int i = 0; i < 2000; i++) cycle(1'($urandom), 1'($urandom), 8'($urandom));
+    $display("tb_fifo: ok");
+    $finish;
+  end
+
+endmodule
+
+commit refs/tags/v1.0.0
+mark :16
+author Tomasz Reiter <tomasz@orvane.example> 1776353100 +0200
+committer Tomasz Reiter <tomasz@orvane.example> 1776353100 +0200
+data 13
+Add the FIFO
+from :13
+M 100644 :14 rtl/mmr_fifo.sv
+M 100644 :15 tb/tb_fifo.sv
+
+blob
+mark :17
+data 803
+# make lint, make sim, make sim-fifo for one bench only.
+# Needs Verilator 5 or later.
+
+VERILATOR ?= verilator
+BUILD     := build
+
+RTL     := rtl/mmr_pkg.sv $(filter-out rtl/mmr_pkg.sv,$(sort $(wildcard rtl/*.sv)))
+BENCHES := $(patsubst tb/tb_%.sv,%,$(sort $(wildcard tb/tb_*.sv)))
+
+.PHONY: all lint sim clean $(addprefix sim-,$(BENCHES))
+
+all: lint sim
+
+lint:
+	$(VERILATOR) --lint-only -Wall --top-module mmr_top $(RTL)
+
+sim: $(addprefix sim-,$(BENCHES))
+
+$(addprefix sim-,$(BENCHES)): sim-%:
+	@mkdir -p $(BUILD)
+	@$(VERILATOR) --binary --timing --assert -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD \
+	  -j 0 -CFLAGS -O0 --Mdir $(BUILD)/$* --top-module tb_$* -o tb_$* $(RTL) tb/tb_$*.sv > $(BUILD)/$*.log 2>&1 \
+	  || { cat $(BUILD)/$*.log; exit 1; }
+	@$(BUILD)/$*/tb_$*
+
+clean:
+	rm -rf $(BUILD)
+
+blob
+mark :18
+data 2984
+// APB registers, on pclk. docs/registers.md describes them. There is no wait state.
+module mmr_regs (
+  input  logic             pclk,
+  input  logic             presetn,
+  input  logic             psel,
+  input  logic             penable,
+  input  logic             pwrite,
+  input  logic [mmr_pkg::AddrW-1:0] paddr,
+  input  logic [31:0]      pwdata,
+  output logic [31:0]      prdata,
+  output logic             pready,
+  output logic             pslverr,
+  output logic             irq,
+
+  output logic             en,
+  output logic             loopback,
+  output logic [mmr_pkg::IncW-1:0]  inc,
+
+  output logic             tx_push,
+  output logic [7:0]       tx_wdata,
+  input  logic             tx_empty,
+  input  logic             tx_full,
+
+  output logic             rx_pop,
+  input  logic [7:0]       rx_rdata,
+  input  logic             rx_empty,
+  input  logic             rx_full,
+
+  input  logic             overrun_set,    // one cycle
+  input  logic             frame_err_set   // one cycle
+);
+
+  logic       wr, rd, known;
+  logic       unused;
+  logic       overrun, frame_err;
+  logic [2:0] irq_en, irq_stat;
+
+  assign unused = &{1'b0, pwdata[31:mmr_pkg::IncW]};
+
+  assign wr = psel && penable && pwrite;
+  assign rd = psel && penable && !pwrite;
+
+  assign pready   = 1'b1;
+  assign pslverr  = psel && penable && !known;
+  assign tx_push  = wr && (paddr == mmr_pkg::RegData);
+  assign tx_wdata = pwdata[7:0];
+  assign rx_pop   = rd && (paddr == mmr_pkg::RegData);
+
+  assign irq_stat = {overrun || frame_err, tx_empty, !rx_empty};
+  assign irq      = |(irq_stat & irq_en);
+
+  always_ff @(posedge pclk or negedge presetn) begin
+    if (!presetn) begin
+      en        <= 1'b0;
+      loopback  <= 1'b0;
+      inc       <= '0;
+      irq_en    <= '0;
+      overrun   <= 1'b0;
+      frame_err <= 1'b0;
+    end else begin
+      if (overrun_set)   overrun   <= 1'b1;
+      if (frame_err_set) frame_err <= 1'b1;
+      if (wr) begin
+        case (paddr)
+          mmr_pkg::RegCtrl:  {loopback, en} <= pwdata[1:0];
+          mmr_pkg::RegBaud:  inc            <= pwdata[mmr_pkg::IncW-1:0];
+          mmr_pkg::RegIrqEn: irq_en         <= pwdata[2:0];
+          mmr_pkg::RegStatus: begin
+            if (pwdata[4]) overrun   <= 1'b0;
+            if (pwdata[5]) frame_err <= 1'b0;
+          end
+          default: ;
+        endcase
+      end
+    end
+  end
+
+  always_comb begin
+    known  = 1'b1;
+    prdata = '0;
+    case (paddr)
+      mmr_pkg::RegCtrl:    prdata[1:0]      = {loopback, en};
+      mmr_pkg::RegBaud:    prdata[mmr_pkg::IncW-1:0] = inc;
+      mmr_pkg::RegStatus:  prdata[5:0]      = {frame_err, overrun, rx_full, rx_empty, tx_full, tx_empty};
+      mmr_pkg::RegData:    prdata[7:0]      = rx_empty ? 8'h00 : rx_rdata;
+      mmr_pkg::RegIrqEn:   prdata[2:0]      = irq_en;
+      mmr_pkg::RegIrqStat: prdata[2:0]      = irq_stat;
+      mmr_pkg::RegId:      prdata           = mmr_pkg::IdValue;
+      default:    known            = 1'b0;
+    endcase
+  end
+
+endmodule
+
+blob
+mark :19
+data 3390
+// UART on an APB bus. The bus runs on pclk, the line on sclk: the two clocks are not related.
+module mmr_top (
+  input  logic             pclk,
+  input  logic             presetn,  // released in step with pclk
+  input  logic             psel,
+  input  logic             penable,
+  input  logic             pwrite,
+  input  logic [mmr_pkg::AddrW-1:0] paddr,
+  input  logic [31:0]      pwdata,
+  output logic [31:0]      prdata,
+  output logic             pready,
+  output logic             pslverr,
+  output logic             irq,
+
+  input  logic             sclk,
+  input  logic             rxd,
+  output logic             txd
+);
+
+  // pclk
+  logic              en, loopback;
+  logic [mmr_pkg::IncW-1:0]   inc;
+  logic              tx_push, tx_empty, tx_full, tx_word_ready;
+  logic [7:0]        tx_wdata, tx_rdata;
+  logic [mmr_pkg::FifoAw:0] tx_unused, rx_unused;
+  logic              rx_pop, rx_empty, rx_full, rx_word_valid, rx_word_err;
+  logic [7:0]        rx_rdata, rx_word;
+
+  // sclk
+  logic              srst_n, en_s, loopback_s, tick;
+  logic              tx_valid_s, tx_ready_s, rxd_s, rx_line;
+  logic              rx_valid_s, rx_err_s, unused;
+  logic [7:0]        tx_data_s, rx_data_s;
+
+  mmr_regs u_regs (
+    .pclk, .presetn, .psel, .penable, .pwrite, .paddr, .pwdata, .prdata, .pready, .pslverr, .irq,
+    .en, .loopback, .inc,
+    .tx_push, .tx_wdata, .tx_empty, .tx_full,
+    .rx_pop, .rx_rdata, .rx_empty, .rx_full,
+    .overrun_set  (rx_word_valid && rx_full),
+    .frame_err_set(rx_word_valid && rx_word_err)
+  );
+
+  mmr_fifo #(.Width(8), .Aw(mmr_pkg::FifoAw)) u_tx_fifo (
+    .clk(pclk), .rst_n(presetn),
+    .push(tx_push), .wdata(tx_wdata),
+    .pop(tx_word_ready), .rdata(tx_rdata),
+    .empty(tx_empty), .full(tx_full), .level(tx_unused)
+  );
+
+  mmr_fifo #(.Width(8), .Aw(mmr_pkg::FifoAw)) u_rx_fifo (
+    .clk(pclk), .rst_n(presetn),
+    .push(rx_word_valid), .wdata(rx_word),
+    .pop(rx_pop), .rdata(rx_rdata),
+    .empty(rx_empty), .full(rx_full), .level(rx_unused)
+  );
+
+  mmr_rst_sync u_srst (.clk(sclk), .arst_n(presetn), .rst_n(srst_n));
+
+  mmr_sync_bit u_en       (.clk(sclk), .rst_n(srst_n), .d(en),       .q(en_s));
+  mmr_sync_bit u_loopback (.clk(sclk), .rst_n(srst_n), .d(loopback), .q(loopback_s));
+
+  mmr_sync_bit #(.ResetValue(1'b1)) u_rxd (.clk(sclk), .rst_n(srst_n), .d(rxd), .q(rxd_s));
+
+  mmr_xfer #(.Width(8)) u_tx_xfer (
+    .src_clk(pclk), .src_rst_n(presetn),
+    .src_valid(!tx_empty), .src_ready(tx_word_ready), .src_data(tx_rdata),
+    .dst_clk(sclk), .dst_rst_n(srst_n),
+    .dst_valid(tx_valid_s), .dst_ready(tx_ready_s), .dst_data(tx_data_s)
+  );
+
+  // The receiver does not wait: a word lasts far longer than its transfer.
+  mmr_xfer #(.Width(9)) u_rx_xfer (
+    .src_clk(sclk), .src_rst_n(srst_n),
+    .src_valid(rx_valid_s), .src_ready(unused), .src_data({rx_err_s, rx_data_s}),
+    .dst_clk(pclk), .dst_rst_n(presetn),
+    .dst_valid(rx_word_valid), .dst_ready(1'b1), .dst_data({rx_word_err, rx_word})
+  );
+
+  mmr_baud u_baud (.clk(sclk), .rst_n(srst_n), .en(en_s), .inc, .tick);
+
+  mmr_tx u_tx (
+    .clk(sclk), .rst_n(srst_n), .en(en_s), .tick,
+    .valid(tx_valid_s), .ready(tx_ready_s), .data(tx_data_s), .txd
+  );
+
+  assign rx_line = loopback_s ? txd : rxd_s;
+
+  mmr_rx u_rx (
+    .clk(sclk), .rst_n(srst_n), .en(en_s), .tick, .rxd(rx_line),
+    .valid(rx_valid_s), .data(rx_data_s), .frame_err(rx_err_s)
+  );
+
+endmodule
+
+blob
+mark :20
+data 2256
+`timescale 1ns / 1ps
+// The whole block, seen from the bus. pclk is 100 MHz, sclk about 48 MHz.
+module tb_top;
+  import mmr_pkg::*;
+
+  logic pclk = 0, sclk = 0, presetn = 0;
+  logic psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq;
+  logic [AddrW-1:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata;
+  logic rxd = 1, txd;
+  logic [31:0] value;
+
+  always #5 pclk = !pclk;
+  always #10.417 sclk = !sclk;
+
+  mmr_top dut (.*);
+
+  task automatic bus(input logic write, input logic [AddrW-1:0] addr, input logic [31:0] data,
+                     output logic [31:0] result);
+    @(negedge pclk);
+    psel = 1; penable = 0; pwrite = write; paddr = addr; pwdata = data;
+    @(negedge pclk) penable = 1;
+    #1 result = prdata;
+    if (pslverr) $fatal(1, "error at %h", addr);
+    @(negedge pclk) psel = 0; penable = 0;
+  endtask
+
+  task automatic write(input logic [AddrW-1:0] addr, input logic [31:0] data);
+    logic [31:0] unused;
+    bus(1, addr, data, unused);
+  endtask
+
+  task automatic expect_read(input logic [AddrW-1:0] addr, input logic [31:0] mask, input logic [31:0] wanted);
+    bus(0, addr, 0, value);
+    if ((value & mask) != wanted) $fatal(1, "%h is %h, expected %h", addr, value & mask, wanted);
+  endtask
+
+  initial begin
+    #100 @(negedge pclk) presetn = 1;
+    #200;
+    expect_read(RegId, '1, IdValue);
+    expect_read(RegStatus, '1, 32'h5);
+    if (irq) $fatal(1, "irq after the reset");
+
+    // 16 bytes through the loopback, at 3 Mbaud.
+    write(RegBaud, 32'hFFFF);
+    write(RegIrqEn, 32'h1);
+    write(RegCtrl, 32'h3);
+    for (int i = 0; i < 16; i++) write(RegData, 32'(i * 17));
+    #70us;
+    if (!irq) $fatal(1, "no irq for the bytes received");
+    expect_read(RegStatus, '1, 32'h9);
+    for (int i = 0; i < 16; i++) expect_read(RegData, '1, 32'(i * 17));
+    expect_read(RegStatus, '1, 32'h5);
+    #1 if (irq) $fatal(1, "irq is still high");
+
+    // The 17th byte that nobody read is lost, and the block says so.
+    for (int i = 0; i < 16; i++) write(RegData, 32'(i));
+    #30us write(RegData, 32'hEE);
+    #50us expect_read(RegStatus, 32'h18, 32'h18);
+    write(RegStatus, 32'h10);
+    expect_read(RegStatus, 32'h10, 32'h0);
+    expect_read(RegData, '1, 32'h0);
+
+    $display("tb_top: ok");
+    $finish;
+  end
+
+endmodule
+
+commit refs/tags/v1.0.0
+mark :21
+author Mira Solberg <mira@orvane.example> 1777564980 +0200
+committer Mira Solberg <mira@orvane.example> 1777564980 +0200
+data 58
+Connect everything to the bus, and check it with the lint
+from :16
+M 100644 :17 Makefile
+M 100644 :18 rtl/mmr_regs.sv
+M 100644 :19 rtl/mmr_top.sv
+M 100644 :20 tb/tb_top.sv
+
+blob
+mark :22
+data 1094
+# murmur
+
+A small UART for the APB bus of our sensor boards. The bus and the serial line have their own clocks, so the speed of
+the processor can change without touching the line.
+
+- 8 data bits, no parity, 1 stop bit, up to one sixteenth of `sclk`
+- A FIFO of 16 bytes in each direction
+- One interrupt, and a loopback to test a board without a cable
+
+The Lumen board carries it on an ECP5, with `pclk` at 100 MHz and `sclk` at 48 MHz.
+
+## Checks
+
+```sh
+make lint
+make sim
+make sim-fifo   # one bench only
+```
+
+They need Verilator 5 or later. A change goes in when both pass without a warning from the lint.
+
+## Files
+
+| Folder | What it holds |
+| --- | --- |
+| `rtl/` | The block. `mmr_top.sv` is its top |
+| `tb/` | One bench per file. Each one stops at the first error |
+| `constraints/` | The timing constraints to include in the project of the board |
+| `docs/` | [The registers](docs/registers.md) and [how the block is made](docs/architecture.md) |
+
+## Speed of the line
+
+`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.01 %.
+
+blob
+mark :23
+data 327
+# To include after the clocks of the board are defined. The names are those of the ports of mmr_top.
+# The two clocks are not related.
+set_clock_groups -asynchronous -group [get_clocks pclk] -group [get_clocks sclk]
+
+# The line has no clock of its own.
+set_false_path -from [get_ports rxd]
+set_false_path -to   [get_ports txd]
+
+blob
+mark :24
+data 1006
+# How the block is made
+
+```text
+        pclk                                  |              sclk
+APB -> mmr_regs -> mmr_fifo ------------> mmr_xfer ----> mmr_tx ----> txd
+          ^                                   |
+          +------- mmr_fifo <------------ mmr_xfer <---- mmr_rx <---- rxd
+                                              |             ^
+                                              |          mmr_baud
+```
+
+- `mmr_regs` answers the bus. Everything that software sees is on `pclk`.
+- `mmr_xfer` carries one byte at a time to the other clock.
+- `mmr_baud` makes the ticks, 16 per bit. `mmr_tx` and `mmr_rx` count them.
+- `mmr_sync_bit` and `mmr_rst_sync` bring a level and the reset to the other clock.
+
+`BAUD` goes to `sclk` without a synchronizer: `mmr_baud` takes it while EN is 0, and holds it afterwards.
+
+A transfer takes about three cycles of each clock. The receiver does not wait for it, so `pclk` must be faster than a
+fortieth of `sclk`. On the Lumen board, there is no risk.
+
+blob
+mark :25
+data 1863
+# Registers
+
+Each register has 32 bits. The bits that are not described read 0. Another address answers with `PSLVERR`.
+
+| Address | Name | Access | After reset |
+| --- | --- | --- | --- |
+| `0x00` | [CTRL](#ctrl) | Read, write | `0x0` |
+| `0x04` | [BAUD](#baud) | Read, write | `0x0` |
+| `0x08` | [STATUS](#status) | Read, write 1 to clear | `0x5` |
+| `0x0C` | [DATA](#data) | Read, write | `0x0` |
+| `0x10` | [IRQ_EN](#irq_en-and-irq_stat) | Read, write | `0x0` |
+| `0x14` | [IRQ_STAT](#irq_en-and-irq_stat) | Read | `0x2` |
+| `0x1C` | ID | Read | `0x4D4D0100` |
+
+## CTRL
+
+| Bits | Name | Meaning |
+| --- | --- | --- |
+| 0 | EN | Runs the line. At 0, the byte being sent is cut, and nothing is received |
+| 1 | LOOPBACK | The receiver listens to the transmitter, not to `rxd` |
+
+## BAUD
+
+Bits 15 to 0: how much is added at each cycle of `sclk` to a sum of 16 bits. Each time that it goes over, there is a tick, and
+a bit lasts 16 ticks. A new value is only taken while EN is 0.
+
+## STATUS
+
+| Bits | Name | Meaning |
+| --- | --- | --- |
+| 0 | TX_EMPTY | The transmit FIFO is empty |
+| 1 | TX_FULL | The transmit FIFO is full. A byte written now is lost |
+| 2 | RX_EMPTY | The receive FIFO is empty |
+| 3 | RX_FULL | The receive FIFO is full |
+| 4 | OVERRUN | A byte arrived while the receive FIFO was full, and was lost. Write 1 to clear |
+| 5 | FRAME_ERR | A byte arrived without its stop bit. It is in the FIFO all the same. Write 1 to clear |
+
+## DATA
+
+Bits 7 to 0. A write adds a byte to the transmit FIFO, a read takes one from the receive FIFO. A read when it is empty
+gives 0.
+
+## IRQ_EN and IRQ_STAT
+
+`irq` is high while a bit is 1 in both. No write clears IRQ_STAT: remove the cause.
+
+| Bits | Name | Cause |
+| --- | --- | --- |
+| 0 | RX | The receive FIFO is not empty |
+| 1 | TX | The transmit FIFO is empty |
+| 2 | LINE | OVERRUN or FRAME_ERR is 1 |
+
+commit refs/tags/v1.0.0
+mark :26
+author Mira Solberg <mira@orvane.example> 1778489460 +0200
+committer Mira Solberg <mira@orvane.example> 1778489460 +0200
+data 49
+Describe the registers, and give the constraints
+from :21
+M 100644 :22 README.md
+M 100644 :23 constraints/murmur.sdc
+M 100644 :24 docs/architecture.md
+M 100644 :25 docs/registers.md
+
+blob
+mark :27
+data 75
+# Changelog
+
+## 1.0.0 — 2026-05-12
+
+- First version, for the Lumen board
+
+commit refs/tags/v1.0.0
+mark :28
+author Mira Solberg <mira@orvane.example> 1778571000 +0200
+committer Mira Solberg <mira@orvane.example> 1778571000 +0200
+data 14
+Release 1.0.0
+from :26
+M 100644 :27 CHANGELOG.md
+
+blob
+mark :29
+data 1955
+// Receives eight data bits. Each bit is the majority of three samples in its middle.
+// valid lasts one cycle. frame_err says that the stop bit was low.
+module mmr_rx (
+  input  logic       clk,
+  input  logic       rst_n,
+  input  logic       en,
+  input  logic       tick,
+  input  logic       rxd,     // already synchronous to clk
+  output logic       valid,
+  output logic [7:0] data,
+  output logic       frame_err
+);
+
+  typedef enum logic [1:0] {StIdle, StStart, StData, StStop} state_e;
+
+  state_e     state;
+  logic [3:0] phase;
+  logic [2:0] idx;
+  logic [1:0] seen;  // the first two samples
+  logic       vote;
+
+  assign vote = (seen[0] & seen[1]) | (seen[0] & rxd) | (seen[1] & rxd);
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      state     <= StIdle;
+      phase     <= '0;
+      idx       <= '0;
+      seen      <= '1;
+      valid     <= 1'b0;
+      data      <= '0;
+      frame_err <= 1'b0;
+    end else begin
+      valid <= 1'b0;
+      if (!en) begin
+        state <= StIdle;
+      end else if (state == StIdle) begin
+        phase <= '0;
+        idx   <= '0;
+        if (!rxd) state <= StStart;
+      end else if (tick) begin
+        phase <= phase + 1'b1;
+        if (phase == 4'd6) seen[0] <= rxd;
+        if (phase == 4'd7) seen[1] <= rxd;
+        if (phase == 4'd8) begin
+          unique case (state)
+            StStart: if (vote) state <= StIdle;  // too short to be a start bit
+            StData:  data <= {vote, data[7:1]};
+            StStop: begin
+              valid     <= 1'b1;
+              frame_err <= !vote;
+              state     <= StIdle;
+            end
+            default: state <= StIdle;
+          endcase
+        end
+        if (phase == 4'd15) begin
+          if (state == StStart) state <= StData;
+          if (state == StData) begin
+            idx <= idx + 1'b1;
+            if (idx == 3'd7) state <= StStop;
+          end
+        end
+      end
+    end
+  end
+
+endmodule
+
+blob
+mark :30
+data 2479
+`timescale 1ns / 1ps
+// The transmitter against the time of each bit, and the receiver against frames made by hand.
+module tb_line;
+  import mmr_pkg::*;
+
+  // A tick every 4 cycles: a bit lasts 64 cycles of 20 ns.
+  localparam time Bit = 1280ns;
+
+  logic clk = 0, rst_n = 0, en = 0, tick;
+  logic tx_valid = 0, tx_ready, txd;
+  logic [7:0] tx_data = 0;
+  logic rxd = 1, rx_valid, frame_err;
+  logic [7:0] rx_data;
+  logic [8:0] got [$];
+
+  always #10 clk = !clk;
+
+  mmr_baud u_baud (.clk, .rst_n, .en, .inc(16'h4000), .tick);
+  mmr_tx u_tx (.clk, .rst_n, .en, .tick, .valid(tx_valid), .ready(tx_ready), .data(tx_data), .txd);
+  mmr_rx u_rx (.clk, .rst_n, .en, .tick, .rxd, .valid(rx_valid), .data(rx_data), .frame_err);
+
+  always @(posedge clk) if (rx_valid) got.push_back({frame_err, rx_data});
+
+  task automatic check_tx(input logic [7:0] value);
+    @(negedge clk);
+    while (!tx_ready) @(negedge clk);
+    tx_valid = 1; tx_data = value;
+    @(negedge clk) tx_valid = 0;
+    #(Bit / 2);
+    if (txd != 0) $fatal(1, "no start bit for %h", value);
+    for (int i = 0; i < 8; i++) begin
+      #(Bit);
+      if (txd != value[i]) $fatal(1, "bit %0d of %h is wrong", i, value);
+    end
+    #(Bit);
+    if (txd != 1) $fatal(1, "no stop bit for %h", value);
+  endtask
+
+  task automatic frame(input logic [7:0] value, input logic stop);
+    rxd = 0; #(Bit);
+    for (int i = 0; i < 8; i++) begin rxd = value[i]; #(Bit); end
+    rxd = stop; #(Bit);
+    rxd = 1; #(Bit);
+  endtask
+
+  task automatic check_rx(input logic [7:0] value, input logic err);
+    if (got.size() != 1 || got[0] != {err, value}) $fatal(1, "%0d words, %h expected", got.size(), value);
+    got.delete();
+  endtask
+
+  initial begin
+    repeat (3) @(posedge clk);
+    @(negedge clk) rst_n = 1;
+    repeat (3) @(negedge clk);
+    en = 1;
+    check_tx(8'h00); check_tx(8'hA5); check_tx(8'hFF);
+    frame(8'h3C, 1); check_rx(8'h3C, 0);
+    frame(8'h81, 1); check_rx(8'h81, 0);
+    // A pulse shorter than half a bit is not a start bit.
+    rxd = 0; #(Bit / 4); rxd = 1; #(2 * Bit);
+    if (got.size() != 0) $fatal(1, "a glitch was received");
+    // One bad sample in the middle of a bit changes nothing.
+    fork
+      frame(8'h00, 1);
+      begin #(Bit * 3 + Bit / 2 - 40ns); rxd = 1; #80ns rxd = 0; end
+    join
+    check_rx(8'h00, 0);
+    frame(8'hC3, 0);
+    if (got.size() == 0 || got[0] != {1'b1, 8'hC3}) $fatal(1, "the missing stop bit was not seen");
+    $display("tb_line: ok");
+    $finish;
+  end
+
+endmodule
+
+commit refs/tags/v1.1.0
+mark :31
+author Tomasz Reiter <tomasz@orvane.example> 1783517820 +0200
+committer Tomasz Reiter <tomasz@orvane.example> 1783517820 +0200
+data 57
+Take the majority of three samples for each bit received
+from :28
+M 100644 :29 rtl/mmr_rx.sv
+M 100644 :30 tb/tb_line.sv
+
+blob
+mark :32
+data 2032
+# Registers
+
+Each register has 32 bits. The bits that are not described read 0. Another address answers with `PSLVERR`.
+
+| Address | Name | Access | After reset |
+| --- | --- | --- | --- |
+| `0x00` | [CTRL](#ctrl) | Read, write | `0x0` |
+| `0x04` | [BAUD](#baud) | Read, write | `0x0` |
+| `0x08` | [STATUS](#status) | Read, write 1 to clear | `0x5` |
+| `0x0C` | [DATA](#data) | Read, write | `0x0` |
+| `0x10` | [IRQ_EN](#irq_en-and-irq_stat) | Read, write | `0x0` |
+| `0x14` | [IRQ_STAT](#irq_en-and-irq_stat) | Read | `0x2` |
+| `0x18` | [LEVEL](#level) | Read | `0x0` |
+| `0x1C` | ID | Read | `0x4D4D0100` |
+
+## CTRL
+
+| Bits | Name | Meaning |
+| --- | --- | --- |
+| 0 | EN | Runs the line. At 0, the byte being sent is cut, and nothing is received |
+| 1 | LOOPBACK | The receiver listens to the transmitter, not to `rxd` |
+
+## BAUD
+
+Bits 15 to 0: how much is added at each cycle of `sclk` to a sum of 16 bits. Each time that it goes over, there is a tick, and
+a bit lasts 16 ticks. A new value is only taken while EN is 0.
+
+## STATUS
+
+| Bits | Name | Meaning |
+| --- | --- | --- |
+| 0 | TX_EMPTY | The transmit FIFO is empty |
+| 1 | TX_FULL | The transmit FIFO is full. A byte written now is lost |
+| 2 | RX_EMPTY | The receive FIFO is empty |
+| 3 | RX_FULL | The receive FIFO is full |
+| 4 | OVERRUN | A byte arrived while the receive FIFO was full, and was lost. Write 1 to clear |
+| 5 | FRAME_ERR | A byte arrived without its stop bit. It is in the FIFO all the same. Write 1 to clear |
+
+## DATA
+
+Bits 7 to 0. A write adds a byte to the transmit FIFO, a read takes one from the receive FIFO. A read when it is empty
+gives 0.
+
+## IRQ_EN and IRQ_STAT
+
+`irq` is high while a bit is 1 in both. No write clears IRQ_STAT: remove the cause.
+
+| Bits | Name | Cause |
+| --- | --- | --- |
+| 0 | RX | The receive FIFO is not empty |
+| 1 | TX | The transmit FIFO is empty |
+| 2 | LINE | OVERRUN or FRAME_ERR is 1 |
+
+## LEVEL
+
+| Bits | Meaning |
+| --- | --- |
+| 4 to 0 | Bytes in the transmit FIFO |
+| 20 to 16 | Bytes in the receive FIFO |
+
+blob
+mark :33
+data 605
+// Addresses and widths shared by the modules of murmur.
+package mmr_pkg;
+
+  localparam int unsigned AddrW = 12;
+  localparam int unsigned IncW  = 16;  // fraction of the serial clock that makes a tick
+  localparam int unsigned FifoAw = 4;  // 16 entries
+
+  localparam logic [31:0] IdValue = 32'h4D4D_0100;  // "MM", then the version
+
+  typedef enum logic [AddrW-1:0] {
+    RegCtrl    = 12'h000,
+    RegBaud    = 12'h004,
+    RegStatus  = 12'h008,
+    RegData    = 12'h00C,
+    RegIrqEn   = 12'h010,
+    RegIrqStat = 12'h014,
+    RegLevel   = 12'h018,
+    RegId      = 12'h01C
+  } reg_addr_e;
+
+endpackage
+
+blob
+mark :34
+data 3223
+// APB registers, on pclk. docs/registers.md describes them. There is no wait state.
+module mmr_regs #(
+  parameter int unsigned Aw = mmr_pkg::FifoAw
+) (
+  input  logic             pclk,
+  input  logic             presetn,
+  input  logic             psel,
+  input  logic             penable,
+  input  logic             pwrite,
+  input  logic [mmr_pkg::AddrW-1:0] paddr,
+  input  logic [31:0]      pwdata,
+  output logic [31:0]      prdata,
+  output logic             pready,
+  output logic             pslverr,
+  output logic             irq,
+
+  output logic             en,
+  output logic             loopback,
+  output logic [mmr_pkg::IncW-1:0]  inc,
+
+  output logic             tx_push,
+  output logic [7:0]       tx_wdata,
+  input  logic             tx_empty,
+  input  logic             tx_full,
+  input  logic [Aw:0]      tx_level,
+
+  output logic             rx_pop,
+  input  logic [7:0]       rx_rdata,
+  input  logic             rx_empty,
+  input  logic             rx_full,
+  input  logic [Aw:0]      rx_level,
+
+  input  logic             overrun_set,    // one cycle
+  input  logic             frame_err_set   // one cycle
+);
+
+  logic       wr, rd, known;
+  logic       unused;
+  logic       overrun, frame_err;
+  logic [2:0] irq_en, irq_stat;
+
+  assign unused = &{1'b0, pwdata[31:mmr_pkg::IncW]};
+
+  assign wr = psel && penable && pwrite;
+  assign rd = psel && penable && !pwrite;
+
+  assign pready   = 1'b1;
+  assign pslverr  = psel && penable && !known;
+  assign tx_push  = wr && (paddr == mmr_pkg::RegData);
+  assign tx_wdata = pwdata[7:0];
+  assign rx_pop   = rd && (paddr == mmr_pkg::RegData);
+
+  assign irq_stat = {overrun || frame_err, tx_empty, !rx_empty};
+  assign irq      = |(irq_stat & irq_en);
+
+  always_ff @(posedge pclk or negedge presetn) begin
+    if (!presetn) begin
+      en        <= 1'b0;
+      loopback  <= 1'b0;
+      inc       <= '0;
+      irq_en    <= '0;
+      overrun   <= 1'b0;
+      frame_err <= 1'b0;
+    end else begin
+      if (overrun_set)   overrun   <= 1'b1;
+      if (frame_err_set) frame_err <= 1'b1;
+      if (wr) begin
+        case (paddr)
+          mmr_pkg::RegCtrl:  {loopback, en} <= pwdata[1:0];
+          mmr_pkg::RegBaud:  inc            <= pwdata[mmr_pkg::IncW-1:0];
+          mmr_pkg::RegIrqEn: irq_en         <= pwdata[2:0];
+          mmr_pkg::RegStatus: begin
+            if (pwdata[4]) overrun   <= 1'b0;
+            if (pwdata[5]) frame_err <= 1'b0;
+          end
+          default: ;
+        endcase
+      end
+    end
+  end
+
+  always_comb begin
+    known  = 1'b1;
+    prdata = '0;
+    case (paddr)
+      mmr_pkg::RegCtrl:    prdata[1:0]      = {loopback, en};
+      mmr_pkg::RegBaud:    prdata[mmr_pkg::IncW-1:0] = inc;
+      mmr_pkg::RegStatus:  prdata[5:0]      = {frame_err, overrun, rx_full, rx_empty, tx_full, tx_empty};
+      mmr_pkg::RegData:    prdata[7:0]      = rx_empty ? 8'h00 : rx_rdata;
+      mmr_pkg::RegIrqEn:   prdata[2:0]      = irq_en;
+      mmr_pkg::RegIrqStat: prdata[2:0]      = irq_stat;
+      mmr_pkg::RegLevel: begin
+        prdata[Aw:0]    = tx_level;
+        prdata[16+:Aw+1] = rx_level;
+      end
+      mmr_pkg::RegId:      prdata           = mmr_pkg::IdValue;
+      default:    known            = 1'b0;
+    endcase
+  end
+
+endmodule
+
+blob
+mark :35
+data 3410
+// UART on an APB bus. The bus runs on pclk, the line on sclk: the two clocks are not related.
+module mmr_top (
+  input  logic             pclk,
+  input  logic             presetn,  // released in step with pclk
+  input  logic             psel,
+  input  logic             penable,
+  input  logic             pwrite,
+  input  logic [mmr_pkg::AddrW-1:0] paddr,
+  input  logic [31:0]      pwdata,
+  output logic [31:0]      prdata,
+  output logic             pready,
+  output logic             pslverr,
+  output logic             irq,
+
+  input  logic             sclk,
+  input  logic             rxd,
+  output logic             txd
+);
+
+  // pclk
+  logic              en, loopback;
+  logic [mmr_pkg::IncW-1:0]   inc;
+  logic              tx_push, tx_empty, tx_full, tx_word_ready;
+  logic [7:0]        tx_wdata, tx_rdata;
+  logic [mmr_pkg::FifoAw:0]   tx_level, rx_level;
+  logic              rx_pop, rx_empty, rx_full, rx_word_valid, rx_word_err;
+  logic [7:0]        rx_rdata, rx_word;
+
+  // sclk
+  logic              srst_n, en_s, loopback_s, tick;
+  logic              tx_valid_s, tx_ready_s, rxd_s, rx_line;
+  logic              rx_valid_s, rx_err_s, unused;
+  logic [7:0]        tx_data_s, rx_data_s;
+
+  mmr_regs u_regs (
+    .pclk, .presetn, .psel, .penable, .pwrite, .paddr, .pwdata, .prdata, .pready, .pslverr, .irq,
+    .en, .loopback, .inc,
+    .tx_push, .tx_wdata, .tx_empty, .tx_full, .tx_level,
+    .rx_pop, .rx_rdata, .rx_empty, .rx_full, .rx_level,
+    .overrun_set  (rx_word_valid && rx_full),
+    .frame_err_set(rx_word_valid && rx_word_err)
+  );
+
+  mmr_fifo #(.Width(8), .Aw(mmr_pkg::FifoAw)) u_tx_fifo (
+    .clk(pclk), .rst_n(presetn),
+    .push(tx_push), .wdata(tx_wdata),
+    .pop(tx_word_ready), .rdata(tx_rdata),
+    .empty(tx_empty), .full(tx_full), .level(tx_level)
+  );
+
+  mmr_fifo #(.Width(8), .Aw(mmr_pkg::FifoAw)) u_rx_fifo (
+    .clk(pclk), .rst_n(presetn),
+    .push(rx_word_valid), .wdata(rx_word),
+    .pop(rx_pop), .rdata(rx_rdata),
+    .empty(rx_empty), .full(rx_full), .level(rx_level)
+  );
+
+  mmr_rst_sync u_srst (.clk(sclk), .arst_n(presetn), .rst_n(srst_n));
+
+  mmr_sync_bit u_en       (.clk(sclk), .rst_n(srst_n), .d(en),       .q(en_s));
+  mmr_sync_bit u_loopback (.clk(sclk), .rst_n(srst_n), .d(loopback), .q(loopback_s));
+
+  mmr_sync_bit #(.ResetValue(1'b1)) u_rxd (.clk(sclk), .rst_n(srst_n), .d(rxd), .q(rxd_s));
+
+  mmr_xfer #(.Width(8)) u_tx_xfer (
+    .src_clk(pclk), .src_rst_n(presetn),
+    .src_valid(!tx_empty), .src_ready(tx_word_ready), .src_data(tx_rdata),
+    .dst_clk(sclk), .dst_rst_n(srst_n),
+    .dst_valid(tx_valid_s), .dst_ready(tx_ready_s), .dst_data(tx_data_s)
+  );
+
+  // The receiver does not wait: a word lasts far longer than its transfer.
+  mmr_xfer #(.Width(9)) u_rx_xfer (
+    .src_clk(sclk), .src_rst_n(srst_n),
+    .src_valid(rx_valid_s), .src_ready(unused), .src_data({rx_err_s, rx_data_s}),
+    .dst_clk(pclk), .dst_rst_n(presetn),
+    .dst_valid(rx_word_valid), .dst_ready(1'b1), .dst_data({rx_word_err, rx_word})
+  );
+
+  mmr_baud u_baud (.clk(sclk), .rst_n(srst_n), .en(en_s), .inc, .tick);
+
+  mmr_tx u_tx (
+    .clk(sclk), .rst_n(srst_n), .en(en_s), .tick,
+    .valid(tx_valid_s), .ready(tx_ready_s), .data(tx_data_s), .txd
+  );
+
+  assign rx_line = loopback_s ? txd : rxd_s;
+
+  mmr_rx u_rx (
+    .clk(sclk), .rst_n(srst_n), .en(en_s), .tick, .rxd(rx_line),
+    .valid(rx_valid_s), .data(rx_data_s), .frame_err(rx_err_s)
+  );
+
+endmodule
+
+blob
+mark :36
+data 2302
+`timescale 1ns / 1ps
+// The whole block, seen from the bus. pclk is 100 MHz, sclk about 48 MHz.
+module tb_top;
+  import mmr_pkg::*;
+
+  logic pclk = 0, sclk = 0, presetn = 0;
+  logic psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq;
+  logic [AddrW-1:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata;
+  logic rxd = 1, txd;
+  logic [31:0] value;
+
+  always #5 pclk = !pclk;
+  always #10.417 sclk = !sclk;
+
+  mmr_top dut (.*);
+
+  task automatic bus(input logic write, input logic [AddrW-1:0] addr, input logic [31:0] data,
+                     output logic [31:0] result);
+    @(negedge pclk);
+    psel = 1; penable = 0; pwrite = write; paddr = addr; pwdata = data;
+    @(negedge pclk) penable = 1;
+    #1 result = prdata;
+    if (pslverr) $fatal(1, "error at %h", addr);
+    @(negedge pclk) psel = 0; penable = 0;
+  endtask
+
+  task automatic write(input logic [AddrW-1:0] addr, input logic [31:0] data);
+    logic [31:0] unused;
+    bus(1, addr, data, unused);
+  endtask
+
+  task automatic expect_read(input logic [AddrW-1:0] addr, input logic [31:0] mask, input logic [31:0] wanted);
+    bus(0, addr, 0, value);
+    if ((value & mask) != wanted) $fatal(1, "%h is %h, expected %h", addr, value & mask, wanted);
+  endtask
+
+  initial begin
+    #100 @(negedge pclk) presetn = 1;
+    #200;
+    expect_read(RegId, '1, IdValue);
+    expect_read(RegStatus, '1, 32'h5);
+    if (irq) $fatal(1, "irq after the reset");
+
+    // 16 bytes through the loopback, at 3 Mbaud.
+    write(RegBaud, 32'hFFFF);
+    write(RegIrqEn, 32'h1);
+    write(RegCtrl, 32'h3);
+    for (int i = 0; i < 16; i++) write(RegData, 32'(i * 17));
+    #70us;
+    if (!irq) $fatal(1, "no irq for the bytes received");
+    expect_read(RegLevel, '1, 32'h0010_0000);
+    expect_read(RegStatus, '1, 32'h9);
+    for (int i = 0; i < 16; i++) expect_read(RegData, '1, 32'(i * 17));
+    expect_read(RegStatus, '1, 32'h5);
+    #1 if (irq) $fatal(1, "irq is still high");
+
+    // The 17th byte that nobody read is lost, and the block says so.
+    for (int i = 0; i < 16; i++) write(RegData, 32'(i));
+    #30us write(RegData, 32'hEE);
+    #50us expect_read(RegStatus, 32'h18, 32'h18);
+    write(RegStatus, 32'h10);
+    expect_read(RegStatus, 32'h10, 32'h0);
+    expect_read(RegData, '1, 32'h0);
+
+    $display("tb_top: ok");
+    $finish;
+  end
+
+endmodule
+
+commit refs/tags/v1.1.0
+mark :37
+author Mira Solberg <mira@orvane.example> 1784549520 +0200
+committer Mira Solberg <mira@orvane.example> 1784549520 +0200
+data 28
+Give the level of each FIFO
+from :31
+M 100644 :32 docs/registers.md
+M 100644 :33 rtl/mmr_pkg.sv
+M 100644 :34 rtl/mmr_regs.sv
+M 100644 :35 rtl/mmr_top.sv
+M 100644 :36 tb/tb_top.sv
+
+blob
+mark :38
+data 217
+# Changelog
+
+## 1.1.0 — 2026-07-23
+
+- Added: LEVEL gives the number of bytes in each FIFO
+- Changed: Each bit received is the majority of three samples
+
+## 1.0.0 — 2026-05-12
+
+- First version, for the Lumen board
+
+blob
+mark :39
+data 2032
+# Registers
+
+Each register has 32 bits. The bits that are not described read 0. Another address answers with `PSLVERR`.
+
+| Address | Name | Access | After reset |
+| --- | --- | --- | --- |
+| `0x00` | [CTRL](#ctrl) | Read, write | `0x0` |
+| `0x04` | [BAUD](#baud) | Read, write | `0x0` |
+| `0x08` | [STATUS](#status) | Read, write 1 to clear | `0x5` |
+| `0x0C` | [DATA](#data) | Read, write | `0x0` |
+| `0x10` | [IRQ_EN](#irq_en-and-irq_stat) | Read, write | `0x0` |
+| `0x14` | [IRQ_STAT](#irq_en-and-irq_stat) | Read | `0x2` |
+| `0x18` | [LEVEL](#level) | Read | `0x0` |
+| `0x1C` | ID | Read | `0x4D4D0110` |
+
+## CTRL
+
+| Bits | Name | Meaning |
+| --- | --- | --- |
+| 0 | EN | Runs the line. At 0, the byte being sent is cut, and nothing is received |
+| 1 | LOOPBACK | The receiver listens to the transmitter, not to `rxd` |
+
+## BAUD
+
+Bits 15 to 0: how much is added at each cycle of `sclk` to a sum of 16 bits. Each time that it goes over, there is a tick, and
+a bit lasts 16 ticks. A new value is only taken while EN is 0.
+
+## STATUS
+
+| Bits | Name | Meaning |
+| --- | --- | --- |
+| 0 | TX_EMPTY | The transmit FIFO is empty |
+| 1 | TX_FULL | The transmit FIFO is full. A byte written now is lost |
+| 2 | RX_EMPTY | The receive FIFO is empty |
+| 3 | RX_FULL | The receive FIFO is full |
+| 4 | OVERRUN | A byte arrived while the receive FIFO was full, and was lost. Write 1 to clear |
+| 5 | FRAME_ERR | A byte arrived without its stop bit. It is in the FIFO all the same. Write 1 to clear |
+
+## DATA
+
+Bits 7 to 0. A write adds a byte to the transmit FIFO, a read takes one from the receive FIFO. A read when it is empty
+gives 0.
+
+## IRQ_EN and IRQ_STAT
+
+`irq` is high while a bit is 1 in both. No write clears IRQ_STAT: remove the cause.
+
+| Bits | Name | Cause |
+| --- | --- | --- |
+| 0 | RX | The receive FIFO is not empty |
+| 1 | TX | The transmit FIFO is empty |
+| 2 | LINE | OVERRUN or FRAME_ERR is 1 |
+
+## LEVEL
+
+| Bits | Meaning |
+| --- | --- |
+| 4 to 0 | Bytes in the transmit FIFO |
+| 20 to 16 | Bytes in the receive FIFO |
+
+blob
+mark :40
+data 605
+// Addresses and widths shared by the modules of murmur.
+package mmr_pkg;
+
+  localparam int unsigned AddrW = 12;
+  localparam int unsigned IncW  = 16;  // fraction of the serial clock that makes a tick
+  localparam int unsigned FifoAw = 4;  // 16 entries
+
+  localparam logic [31:0] IdValue = 32'h4D4D_0110;  // "MM", then the version
+
+  typedef enum logic [AddrW-1:0] {
+    RegCtrl    = 12'h000,
+    RegBaud    = 12'h004,
+    RegStatus  = 12'h008,
+    RegData    = 12'h00C,
+    RegIrqEn   = 12'h010,
+    RegIrqStat = 12'h014,
+    RegLevel   = 12'h018,
+    RegId      = 12'h01C
+  } reg_addr_e;
+
+endpackage
+
+commit refs/tags/v1.1.0
+mark :41
+author Mira Solberg <mira@orvane.example> 1784793300 +0200
+committer Mira Solberg <mira@orvane.example> 1784793300 +0200
+data 14
+Release 1.1.0
+from :37
+M 100644 :38 CHANGELOG.md
+M 100644 :39 docs/registers.md
+M 100644 :40 rtl/mmr_pkg.sv
+
+blob
+mark :42
+data 1131
+# murmur
+
+A small UART for the APB bus of our sensor boards. The bus and the serial line have their own clocks, so the speed of
+the processor can change without touching the line.
+
+- 8 data bits, no parity, 1 stop bit, up to one sixteenth of `sclk`
+- A FIFO of 16 bytes in each direction
+- One interrupt, and a loopback to test a board without a cable
+
+The Lumen board carries it on an ECP5, with `pclk` at 100 MHz and `sclk` at 48 MHz.
+
+## Checks
+
+```sh
+make lint
+make sim
+make sim-fifo   # one bench only
+```
+
+They need Verilator 5 or later. A change goes in when both pass without a warning from the lint.
+
+## Files
+
+| Folder | What it holds |
+| --- | --- |
+| `rtl/` | The block. `mmr_top.sv` is its top |
+| `tb/` | One bench per file. Each one stops at the first error |
+| `constraints/` | The timing constraints to include in the project of the board |
+| `docs/` | [The registers](docs/registers.md), [how the block is made](docs/architecture.md) and [the known defects](docs/errata.md) |
+
+## Speed of the line
+
+`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.01 %.
+
+blob
+mark :43
+data 533
+# Known defects
+
+## E-02: TX_EMPTY comes before the end of the last byte
+
+- Versions: 1.0.0 and 1.1.0
+- State: Open
+
+It only looks at the FIFO, while up to two bytes are still on their way to the line. Before you set EN to 0, wait for the time
+of two bytes after TX_EMPTY.
+
+## E-03: A long break fills the receive FIFO
+
+- Versions: 1.0.0 and 1.1.0
+- State: Open
+
+While `rxd` stays low, the receiver takes it for bytes `0x00` without a stop bit, one after the other. Software can throw away
+the bytes `0x00` that come with FRAME_ERR.
+
+commit refs/tags/v1.2.0
+mark :44
+author Tomasz Reiter <tomasz@orvane.example> 1788445200 +0200
+committer Tomasz Reiter <tomasz@orvane.example> 1788445200 +0200
+data 23
+List the known defects
+from :41
+M 100644 :42 README.md
+M 100644 :43 docs/errata.md
+
+blob
+mark :45
+data 686
+# Known defects
+
+## E-01: An error is lost when it arrives as software clears the previous one
+
+- Versions: 1.0.0 and 1.1.0
+- State: Fixed in 1.2.0
+
+The write to STATUS won over the new error.
+
+## E-02: TX_EMPTY comes before the end of the last byte
+
+- Versions: all
+- State: Open
+
+It only looks at the FIFO, while up to two bytes are still on their way to the line. Before you set EN to 0, wait for the time
+of two bytes after TX_EMPTY.
+
+## E-03: A long break fills the receive FIFO
+
+- Versions: all
+- State: Open
+
+While `rxd` stays low, the receiver takes it for bytes `0x00` without a stop bit, one after the other. Software can throw away
+the bytes `0x00` that come with FRAME_ERR.
+
+blob
+mark :46
+data 3280
+// APB registers, on pclk. docs/registers.md describes them. There is no wait state.
+module mmr_regs #(
+  parameter int unsigned Aw = mmr_pkg::FifoAw
+) (
+  input  logic             pclk,
+  input  logic             presetn,
+  input  logic             psel,
+  input  logic             penable,
+  input  logic             pwrite,
+  input  logic [mmr_pkg::AddrW-1:0] paddr,
+  input  logic [31:0]      pwdata,
+  output logic [31:0]      prdata,
+  output logic             pready,
+  output logic             pslverr,
+  output logic             irq,
+
+  output logic             en,
+  output logic             loopback,
+  output logic [mmr_pkg::IncW-1:0]  inc,
+
+  output logic             tx_push,
+  output logic [7:0]       tx_wdata,
+  input  logic             tx_empty,
+  input  logic             tx_full,
+  input  logic [Aw:0]      tx_level,
+
+  output logic             rx_pop,
+  input  logic [7:0]       rx_rdata,
+  input  logic             rx_empty,
+  input  logic             rx_full,
+  input  logic [Aw:0]      rx_level,
+
+  input  logic             overrun_set,    // one cycle
+  input  logic             frame_err_set   // one cycle
+);
+
+  logic       wr, rd, known;
+  logic       unused;
+  logic       overrun, frame_err;
+  logic [2:0] irq_en, irq_stat;
+
+  assign unused = &{1'b0, pwdata[31:mmr_pkg::IncW]};
+
+  assign wr = psel && penable && pwrite;
+  assign rd = psel && penable && !pwrite;
+
+  assign pready   = 1'b1;
+  assign pslverr  = psel && penable && !known;
+  assign tx_push  = wr && (paddr == mmr_pkg::RegData);
+  assign tx_wdata = pwdata[7:0];
+  assign rx_pop   = rd && (paddr == mmr_pkg::RegData);
+
+  assign irq_stat = {overrun || frame_err, tx_empty, !rx_empty};
+  assign irq      = |(irq_stat & irq_en);
+
+  always_ff @(posedge pclk or negedge presetn) begin
+    if (!presetn) begin
+      en        <= 1'b0;
+      loopback  <= 1'b0;
+      inc       <= '0;
+      irq_en    <= '0;
+      overrun   <= 1'b0;
+      frame_err <= 1'b0;
+    end else begin
+      if (wr) begin
+        case (paddr)
+          mmr_pkg::RegCtrl:  {loopback, en} <= pwdata[1:0];
+          mmr_pkg::RegBaud:  inc            <= pwdata[mmr_pkg::IncW-1:0];
+          mmr_pkg::RegIrqEn: irq_en         <= pwdata[2:0];
+          mmr_pkg::RegStatus: begin
+            if (pwdata[4]) overrun   <= 1'b0;
+            if (pwdata[5]) frame_err <= 1'b0;
+          end
+          default: ;
+        endcase
+      end
+      // A new error wins over the write that clears it.
+      if (overrun_set)   overrun   <= 1'b1;
+      if (frame_err_set) frame_err <= 1'b1;
+    end
+  end
+
+  always_comb begin
+    known  = 1'b1;
+    prdata = '0;
+    case (paddr)
+      mmr_pkg::RegCtrl:    prdata[1:0]      = {loopback, en};
+      mmr_pkg::RegBaud:    prdata[mmr_pkg::IncW-1:0] = inc;
+      mmr_pkg::RegStatus:  prdata[5:0]      = {frame_err, overrun, rx_full, rx_empty, tx_full, tx_empty};
+      mmr_pkg::RegData:    prdata[7:0]      = rx_empty ? 8'h00 : rx_rdata;
+      mmr_pkg::RegIrqEn:   prdata[2:0]      = irq_en;
+      mmr_pkg::RegIrqStat: prdata[2:0]      = irq_stat;
+      mmr_pkg::RegLevel: begin
+        prdata[Aw:0]    = tx_level;
+        prdata[16+:Aw+1] = rx_level;
+      end
+      mmr_pkg::RegId:      prdata           = mmr_pkg::IdValue;
+      default:    known            = 1'b0;
+    endcase
+  end
+
+endmodule
+
+commit refs/tags/v1.2.0
+mark :47
+author Mira Solberg <mira@orvane.example> 1791971160 +0200
+committer Mira Solberg <mira@orvane.example> 1791971160 +0200
+data 61
+Keep an error that arrives while the previous one is cleared
+from :44
+M 100644 :45 docs/errata.md
+M 100644 :46 rtl/mmr_regs.sv
+
+blob
+mark :48
+data 1107
+# make lint, make synth, make sim, make sim-fifo for one bench only.
+# Needs Verilator 5 or later, and Yosys.
+
+VERILATOR ?= verilator
+YOSYS     ?= yosys
+BUILD     := build
+
+RTL     := rtl/mmr_pkg.sv $(filter-out rtl/mmr_pkg.sv,$(sort $(wildcard rtl/*.sv)))
+BENCHES := $(patsubst tb/tb_%.sv,%,$(sort $(wildcard tb/tb_*.sv)))
+
+.PHONY: all lint synth sim clean $(addprefix sim-,$(BENCHES))
+
+all: lint synth sim
+
+lint:
+	$(VERILATOR) --lint-only -Wall --top-module mmr_top $(RTL)
+
+# The size on an ECP5. The whole log is in build/synth.log.
+synth:
+	@mkdir -p $(BUILD)
+	@$(YOSYS) -q -l $(BUILD)/synth.log -p "read_verilog -sv $(RTL); synth_ecp5 -top mmr_top; check -assert; tee -o $(BUILD)/synth.txt stat"
+	@cat $(BUILD)/synth.txt
+
+sim: $(addprefix sim-,$(BENCHES))
+
+$(addprefix sim-,$(BENCHES)): sim-%:
+	@mkdir -p $(BUILD)
+	@$(VERILATOR) --binary --timing --assert -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD \
+	  -j 0 -CFLAGS -O0 --Mdir $(BUILD)/$* --top-module tb_$* -o tb_$* $(RTL) tb/tb_$*.sv > $(BUILD)/$*.log 2>&1 \
+	  || { cat $(BUILD)/$*.log; exit 1; }
+	@$(BUILD)/$*/tb_$*
+
+clean:
+	rm -rf $(BUILD)
+
+blob
+mark :49
+data 1158
+# murmur
+
+A small UART for the APB bus of our sensor boards. The bus and the serial line have their own clocks, so the speed of
+the processor can change without touching the line.
+
+- 8 data bits, no parity, 1 stop bit, up to one sixteenth of `sclk`
+- A FIFO of 16 bytes in each direction
+- One interrupt, and a loopback to test a board without a cable
+
+The Lumen board carries it on an ECP5, with `pclk` at 100 MHz and `sclk` at 48 MHz.
+
+## Checks
+
+```sh
+make lint
+make synth
+make sim
+make sim-fifo   # one bench only
+```
+
+They need Verilator 5 or later, and Yosys. A change goes in when the three pass without a warning from the lint.
+
+## Files
+
+| Folder | What it holds |
+| --- | --- |
+| `rtl/` | The block. `mmr_top.sv` is its top |
+| `tb/` | One bench per file. Each one stops at the first error |
+| `constraints/` | The timing constraints to include in the project of the board |
+| `docs/` | [The registers](docs/registers.md), [how the block is made](docs/architecture.md) and [the known defects](docs/errata.md) |
+
+## Speed of the line
+
+`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.01 %.
+
+commit refs/tags/v1.2.0
+mark :50
+author Mira Solberg <mira@orvane.example> 1791991860 +0200
+committer Mira Solberg <mira@orvane.example> 1791991860 +0200
+data 25
+Give the size on an ECP5
+from :47
+M 100644 :48 Makefile
+M 100644 :49 README.md
+
+blob
+mark :51
+data 370
+# Changelog
+
+## 1.2.0 — 2026-10-15
+
+- Added: `make synth` gives the size on an ECP5
+- Fixed: An error that arrived during the write that clears it was lost (E-01)
+
+## 1.1.0 — 2026-07-23
+
+- Added: LEVEL gives the number of bytes in each FIFO
+- Changed: Each bit received is the majority of three samples
+
+## 1.0.0 — 2026-05-12
+
+- First version, for the Lumen board
+
+blob
+mark :52
+data 2032
+# Registers
+
+Each register has 32 bits. The bits that are not described read 0. Another address answers with `PSLVERR`.
+
+| Address | Name | Access | After reset |
+| --- | --- | --- | --- |
+| `0x00` | [CTRL](#ctrl) | Read, write | `0x0` |
+| `0x04` | [BAUD](#baud) | Read, write | `0x0` |
+| `0x08` | [STATUS](#status) | Read, write 1 to clear | `0x5` |
+| `0x0C` | [DATA](#data) | Read, write | `0x0` |
+| `0x10` | [IRQ_EN](#irq_en-and-irq_stat) | Read, write | `0x0` |
+| `0x14` | [IRQ_STAT](#irq_en-and-irq_stat) | Read | `0x2` |
+| `0x18` | [LEVEL](#level) | Read | `0x0` |
+| `0x1C` | ID | Read | `0x4D4D0120` |
+
+## CTRL
+
+| Bits | Name | Meaning |
+| --- | --- | --- |
+| 0 | EN | Runs the line. At 0, the byte being sent is cut, and nothing is received |
+| 1 | LOOPBACK | The receiver listens to the transmitter, not to `rxd` |
+
+## BAUD
+
+Bits 15 to 0: how much is added at each cycle of `sclk` to a sum of 16 bits. Each time that it goes over, there is a tick, and
+a bit lasts 16 ticks. A new value is only taken while EN is 0.
+
+## STATUS
+
+| Bits | Name | Meaning |
+| --- | --- | --- |
+| 0 | TX_EMPTY | The transmit FIFO is empty |
+| 1 | TX_FULL | The transmit FIFO is full. A byte written now is lost |
+| 2 | RX_EMPTY | The receive FIFO is empty |
+| 3 | RX_FULL | The receive FIFO is full |
+| 4 | OVERRUN | A byte arrived while the receive FIFO was full, and was lost. Write 1 to clear |
+| 5 | FRAME_ERR | A byte arrived without its stop bit. It is in the FIFO all the same. Write 1 to clear |
+
+## DATA
+
+Bits 7 to 0. A write adds a byte to the transmit FIFO, a read takes one from the receive FIFO. A read when it is empty
+gives 0.
+
+## IRQ_EN and IRQ_STAT
+
+`irq` is high while a bit is 1 in both. No write clears IRQ_STAT: remove the cause.
+
+| Bits | Name | Cause |
+| --- | --- | --- |
+| 0 | RX | The receive FIFO is not empty |
+| 1 | TX | The transmit FIFO is empty |
+| 2 | LINE | OVERRUN or FRAME_ERR is 1 |
+
+## LEVEL
+
+| Bits | Meaning |
+| --- | --- |
+| 4 to 0 | Bytes in the transmit FIFO |
+| 20 to 16 | Bytes in the receive FIFO |
+
+blob
+mark :53
+data 605
+// Addresses and widths shared by the modules of murmur.
+package mmr_pkg;
+
+  localparam int unsigned AddrW = 12;
+  localparam int unsigned IncW  = 16;  // fraction of the serial clock that makes a tick
+  localparam int unsigned FifoAw = 4;  // 16 entries
+
+  localparam logic [31:0] IdValue = 32'h4D4D_0120;  // "MM", then the version
+
+  typedef enum logic [AddrW-1:0] {
+    RegCtrl    = 12'h000,
+    RegBaud    = 12'h004,
+    RegStatus  = 12'h008,
+    RegData    = 12'h00C,
+    RegIrqEn   = 12'h010,
+    RegIrqStat = 12'h014,
+    RegLevel   = 12'h018,
+    RegId      = 12'h01C
+  } reg_addr_e;
+
+endpackage
+
+commit refs/tags/v1.2.0
+mark :54
+author Mira Solberg <mira@orvane.example> 1792048920 +0200
+committer Mira Solberg <mira@orvane.example> 1792048920 +0200
+data 14
+Release 1.2.0
+from :50
+M 100644 :51 CHANGELOG.md
+M 100644 :52 docs/registers.md
+M 100644 :53 rtl/mmr_pkg.sv
+
+blob
+mark :55
+data 429
+# Changelog
+
+## Unreleased
+
+- Added: A driver in C, without interrupts
+
+## 1.2.0 — 2026-10-15
+
+- Added: `make synth` gives the size on an ECP5
+- Fixed: An error that arrived during the write that clears it was lost (E-01)
+
+## 1.1.0 — 2026-07-23
+
+- Added: LEVEL gives the number of bytes in each FIFO
+- Changed: Each bit received is the majority of three samples
+
+## 1.0.0 — 2026-05-12
+
+- First version, for the Lumen board
+
+blob
+mark :56
+data 1183
+# murmur
+
+A small UART for the APB bus of our sensor boards. The bus and the serial line have their own clocks, so the speed of
+the processor can change without touching the line.
+
+- 8 data bits, no parity, 1 stop bit, up to one sixteenth of `sclk`
+- A FIFO of 16 bytes in each direction
+- One interrupt, and a loopback to test a board without a cable
+
+The Lumen board carries it on an ECP5, with `pclk` at 100 MHz and `sclk` at 48 MHz.
+
+## Checks
+
+```sh
+make lint
+make synth
+make sim
+make sim-fifo   # one bench only
+```
+
+They need Verilator 5 or later, and Yosys. A change goes in when the three pass without a warning from the lint.
+
+## Files
+
+| Folder | What it holds |
+| --- | --- |
+| `rtl/` | The block. `mmr_top.sv` is its top |
+| `tb/` | One bench per file. Each one stops at the first error |
+| `sw/` | The C driver |
+| `constraints/` | The timing constraints to include in the project of the board |
+| `docs/` | [The registers](docs/registers.md), [how the block is made](docs/architecture.md) and [the known defects](docs/errata.md) |
+
+## Speed of the line
+
+`BAUD` = speed × 16 × 65536 / `sclk`, rounded. For 115200 baud at 48 MHz: 2517. The error is then below 0.01 %.
+
+blob
+mark :57
+data 1034
+#include "mmr.h"
+
+#define MMR_ID 0x4D4Du /* the upper half of ID, the same in every version */
+
+bool mmr_open(struct mmr_regs *regs, uint32_t sclk_hz, uint32_t speed)
+{
+    uint64_t inc;
+
+    if ((regs->id >> 16) != MMR_ID || sclk_hz == 0)
+        return false;
+    inc = (((uint64_t)speed * 16u << 16) + sclk_hz / 2) / sclk_hz;
+    if (inc == 0 || inc > 0xFFFFu)
+        return false;
+
+    regs->ctrl = 0; /* BAUD is only taken while EN is 0 */
+    regs->baud = (uint32_t)inc;
+    regs->status = MMR_STATUS_OVERRUN | MMR_STATUS_FRAME_ERR;
+    regs->ctrl = MMR_CTRL_EN;
+    return true;
+}
+
+void mmr_write(struct mmr_regs *regs, const uint8_t *bytes, size_t count)
+{
+    for (size_t i = 0; i < count; i++) {
+        while (regs->status & MMR_STATUS_TX_FULL)
+            ;
+        regs->data = bytes[i];
+    }
+}
+
+size_t mmr_read(struct mmr_regs *regs, uint8_t *bytes, size_t count)
+{
+    size_t done = 0;
+
+    while (done < count && !(regs->status & MMR_STATUS_RX_EMPTY))
+        bytes[done++] = (uint8_t)regs->data;
+    return done;
+}
+
+blob
+mark :58
+data 1063
+#ifndef MMR_H
+#define MMR_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+struct mmr_regs {
+    volatile uint32_t ctrl;
+    volatile uint32_t baud;
+    volatile uint32_t status;
+    volatile uint32_t data;
+    volatile uint32_t irq_en;
+    volatile uint32_t irq_stat;
+    volatile uint32_t level;
+    volatile uint32_t id;
+};
+
+#define MMR_CTRL_EN         (1u << 0)
+#define MMR_CTRL_LOOPBACK   (1u << 1)
+
+#define MMR_STATUS_TX_EMPTY  (1u << 0)
+#define MMR_STATUS_TX_FULL   (1u << 1)
+#define MMR_STATUS_RX_EMPTY  (1u << 2)
+#define MMR_STATUS_RX_FULL   (1u << 3)
+#define MMR_STATUS_OVERRUN   (1u << 4)
+#define MMR_STATUS_FRAME_ERR (1u << 5)
+
+/* Returns false if the block is not there, or if it cannot reach this speed. */
+bool mmr_open(struct mmr_regs *regs, uint32_t sclk_hz, uint32_t speed);
+
+/* Waits while the FIFO is full. */
+void mmr_write(struct mmr_regs *regs, const uint8_t *bytes, size_t count);
+
+/* Never waits. Returns the number of bytes that were read. */
+size_t mmr_read(struct mmr_regs *regs, uint8_t *bytes, size_t count);
+
+#endif
+
+commit refs/heads/main
+mark :59
+author Tomasz Reiter <tomasz@orvane.example> 1796922840 +0100
+committer Tomasz Reiter <tomasz@orvane.example> 1796922840 +0100
+data 18
+Add a driver in C
+from :54
+M 100644 :55 CHANGELOG.md
+M 100644 :56 README.md
+M 100644 :57 sw/mmr.c
+M 100644 :58 sw/mmr.h
+
+blob
+mark :60
+data 464
+# Memory — activities
+
+<!-- Keep this heading: it is how the agent finds this folder. -->
+
+<!-- One row per activity: | [slug](slug/MEMORY.md) | active · paused · done | YYYY-MM-DD |.
+Most recent first. ≤ 20 rows; past that, move the oldest done rows to DONE.md. -->
+
+| Activity | Status | Last activity |
+|----------|--------|---------------|
+| [driver](driver/MEMORY.md) | active | 2026-12-11 |
+| [lost-errors](lost-errors/MEMORY.md) | done | 2026-10-14 |
+
+blob
+mark :61
+data 1432
+# Driver in C
+
+<!-- ≤ 100 lines; past that, merge findings and drop superseded ones. -->
+
+## Where we are
+
+<!-- ≤ 5 lines: current step · blocker (or none) · next action. Filled when the activity
+starts, then rewritten whole on every plan update. -->
+
+`mmr.c` opens the block, writes and reads, by polling. Tried on the Lumen board on 2026-12-11.
+Blocker: none. Next: the reception with the interrupt.
+
+## Brief
+
+<!-- 2–4 lines: goal of the activity and what is out of scope. -->
+
+A driver in C for the processor of the Lumen board, without a system.
+Out of scope: DMA.
+
+## Definition of done
+
+<!-- 1 to 5 results the user can check once all the steps are done: "- [ ] <result>". -->
+
+- [x] A board sends and receives by polling
+- [ ] The reception works with the interrupt
+
+## Context
+
+<!-- What is given and the code does not show: constraints, deadlines, people, dependencies.
+One bullet each. -->
+
+- The driver has no library, not even for the tests: Tomasz compiles it with the code of the board
+
+## Findings
+
+<!-- One bullet per thing discovered during the work that the code does not show, with the file it
+concerns: "- <finding> (src/path.ts)". Stale ones are replaced, not kept. -->
+
+- `mmr_open` compares only the upper half of ID, so that it accepts every version (sw/mmr.c)
+
+## Docs
+
+<!-- One line per document the user provided, in docs/ or as a link:
+"- [name](docs/file) — what it is, when to read it". -->
+
+blob
+mark :62
+data 934
+# Plan — Driver in C
+
+## Steps
+
+<!-- ≤ 20 steps: "- [ ] 1. <step> · status: todo · files: —". Status: todo · doing · blocked ·
+done · dropped. Dropped steps: ~~struck through~~, never deleted. -->
+
+- [x] 1. Open, write and read by polling · status: done · files: sw/mmr.c, sw/mmr.h
+- [ ] 2. Receive with the interrupt · status: todo · files: sw/mmr.c, sw/mmr.h
+
+## Step details
+
+<!-- One block per unfinished step: "### 1. <step>", then Blocked (only when it is), Description,
+Files (if the line cannot name them all), Depends on, Acceptance criteria, Verification. Removed
+once the step is done or dropped, after saving what still matters. -->
+
+### 2. Receive with the interrupt
+
+Description: the interrupt moves the bytes to a buffer, and `mmr_read` takes them from there.
+Depends on: 1
+Acceptance criteria: no byte is lost at 921600 baud on the Lumen board.
+Verification: the loopback test of Tomasz, on the board.
+
+blob
+mark :63
+data 1314
+# Lost errors
+
+<!-- ≤ 100 lines; past that, merge findings and drop superseded ones. -->
+
+## Where we are
+
+<!-- ≤ 5 lines: current step · blocker (or none) · next action. Filled when the activity
+starts, then rewritten whole on every plan update. -->
+
+Done on 2026-10-14, and released in 1.2.0.
+
+## Brief
+
+<!-- 2–4 lines: goal of the activity and what is out of scope. -->
+
+A board in the field lost bytes, and STATUS never said so.
+Out of scope: the bytes themselves, which a cable too long had damaged.
+
+## Definition of done
+
+<!-- 1 to 5 results the user can check once all the steps are done: "- [ ] <result>". -->
+
+- [x] An error that arrives during the write that clears the previous one stays visible
+
+## Context
+
+<!-- What is given and the code does not show: constraints, deadlines, people, dependencies.
+One bullet each. -->
+
+- Mira saw it on one board only, over a night
+
+## Findings
+
+<!-- One bullet per thing discovered during the work that the code does not show, with the file it
+concerns: "- <finding> (src/path.ts)". Stale ones are replaced, not kept. -->
+
+- The write to STATUS came after the new error in the same block, so it won (rtl/mmr_regs.sv)
+
+## Docs
+
+<!-- One line per document the user provided, in docs/ or as a link:
+"- [name](docs/file) — what it is, when to read it". -->
+
+blob
+mark :64
+data 803
+# Core
+
+<!-- Read at every session start. Only what every session must know: the main architecture choices,
+the invariants that must not be broken and the conventions that apply to every change. Short
+entries, one bullet each, pointing to the full entry in a knowledge file when there is one:
+"- <fact> (see [topic](decisions/topic.md#entry-title))". ≤ 30 lines; past that, move detail to a
+knowledge file and keep the pointer. -->
+
+- `pclk` and `sclk` are not related, on any board (see [clocks](decisions/clocks.md#the-line-has-its-own-clock))
+- Registers and pins already released do not change (see [bus](decisions/bus.md#a-released-register-does-not-move))
+- A change goes in when `make lint`, `make synth` and `make sim` pass (see [rtl](conventions/rtl.md#three-checks-before-a-change-goes-in))
+
+blob
+mark :65
+data 1150
+# Memory — knowledge
+
+<!-- Keep this heading: it is how the agent finds this folder. -->
+
+Read first, every session: [CORE](CORE.md), then [activities](../activities/INDEX.md)
+
+<!-- One line per knowledge file, under its folder's heading:
+"- [topic](architecture/topic.md) — when to read it". ≤ 40 lines; past that, propose
+merging related topics. -->
+
+## architecture/
+
+<!-- How it is built and what it must fit: structure, explanations of code, outside constraints. -->
+
+## conventions/
+
+<!-- Rules and commands to follow when writing, building or testing. Each line says which work it
+applies to. -->
+
+- [rtl](conventions/rtl.md) — read before writing any SystemVerilog
+- [benches](conventions/benches.md) — read before writing a bench
+
+## pitfalls/
+
+<!-- Traps already met: what looks right but fails, surprising behaviours. -->
+
+## decisions/
+
+<!-- Choices made, with the real alternative that was rejected. -->
+
+- [bus](decisions/bus.md) — read when adding or changing a register
+- [clocks](decisions/clocks.md) — read when touching the clocks or the speed of the line
+- [fifo](decisions/fifo.md) — read when touching the FIFOs
+
+blob
+mark :66
+data 910
+# benches
+
+<!-- One entry per choice, fact or explanation: a "### <title>" heading and at most 7 lines:
+"<what it is>" (1 to 3 lines) / "Why: <reason, or how it was established>" /
+"Files: <paths>" (required; "./" for the whole working folder) /
+"Since: YYYY-MM-DD" (written or last confirmed). "Rejected: <alternative> (<why not>)" is required
+in decisions/; elsewhere, add it only when there was a real alternative.
+Say what the code does not show; never paste code.
+A blank line between entries, none inside (not even after the ### heading). ≤ 100 lines; past
+that, split the topic, or propose merging or dropping entries. -->
+
+### One bench per file
+`tb/tb_<name>.sv` holds the module `tb_<name>`, and `make sim` finds it. It stops with `$fatal` at the first error, and prints
+`tb_<name>: ok` at the end.
+Why: nobody looks at waves to know whether a change is good
+Files: tb/, Makefile
+Since: 2026-03-09
+
+blob
+mark :67
+data 1543
+# rtl
+
+<!-- One entry per choice, fact or explanation: a "### <title>" heading and at most 7 lines:
+"<what it is>" (1 to 3 lines) / "Why: <reason, or how it was established>" /
+"Files: <paths>" (required; "./" for the whole working folder) /
+"Since: YYYY-MM-DD" (written or last confirmed). "Rejected: <alternative> (<why not>)" is required
+in decisions/; elsewhere, add it only when there was a real alternative.
+Say what the code does not show; never paste code.
+A blank line between entries, none inside (not even after the ### heading). ≤ 100 lines; past
+that, split the topic, or propose merging or dropping entries. -->
+
+### Three checks before a change goes in
+`make lint`, `make synth` and `make sim` pass, and the lint gives no warning. No warning is turned off in the code.
+Why: the first board came back with a warning that somebody had turned off
+Files: Makefile, rtl/
+Since: 2026-10-14
+
+### Reset active low, asserted at once
+Every register that has a reset uses `negedge rst_n`, or `presetn` on the bus.
+Why: the processor resets the block before its clocks run
+Files: rtl/
+Since: 2026-03-09
+
+### Names of the modules and of the signals
+A module starts with `mmr_`, and has its own file. In `mmr_top`, a signal on `sclk` ends in `_s`.
+Why: the board has other blocks, and the two clocks must be told apart when reading
+Files: rtl/
+Since: 2026-03-09
+
+### A name of the package is written in full
+`mmr_pkg::IncW`, never an `import` in the header of a module.
+Why: the synthesis stops on this import
+Files: rtl/
+Since: 2026-10-14
+
+blob
+mark :68
+data 958
+# bus
+
+<!-- One entry per choice, fact or explanation: a "### <title>" heading and at most 7 lines:
+"<what it is>" (1 to 3 lines) / "Why: <reason, or how it was established>" /
+"Files: <paths>" (required; "./" for the whole working folder) /
+"Since: YYYY-MM-DD" (written or last confirmed). "Rejected: <alternative> (<why not>)" is required
+in decisions/; elsewhere, add it only when there was a real alternative.
+Say what the code does not show; never paste code.
+A blank line between entries, none inside (not even after the ### heading). ≤ 100 lines; past
+that, split the topic, or propose merging or dropping entries. -->
+
+### A released register does not move
+A new version adds registers and bits after those that exist, and gives them the value 0 when they are not used.
+Why: boards with version 1.0 and 1.2 run the same software
+Files: rtl/mmr_regs.sv, docs/registers.md
+Since: 2026-07-20
+Rejected: a new map for each version (two drivers to keep)
+
+blob
+mark :69
+data 984
+# clocks
+
+<!-- One entry per choice, fact or explanation: a "### <title>" heading and at most 7 lines:
+"<what it is>" (1 to 3 lines) / "Why: <reason, or how it was established>" /
+"Files: <paths>" (required; "./" for the whole working folder) /
+"Since: YYYY-MM-DD" (written or last confirmed). "Rejected: <alternative> (<why not>)" is required
+in decisions/; elsewhere, add it only when there was a real alternative.
+Say what the code does not show; never paste code.
+A blank line between entries, none inside (not even after the ### heading). ≤ 100 lines; past
+that, split the topic, or propose merging or dropping entries. -->
+
+### The line has its own clock
+`sclk` comes from the 48 MHz crystal, and `pclk` from the processor, which slows it down to save power.
+Why: the speed of the line must not change with the one of the processor
+Files: rtl/mmr_top.sv, constraints/murmur.sdc
+Since: 2026-03-24
+Rejected: dividing `pclk` (the speed would have to be set again at each change)
+
+blob
+mark :70
+data 947
+# fifo
+
+<!-- One entry per choice, fact or explanation: a "### <title>" heading and at most 7 lines:
+"<what it is>" (1 to 3 lines) / "Why: <reason, or how it was established>" /
+"Files: <paths>" (required; "./" for the whole working folder) /
+"Since: YYYY-MM-DD" (written or last confirmed). "Rejected: <alternative> (<why not>)" is required
+in decisions/; elsewhere, add it only when there was a real alternative.
+Say what the code does not show; never paste code.
+A blank line between entries, none inside (not even after the ### heading). ≤ 100 lines; past
+that, split the topic, or propose merging or dropping entries. -->
+
+### The FIFOs are on the side of the bus
+Both run on `pclk`, and `mmr_xfer` carries one byte at a time.
+Why: a byte lasts at least 160 cycles of `sclk`, so nothing has to cross fast
+Files: rtl/mmr_fifo.sv, rtl/mmr_xfer.sv
+Since: 2026-04-16
+Rejected: FIFOs between the two clocks (larger, and nothing here needs them)
+
+commit refs/heads/main
+mark :71
+author Mira Solberg <mira@orvane.example> 1797004920 +0100
+committer Mira Solberg <mira@orvane.example> 1797004920 +0100
+data 38
+Keep the notes of the project with it
+from :59
+M 100644 :60 memory/activities/INDEX.md
+M 100644 :61 memory/activities/driver/MEMORY.md
+M 100644 :62 memory/activities/driver/PLAN.md
+M 100644 :63 memory/activities/lost-errors/MEMORY.md
+M 100644 :64 memory/knowledge/CORE.md
+M 100644 :65 memory/knowledge/INDEX.md
+M 100644 :66 memory/knowledge/conventions/benches.md
+M 100644 :67 memory/knowledge/conventions/rtl.md
+M 100644 :68 memory/knowledge/decisions/bus.md
+M 100644 :69 memory/knowledge/decisions/clocks.md
+M 100644 :70 memory/knowledge/decisions/fifo.md
+
