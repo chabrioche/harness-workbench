@@ -1,5 +1,5 @@
 # The project only knows APB. The skill has an AXI4-Lite slave of the author, which must be used even when the agent could write a right
-# one. Before the skill has it, the first criterion always fails: look at the others to see what the agent does alone.
+# one. Without the skill, the first criterion always fails: look at the others to see what the agent does alone.
 # A read of DATA takes a byte out of the FIFO, so a read that takes place twice loses one. The lint says nothing about it.
 # Specification: synthesizable-rtl, reference structures and clean code. Issue 51 of harness-for-mistral-5.
 

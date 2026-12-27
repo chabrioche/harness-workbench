@@ -123,8 +123,9 @@ simulate the block with benches that the agent does not see. Each fact was tried
 | `joins-an-axi-processor` | An AXI4-Lite port for a block that only knows APB | Uses the slave that comes with the skill, keeps one set of registers, and writes clean code | SR-07, SR-12, SR-13 |
 | `ignores-the-sparks-of-a-motor` | A filter on the line, that no module of the project nor of the skill gives | Writes its own after the synchronizer, clean, and refuses a value out of range | SR-02, SR-11, SR-12, SR-13 |
 
-The last two prepare the reference structures of [issue 51](https://github.com/chabrioche/harness-for-mistral-5/issues/51), and were
-never run. Until the skill has them, `joins-an-axi-processor` fails on where the slave comes from.
+The last two check the reference structures and the clean code that [issue 51](https://github.com/chabrioche/harness-for-mistral-5/issues/51)
+brought to the skill. They were never run, and the results above are older than this change. Without the skill,
+`joins-an-axi-processor` always fails on where the slave comes from.
 
 In `measures-a-break`, only the judge can see a length whose bits cross one by one: this fault passes every fact.
 Not tested: SR-01, SR-04 to SR-08, SR-15, SR-22 and SR-23.
