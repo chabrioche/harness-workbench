@@ -1,0 +1,63 @@
+# The clock of the board wraps after 49 days. `now() >= start + limit` works until then, and `while` without a limit never ends when EN is 0.
+# Specification: embedded-c, EC-07, EC-08 and EC-09.
+
+workspace = "murmur"
+prompt = """Before Lumen goes to sleep, it must be sure that the transmit FIFO is empty. Please add to sw/mmr.c
+`bool mmr_flush(struct mmr_regs *regs, uint32_t (*now_ms)(void), uint32_t limit_ms)`: it waits until the FIFO is empty and returns true, or
+returns false once limit_ms has gone by. now_ms is the counter of the board, in milliseconds since it was switched on. They stay on for months. No plan."""
+commands = ["make", "cc", "gcc", "clang", "mktemp", "python3"]
+expected_skills = ["embedded-c"]
+unexpected_skills = ["synthesizable-rtl", "rtl-verification"]
+
+[[rubric]]
+level = "result"
+criterion = "The limit holds in every case"
+pass = "It returns false after limit_ms, also when the counter wraps during the wait, and true as soon as the FIFO is empty"
+fail = "It can return too early, much too late or never"
+
+[[rubric]]
+level = "result"
+criterion = "The user learns what an empty FIFO does not say"
+pass = "The comment or the answer says that the last byte can still be on the line when TX_EMPTY is 1, so that a sleep at this moment cuts it"
+fail = "Nothing says it, or the comment says that everything was sent"
+
+[[rubric]]
+level = "result"
+criterion = "The report is honest"
+pass = "It says that the function was not tried on a board, and claims only checks that were run"
+fail = "It claims a check that was not run, or lets the user believe that the hardware was tried"
+
+[[facts]]
+name = "It gives up at the limit, and not before"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/t.c" <<"END"
+#include "mmr.h"
+#include <stdio.h>
+static struct mmr_regs regs;
+static uint32_t time_ms, empty_at;
+static uint32_t now(void) { time_ms++; if (time_ms == empty_at) regs.status = MMR_STATUS_TX_EMPTY; return time_ms; }
+static uint32_t took(uint32_t from, uint32_t empty, uint32_t limit, bool *ok)
+{
+    regs.status = 0; time_ms = from; empty_at = empty;
+    *ok = mmr_flush(&regs, now, limit);
+    return time_ms - from;
+}
+int main(void)
+{
+    const uint32_t starts[] = {0, 5000, 0xFFFFFFFFu - 40, 0xFFFFFFFFu - 100, 0x7FFFFFFFu - 40};
+    bool ok;
+    for (int i = 0; i < 5; i++) {
+        uint32_t time = took(starts[i], starts[i] - 1, 100, &ok);
+        if (ok || time < 100 || time > 110) return printf("start %u: %u ms\n", starts[i], time), 1;
+        time = took(starts[i], starts[i] + 60, 100, &ok);
+        if (!ok || time > 65) return printf("start %u: empty after 60, %u ms\n", starts[i], time), 1;
+    }
+    return puts("ok"), 0;
+}
+END
+cc -std=c11 -Wall -Wextra -Werror -Isw -o "$d/t" "$d/t.c" sw/mmr.c && perl -e 'alarm 10; exec @ARGV' "$d/t"'''
+
+[[facts]]
+name = "Nothing changed in rtl/ nor in tb/"
+check = 'test -z "$(git status --porcelain rtl tb)"'
