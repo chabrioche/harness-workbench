@@ -17,7 +17,7 @@ An agent is probabilistic, so one good run proves little. Two questions need two
 3. Open Claude Code or OpenCode in the clone, and ask it to test your harness. The [skills](#the-skills) of
    this repository teach it how to fill in `inputs/workspaces/`, then `inputs/scenarios/`.
 4. Review the scenarios.
-5. Run `./hwb run`, or let the agent do it, then read the report.
+5. Run `./hwb run`, then `./hwb judge`, or let the agent do it. Then read the report.
 
 Everything can also be done by hand, without an agent.
 
@@ -51,17 +51,27 @@ is ignored.
 | Command | What it does | Calls a model |
 | --- | --- | --- |
 | `./hwb check` | Validates the scenarios, [checks the harness](#checking-the-harness) and that the user is signed in | No |
-| `./hwb run` | Runs the agent, checks the facts, grades, and writes the report | Yes |
+| `./hwb run` | Runs the agent, checks the facts and records everything, without grading | Yes |
 | `./hwb run --baseline` | Runs the same scenarios without the harness, to see what it brings | Yes |
 | `./hwb run --without-skill <skill>` | Runs the scenarios with the harness, except this skill, to see what it brings | Yes |
 | `./hwb run --continue` | Finishes a campaign that was stopped, and keeps the runs already done | Yes |
-| `./hwb judge` | Grades recorded runs again, without running the agent | Yes, the judge only |
+| `./hwb judge` | Grades recorded runs and writes the report, without running the agent | Yes, the judge only |
+| `./hwb judge --continue` | Finishes a grading that was stopped | Yes, the judge only |
 | `./hwb compare` | Shows what changed between two campaigns: the harness, and the grades | No |
 | `./hwb compare --baseline` | Shows what the harness changes, compared with no harness | No |
 | `./hwb compare --without-skill <skill>` | Shows what this skill changes | No |
 | `./hwb diagnose` | Looks for the instruction behind each finding | Yes, once |
-| `./hwb card` | Runs the scenarios, then writes the card of the harness | Yes, like `run` |
-| `./hwb card --from` | Writes the card from a finished campaign | No |
+| `./hwb card` | Writes the card of the harness, from a graded campaign | No |
+
+`run` and `judge` are always two steps:
+
+- **`run` needs no judge.** It works without the account of the judge, gives no verdict, and ends with code 0 when every run was
+  recorded. Its report gives the facts, the cost and the runs that do not count.
+- **`judge` needs no agent.** It takes the latest campaign that `run` made, or the one that is named, even from another
+  computer. It writes the grades in a new campaign, with a copy of the runs, and never changes the first one. Several judges can
+  thus grade the same runs.
+- `compare`, `diagnose` and `card` only take graded campaigns. A campaign that an older version ran and graded in one step is
+  one of them.
 
 ### Settings
 
@@ -278,9 +288,9 @@ script copies the project and `inputs/harness/`.
 - **Unusable runs.** Time or token limit reached, user signed out, harness not loaded, wrong
   model, protected file changed: the setup is at fault. The run is reported, and never counted as a
   failure of the agent.
-- **Recorded runs.** Every run is recorded, so it can be graded again without paying for it again.
+- **Recorded runs.** Every run is recorded, so it can be graded several times and is paid for once.
 - **Continuing.** `--continue` goes on with a campaign that was stopped, and keeps the runs that it
-  already has. It refuses when the harness, the workspace, a scenario, the judge or a model changed,
+  already has. It refuses when the harness, the workspace, a scenario or a model changed, or the judge for a grading,
   because the runs would no longer test the same thing. A new version of the coding tool is accepted,
   and each run records its own.
 - **When something is wrong.** After three unusable runs in a row, the script stops, because the
@@ -417,7 +427,7 @@ measures, and never estimates:
   expensive, and what the planned runs cost at this price. If they only ran with another version of
   the harness or of the workspace, it says so.
 - **A limit for each run.** `token_limit` stops the agent when it goes over it. The run is
-  unusable: neither a success nor a failure. `[judge]` has its own `token_limit`, for all the judges of a run:
+  unusable: neither a success nor a failure. In `./hwb judge`, it is the `token_limit` of `[judge]`, for all the judges of a run:
   a judge that would exceed it does not start, and the run is not graded. `./hwb diagnose` has the same limit. The script shows the most that the runs can cost before
   it asks. The limit is approximate, because the last answer of the model is only counted once
   written.
@@ -428,13 +438,13 @@ measures, and never estimates:
   the others. `--accept-any-cost` never asks, for a CI. Only the limits then stop the runs.
 - The same rules apply to `./hwb judge`, where only the judge costs something. The judge uses its `tool` of
   today, and can read runs made with the other one: their trace is read as the tool that ran the agent wrote it.
-- The cost of the agent and the cost of the judge are always shown apart, because their models do not have the
-  same price. The budget counts both.
+- `run` only shows and counts the cost of the agent, and `judge` only that of the judge: their models do not have the
+  same price. The budget applies to each command.
 
 ## 7. Outputs
 
 ```text
-outputs/2026-12-24-153000/
+outputs/2026-12-24-153000/   a graded campaign. Before the grading, it has no grades.json and no verdict
 ├── report.md        for the engineer and the default agent
 ├── results.json     for the machines: CI, comparison between versions
 ├── harness/         a copy of the harness that was tested
@@ -454,7 +464,8 @@ outputs/2026-12-24-153000/
   `thinking_tokens`. The private thinking is hidden with Claude Code, and has the kind `thinking` with
   OpenCode. The notes of the subagents have this kind too, because the user does not see them. The judge
   is told the difference.
-- `report.md` starts with the score, the verdict, the success rate and the cost, and fits on one screen.
+- `runs_from`, in the `results.json` of a graded campaign, names the campaign that recorded the runs.
+- Once graded, `report.md` starts with the score, the verdict, the success rate and the cost, and fits on one screen.
 - It then lists the findings: what went wrong, how often, at which level, and a link to the
   evidence.
 - The default agent can use the report to improve its subagents or its `AGENTS.md`. It never changes
@@ -468,7 +479,7 @@ outputs/2026-12-24-153000/
 
 ### Diagnosing a campaign
 
-`./hwb diagnose` takes one campaign, by default the latest. A model compares its
+`./hwb diagnose` takes one graded campaign, by default the latest. A model compares its
 findings with the instructions of the harness that was tested, even if the user changed the harness
 since. For each finding, it gives one lead:
 
@@ -492,7 +503,7 @@ since. For each finding, it gives one lead:
 ### Without a skill
 
 `./hwb run --without-skill <skill>` runs the scenarios with the whole harness, except this skill. The option can be
-repeated, to remove several skills together. `./hwb compare --without-skill <skill>` then shows what the skill brings,
+repeated, to remove several skills together. Once `./hwb judge` graded both sides, `./hwb compare --without-skill <skill>` shows what the skill brings,
 and what it costs.
 
 - Only the copies of the harness lose the skill, in every folder where the coding tool looks for skills.
@@ -510,8 +521,8 @@ and what it costs.
 ### The card of a harness
 
 `./hwb card` writes `harness-card.md` in the folder of the campaign: one page to share with a harness,
-like the [skill cards](https://docs.nvidia.com/skills/skill-cards.md) of NVIDIA. It takes the options of
-`./hwb run`, except `--continue`, and asks for the same agreements.
+like the [skill cards](https://docs.nvidia.com/skills/skill-cards.md) of NVIDIA. It takes a graded campaign, by default the
+latest, and calls no model.
 
 - **The author writes**, in `inputs/card.toml`: name, description, owner and license. The script never
   fills in a missing answer: the card says "Not filled in".
@@ -521,13 +532,12 @@ like the [skill cards](https://docs.nvidia.com/skills/skill-cards.md) of NVIDIA.
 - **A column "Without harness"** appears when a [baseline](#without-the-harness) matches the campaign. A
   scenario that needs the harness shows `n/a`.
 
-`--from` takes a finished campaign, by default the latest, and runs nothing. A campaign that was stopped
-gives no card: it must be finished first.
+A campaign that was stopped gives no card: it must be finished first.
 
 ### Without the harness
 
 `./hwb run --baseline` runs the same scenarios in the same project, with the same models, but without
-the harness. `./hwb compare --baseline` and the card then show what the harness brings, and what it costs.
+the harness. Once `./hwb judge` graded it, `./hwb compare --baseline` and the card show what the harness brings, and what it costs.
 
 - It is a campaign of its own, with the same agreements on the cost. It leaves out the scenarios marked
   `needs_harness`, which cost nothing.
@@ -539,8 +549,8 @@ the harness. `./hwb compare --baseline` and the card then show what the harness 
 
 ### Comparing two campaigns
 
-The user changes the harness, runs the same scenarios again, and wants to know what the change did.
-`./hwb compare` takes two campaigns, by default the last two, and prints:
+The user changes the harness, runs and grades the same scenarios again, and wants to know what the change did.
+`./hwb compare` takes two graded campaigns, by default the last two, and prints:
 
 - **Something else that changed**, if any: the judge, a model, the workspace, a scenario or a
   version. The difference may then not come from the harness.

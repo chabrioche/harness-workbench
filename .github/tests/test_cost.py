@@ -26,29 +26,32 @@ class CostTest(unittest.TestCase):
 
     def test_gives_the_cheapest_and_the_most_expensive_run(self):
         found = self.of(campaign((900, 100, "success"), (400, 50, "failure")), campaign((500, 70, "undecided")))
-        self.assertEqual((found.low, found.high, found.runs, found.changed), (450, 1000, 3, False))
-        self.assertEqual((found.agent, found.judge), ((400, 900), (50, 100)))
+        self.assertEqual((found.low, found.high, found.runs, found.changed), (400, 900, 3, False))
 
     def test_only_uses_complete_runs(self):
-        # A stopped run did not show its whole cost, and a new grading did not run the agent.
-        self.assertIsNone(self.of(campaign((900, 100, "unusable"), (0, 100, "success"), (900, 0, "not graded"))))
+        # A stopped run did not show its whole cost, and an older grading did not say what its runs had cost.
+        self.assertIsNone(self.of(campaign((900, 100, "unusable"), (0, 100, "success"))))
+
+    def test_does_not_count_the_runs_again_once_they_are_graded(self):
+        recorded = campaign((900, 0, "to grade"))
+        self.assertEqual(self.of(recorded, {**campaign((900, 100, "success")), "runs_from": "x"}).runs, 1)
 
     def test_only_uses_runs_with_the_same_models_and_the_same_request(self):
         run = (900, 100, "success")
         for other in ({"main_model": "opus"}, {"agent_models": {"builder": "opus"}},
-                      {"agent_models": {}}, {"judge_model": "opus"}, {"prompt": "Something else."}):
+                      {"agent_models": {}}, {"prompt": "Something else."}):
             with self.subTest(other):
                 self.assertIsNone(self.of(campaign(run, **other)))
 
     def test_the_tokens_of_the_judges_follow_their_number(self):
-        found = self.of(campaign((900, 300, "success"), judge_count=3), versions={"judge_count": 1})
-        self.assertEqual(found.high, 1000)
+        found = cost.of_judge([campaign((900, 300, "success"), judge_count=3)], "asks", VERSIONS)
+        self.assertEqual(found.high, 100)
 
     def test_says_when_only_another_version_of_the_harness_ran(self):
         other = campaign((900, 100, "success"), harness="other")
         self.assertTrue(self.of(other).changed)
         found = self.of(other, campaign((100, 10, "success")))
-        self.assertEqual((found.high, found.runs, found.changed), (110, 1, False))
+        self.assertEqual((found.high, found.runs, found.changed), (100, 1, False))
 
     def test_a_scenario_with_its_own_project_only_looks_at_this_one(self):
         now = {"workspaces": {"asks": "p"}}

@@ -132,6 +132,9 @@ def summarize(runs, target):
 
 def read(folder):
     results = json.loads((folder / "results.json").read_text(encoding="utf-8"))
+    # `run` used to grade too, so grading recorded runs was grading them again.
+    if "graded_again_from" in results:
+        results["runs_from"] = results.pop("graded_again_from")
     # The tool was called HarnessEval until version 0.1: its old campaigns can still be used.
     versions = results["versions"]
     if "harness_eval" in versions:
@@ -146,6 +149,11 @@ def read(folder):
     return results
 
 
+def is_graded(results):
+    """Whether a judge graded this campaign. `run` only records."""
+    return "judge_model" in results["versions"]
+
+
 def judged_with(versions):
     """The tool of the judge and its version. An older campaign has one tool for everything."""
     return (versions.get("judge_tool", versions["tool"]),
@@ -153,10 +161,12 @@ def judged_with(versions):
 
 
 def write(folder, results):
-    results["score"] = overall(results["scenarios"])
+    if is_graded(results):
+        results["score"] = overall(results["scenarios"])
     text = json.dumps(results, indent=2, ensure_ascii=False)
     (folder / "results.json").write_text(text + "\n", encoding="utf-8")
-    (folder / "report.md").write_text(write_markdown(results), encoding="utf-8")
+    (folder / "report.md").write_text(
+        write_markdown(results) if is_graded(results) else write_record(results), encoding="utf-8")
 
 
 def judge_note(versions):
@@ -165,11 +175,60 @@ def judge_note(versions):
     return f", judge with {name} {version}" if name != versions["tool"] else ""
 
 
+def write_record(results):
+    """The report of the runs that no judge has graded: what happened, without a verdict."""
+    versions, runs = results["versions"], results["runs"]
+    lines = ["# Recorded runs", "", *_stopped(results),
+             "**Nobody has graded these runs yet.** `./hwb judge` does it, and writes the verdicts in another folder.", "",
+             "| Scenario | Runs to grade | Facts that hold | Tokens per run | Not usable |", "| --- | --- | --- | --- | --- |"]
+    for name in dict.fromkeys(run["scenario"] for run in runs):
+        mine = [run for run in runs if run["scenario"] == name]
+        usable = [run for run in mine if run["status"] != "unusable"]
+        total = sum(run["facts"] for run in usable)
+        average = f"{round(_mean([run['tokens'] for run in usable])):,}" if usable else "-"
+        lines.append(f"| {name} | {len(usable)} | {total - sum(len(run['failed_facts']) for run in usable)} of {total} "
+                     f"| {average} | {len(mine) - len(usable)} |")
+    lines += _left_out(versions)
+    lines += ["", f"- **Models:** {_models(versions)}",
+              f"- **Cost:** {sum(run['tokens'] for run in runs):,} tokens for the agent, cache reads excluded",
+              f"- **Date:** {results['date']}, with {versions['tool']} {versions['tool_version']}"]
+    failed = [f"- [{run['scenario']} {run['number']}]({run['folder']}/facts.json): {_clean(fact)}"
+              for run in runs if run["status"] != "unusable" for fact in run["failed_facts"]]
+    if failed:
+        lines += ["", "## Facts that do not hold", "", "A script checked them. The judge sees them too, and grades the rest.", "", *failed]
+    lines += _not_counted([run for run in runs if run["status"] == "unusable"])
+    lines += _skills(dict.fromkeys(run["scenario"] for run in runs), runs)
+    return "\n".join([*lines, ""])
+
+
+def _stopped(results):
+    return [f"**Stopped before the end:** {_clean(results['stopped'])}", ""] if results["stopped"] else []
+
+
+def _models(versions):
+    return ", ".join([f"main agent {versions['main_model']}",
+                      *(f"{name} {model}" for name, model in versions["agent_models"].items())])
+
+
+def _left_out(versions):
+    if versions.get("baseline"):
+        return ["", "**This is a baseline**: the agent worked without the harness."]
+    if versions.get("without_skills"):
+        return ["", f"**Without a part of the harness**: these skills were removed: {', '.join(versions['without_skills'])}. "
+                "Their use is not graded."]
+    return []
+
+
+def _not_counted(runs):
+    if not runs:
+        return []
+    return ["", "## Runs that do not count", "", *(
+        f"- [{run['scenario']} {run['number']}]({run['folder']}/), {run['status']}: {_clean(run['reason'])}" for run in runs)]
+
+
 def write_markdown(results):
     versions, runs = results["versions"], results["runs"]
-    lines = ["# Report", ""]
-    if results["stopped"]:
-        lines += [f"**Stopped before the end:** {_clean(results['stopped'])}", ""]
+    lines = ["# Report", "", *_stopped(results)]
     total = overall(results["scenarios"])
     if total:
         lines += [f"**Score: {show_score(total['total'])} / 100**, " + (
@@ -184,16 +243,12 @@ def write_markdown(results):
                      f"| {show_score(item['score'] and item['score']['total'])} | {item['successes']} of {item['counted']} "
                      f"| {low:.0%} to {high:.0%} | {excluded} |")
     agent, judge = (sum(run[key] for run in runs) for key in ("tokens", "judge_tokens"))
-    models = [f"main agent {versions['main_model']}"]
-    models += [f"{name} {model}" for name, model in versions["agent_models"].items()]
     judges = f"{versions['judge_count']} × " if versions["judge_count"] > 1 else ""
-    if versions.get("baseline"):
-        lines += ["", "**This is a baseline**: the agent worked without the harness."]
-    if versions.get("without_skills"):
-        lines += ["", f"**Without a part of the harness**: these skills were removed: {', '.join(versions['without_skills'])}. "
-                  "Their use was not graded."]
+    lines += _left_out(versions)
+    if "runs_from" in results:
+        lines += ["", f"These runs were recorded in `{results['runs_from']}`."]
     lines += ["", f"- **Target:** {results['target']}% of successes",
-              f"- **Models:** {', '.join(models)}, judge {judges}{versions['judge_model']}",
+              f"- **Models:** {_models(versions)}, judge {judges}{versions['judge_model']}",
               f"- **Cost:** {agent:,} tokens for the agent, {judge:,} for the judge, cache reads excluded",
               f"- **Date:** {results['date']}, with {versions['tool']} {versions['tool_version']}"
               + judge_note(versions)]
@@ -206,9 +261,7 @@ def write_markdown(results):
 
     excluded = [run for run in runs if run["status"] in EXCLUDED]
     if excluded:
-        lines += ["", "## Runs that do not count", ""]
-        lines += [f"- [{run['scenario']} {run['number']}]({run['folder']}/), {run['status']}: "
-                  f"{_clean(run['reason'])}" for run in excluded]
+        lines += _not_counted(excluded)
         if sum(run["status"] == "disqualified" for run in excluded) > 1:
             lines += ["", "The agent often knew that it was being tested: rewrite the scenario."]
 

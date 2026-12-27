@@ -82,7 +82,7 @@ class CompareTest(unittest.TestCase):
 
     def test_two_gradings_of_the_same_runs_measure_the_judge(self):
         after = campaign(3, 4)
-        after["graded_again_from"] = "old"
+        after["runs_from"] = "old"
         text, _ = self.compare(campaign(4, 4), after)
         self.assertIn("The judge gave the same grade 7 times out of 8", text)
         self.assertNotIn("The judge gave", self.compare(campaign(4, 4), campaign(3, 4))[0])

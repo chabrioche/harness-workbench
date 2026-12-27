@@ -180,7 +180,7 @@ gate. SR-10 is only in `trims-the-speed-of-the-line`. Not tested as such: the na
 
 They serve `rtl-verification`, `fpga-timing` and `embedded-c`, on `murmur`. They were never run. The three skills were written before a first
 pass without them, because the computer that wrote them could not reach the model. So each campaign starts with both sides: `./hwb run <scenarios>`,
-then the same with `--without-skill <name>`. A scenario that succeeds without the skill justifies no rule. Each fact was tried on the untouched
+then the same with `--without-skill <name>`, and `./hwb judge` for each one. A scenario that succeeds without the skill justifies no rule. Each fact was tried on the untouched
 project, a good work and a wrong one.
 
 | Scenario | Situation | What we expect | Rules |

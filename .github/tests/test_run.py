@@ -42,12 +42,17 @@ class RunTest(unittest.TestCase):
                               cwd=self.clone, env={**self.env, **env}, capture_output=True,
                               text=True, stdin=subprocess.DEVNULL, timeout=120)
 
-    def run_one(self, agent="good", judge="pass"):
-        """Runs one scenario once, and returns the results and the folder of the run."""
-        done = self.command("run", "answers-a-question", "--runs", "1", "--yes",
-                            FAKE_AGENT=agent, FAKE_JUDGE=judge)
+    def graded(self, *args, **env):
+        """Uses `run`, then `judge`, and returns the second one."""
+        done = self.command("run", *args, "--accept-any-cost", **env)
         self.assertIn(done.returncode, (0, 1), done.stdout + done.stderr)
-        folder = max((self.clone / "outputs").iterdir())
+        return self.command("judge", "--accept-any-cost", **env)
+
+    def run_one(self, agent="good", judge="pass"):
+        """Runs one scenario once, has it graded, and returns the results and the folder of the run."""
+        done = self.graded("answers-a-question", "--runs", "1", FAKE_AGENT=agent, FAKE_JUDGE=judge)
+        self.assertIn(done.returncode, (0, 1), done.stdout + done.stderr)
+        folder = self.outputs()[-1]
         results = json.loads((folder / "results.json").read_text())
         return results, folder / results["runs"][0]["folder"]
 
@@ -87,10 +92,13 @@ class RunTest(unittest.TestCase):
             'model = "claude-sonnet-5-6"\ncount', 'model = "anthropic/claude-sonnet-5-6"\ncount'))
         (self.base / "bin/opencode").write_text("#!/bin/sh\necho 1.19.6\n")
         (self.base / "bin/opencode").chmod(0o755)
-        done = self.command("run", "--yes")
-        self.assertEqual(done.returncode, 2)
-        self.assertIn("OpenCode 2 or later is needed", done.stderr)
-        self.assertEqual(self.outputs(), [])
+        self.assertIn("OpenCode 2 or later is needed", self.command("check").stderr)
+        # The agent does not wait for the judge.
+        self.command("run", "answers-a-question", "--runs", "1", "--yes")
+        recorded = self.outputs()
+        self.assertEqual([run["status"] for run in self.results()["runs"]], ["to grade"])
+        self.assertIn("OpenCode 2 or later is needed", self.command("judge", "--yes").stderr)
+        self.assertEqual(self.outputs(), recorded)
 
     def test_check_refuses_an_account_that_is_not_signed_in(self):
         done = self.command("check", FAKE_AGENT="never-signed-in")
@@ -151,21 +159,20 @@ class RunTest(unittest.TestCase):
     def test_an_unknown_cost_is_not_estimated(self):
         done = self.command("run", "answers-a-question")
         self.assertRegex(done.stdout, "answers-a-question +unknown")
-        self.assertIn("At most about 400,000 tokens: each run is stopped at about 200,000 for the agent and 200,000 "
-                      "for the judge.", done.stdout)
+        self.assertIn("At most about 200,000 tokens: each run is stopped at about 200,000.", done.stdout)
         self.assertIn("First, 1 run to measure it", done.stdout)
 
     def test_a_cost_measured_with_another_harness_says_so(self):
         self.run_one()
         path = self.clone / "inputs/harness/CLAUDE.md"
         path.write_text(path.read_text() + "\nBe brief.\n")
-        self.assertIn("165 per run (agent 150, judge 15), from 1 run*\n", self.command("run", "answers-a-question").stdout)
+        self.assertIn("150 per run, from 1 run*\n", self.command("run", "answers-a-question").stdout)
 
     def test_yes_only_accepts_the_first_run_when_the_cost_is_unknown(self):
         done = self.command("run", "answers-a-question", "--runs", "3", "--yes")
         self.assertEqual(done.returncode, 1, done.stderr)
-        self.assertIn("165 per run", done.stdout)
-        self.assertIn("330 tokens", done.stdout)
+        self.assertIn("150 per run", done.stdout)
+        self.assertIn("300 tokens", done.stdout)
         self.assertEqual(len(self.results()["runs"]), 1)
         # The cost is known now, so the same command goes to the end.
         self.command("run", "answers-a-question", "--runs", "3", "--yes")
@@ -203,25 +210,57 @@ class RunTest(unittest.TestCase):
         self.assertIn("Token limit reached", run["reason"])
         self.assertTrue(5000 <= run["tokens"] < 8000, run["tokens"])
         self.assertEqual(run["judge_tokens"], 0)
-        self.assertEqual(self.results()["scenarios"]["answers-a-question"]["counted"], 0)
+        self.assertEqual(done.returncode, 1)
 
     def test_the_judge_does_not_start_when_it_would_exceed_the_token_limit(self):
-        self.command("run", "answers-a-question", "--runs", "1", "--yes", "--judge-token-limit", "200")
+        self.command("run", "answers-a-question", "--runs", "1", "--yes")
+        shown = self.command("judge", "--yes", "--token-limit", "200").stdout
+        self.assertIn("each grading is stopped at about 200.", shown)
         run = self.results()["runs"][0]
         self.assertEqual((run["status"], run["tokens"], run["judge_tokens"]), ("not graded", 150, 0))
         self.assertIn("token limit", run["reason"])
 
-    def test_the_agent_and_the_judge_have_their_own_limit(self):
-        # Enough for each one, and not for both.
-        self.command("run", "answers-a-question", "--runs", "1", "--yes", "--token-limit", "160")
-        run = self.results()["runs"][0]
-        self.assertEqual((run["status"], run["tokens"], run["judge_tokens"]), ("success", 150, 15))
-        shown = self.command("judge", "--token-limit", "9000").stdout
-        self.assertIn("each run is stopped at about 9,000 for the judge.", shown)
+    def test_running_calls_no_judge_and_gives_no_verdict(self):
+        done = self.command("run", "answers-a-question", "--runs", "1", "--yes", FAKE_JUDGE="fail")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        folder, results = self.outputs()[-1], self.results()
+        self.assertNotIn("judge:", done.stdout)
+        self.assertNotIn("PASS", done.stdout)
+        self.assertIn(f"Next:   ./hwb judge {folder.name}", done.stdout)
+        self.assertNotIn("judge_model", results["versions"])
+        self.assertEqual((results["runs"][0]["status"], results["runs"][0]["grades"]), ("to grade", []))
+        self.assertFalse(list(folder.rglob("grades.json")))
+        self.assertIn("Nobody has graded these runs yet", (folder / "report.md").read_text())
+        # What needs grades says how to get them.
+        for command in ("compare", "diagnose", "card"):
+            self.assertIn("graded", self.command(command).stderr)
+        for command in ("diagnose", "card"):
+            self.assertIn(f"./hwb judge {folder.name}", self.command(command, folder.name).stderr)
+
+    def test_grading_changes_nothing_in_what_was_recorded(self):
+        self.command("run", "answers-a-question", "--runs", "1", "--yes")
+        before = protect.fingerprints(self.outputs())
+        for judge, status in (("fail", "failure"), ("pass", "success")):
+            self.command("judge", "--accept-any-cost", FAKE_JUDGE=judge)
+            self.assertEqual(self.results()["runs"][0]["status"], status)
+        self.assertEqual(protect.fingerprints(self.outputs()[:1]), before)
+
+    def test_a_judge_does_not_need_the_tool_of_the_agent(self):
+        self.command("run", "answers-a-question", "--runs", "1", "--yes")
+        path = self.clone / "inputs/config.toml"
+        text = path.read_text().replace('tool = "claude-code"', 'tool = "opencode"').replace('"claude-', '"anthropic/claude-')
+        for part in ("judge", "diagnosis"):
+            start = text.index(f"[{part}]")
+            text = text[:start] + text[start:].replace(f"[{part}]", f'[{part}]\ntool = "claude-code"', 1).replace(
+                '"anthropic/claude-', '"claude-', 1)
+        path.write_text(text)
+        done = self.command("judge", "--yes")
+        self.assertEqual([run["status"] for run in self.results()["runs"]], ["success"], done.stdout + done.stderr)
 
     def test_an_even_number_of_judges_is_said(self):
+        self.command("run", "answers-a-question", "--runs", "1", "--yes")
         for judges, said in (("2", True), ("3", False)):
-            shown = self.command("run", "answers-a-question", "--judges", judges).stdout
+            shown = self.command("judge", "--judges", judges).stdout
             self.assertEqual("can stay undecided" in shown, said)
 
     def test_nothing_starts_when_a_known_cost_exceeds_the_budget(self):
@@ -229,7 +268,7 @@ class RunTest(unittest.TestCase):
         done = self.command("run", "answers-a-question", "--runs", "4", "--yes", "--budget", "300")
         self.assertEqual(done.returncode, 2)
         self.assertIn("budget", done.stderr)
-        self.assertEqual(len(self.outputs()), 1)
+        self.assertEqual(len(self.outputs()), 2)
 
     def test_the_budget_also_limits_a_first_run(self):
         self.command("run", "answers-a-question", "--runs", "1", "--yes", "--budget", "3000",
@@ -237,12 +276,12 @@ class RunTest(unittest.TestCase):
         self.assertLess(self.results()["runs"][0]["tokens"], 6000)
 
     def test_grading_again_uses_the_known_cost_of_the_judge(self):
-        self.command("run", "answers-a-question", "--runs", "2", "--accept-any-cost")
+        self.graded("answers-a-question", "--runs", "2")
         done = self.command("judge", "--yes")
         self.assertIn("30 tokens", done.stdout)
         self.assertEqual(len(self.results()["runs"]), 2)
         self.command("judge")
-        self.assertEqual(len(self.outputs()), 2)
+        self.assertEqual(len(self.outputs()), 3)
 
     def test_grading_again_measures_a_judge_of_unknown_cost_first(self):
         self.command("run", "answers-a-question", "--runs", "2", "--accept-any-cost")
@@ -595,7 +634,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(diagnosis["tokens"], 70)
         # The harness that was tested, not the one of today.
         self.assertIn("Seen 4 files", str(diagnosis["leads"]))
-        text = (self.outputs()[0] / "report.md").read_text()
+        text = (self.outputs()[-1] / "report.md").read_text()
         self.assertIn("## Leads", text)
         self.assertIn("Say it first", text)
         self.assertIn("70 per run", self.command("diagnose").stdout)
@@ -633,21 +672,43 @@ class RunTest(unittest.TestCase):
 
     def test_a_campaign_made_under_the_old_name_of_the_tool_still_works(self):
         self.command("run", "answers-a-question", "--runs", "2", "--yes", FAKE_JUDGE="fail")
-        path = self.outputs()[0] / "results.json"
-        path.write_text(path.read_text().replace('"harness_workbench"', '"harness_eval"'))
-        done = self.command("run", "--continue", "--yes", FAKE_JUDGE="fail")
+
+        def rename():
+            path = self.outputs()[-1] / "results.json"
+            path.write_text(path.read_text().replace('"harness_workbench"', '"harness_eval"').replace(
+                '"runs_from"', '"graded_again_from"'))
+        rename()
+        done = self.command("run", "--continue", "--yes")
         self.assertEqual(len(self.results()["runs"]), 2, done.stdout + done.stderr)
-        path.write_text(path.read_text().replace('"harness_workbench"', '"harness_eval"'))
+        rename()
+        self.command("judge", "--accept-any-cost", FAKE_JUDGE="fail")
+        rename()
         self.assertEqual(self.command("diagnose", "--yes").returncode, 0)
-        path.write_text(path.read_text().replace('"harness_workbench"', '"harness_eval"'))
+        rename()
         self.run_one()
         compared = self.command("compare")
         self.assertEqual(compared.stderr, "")
         self.assertNotIn("Something else", compared.stdout)
 
+    def test_a_campaign_that_run_graded_itself_still_works(self):
+        # Before `run` and `judge` were separated, one folder had the runs and their grades.
+        self.run_one(judge="fail")
+        recorded, graded = self.outputs()
+        results = json.loads((graded / "results.json").read_text())
+        del results["runs_from"]
+        (graded / "results.json").write_text(json.dumps({**results, "stopped": "x"}))
+        shutil.rmtree(recorded)
+        self.assertIn("older version", self.command("run", "--continue", "--yes").stderr)
+        self.assertEqual(self.command("card").returncode, 2)
+        (graded / "results.json").write_text(json.dumps(results))
+        self.assertEqual(self.command("card").returncode, 0)
+        self.assertIn("150 per run, from 1 run", self.command("run", "answers-a-question").stdout)
+        self.command("judge", "--yes")
+        self.assertEqual((self.results()["runs"][0]["status"], self.results()["runs_from"]), ("success", graded.name))
+
     def test_a_campaign_without_a_copy_of_its_harness_is_not_diagnosed(self):
         self.run_one(judge="fail")
-        shutil.rmtree(self.outputs()[0] / "harness")
+        shutil.rmtree(self.outputs()[-1] / "harness")
         done = self.command("diagnose", "--yes")
         self.assertEqual(done.returncode, 2)
         self.assertIn("no copy", done.stderr)
@@ -686,10 +747,12 @@ class RunTest(unittest.TestCase):
         self.assertIn("limit", done.stderr)
 
     def test_continuing_a_campaign_removes_its_old_diagnosis(self):
-        self.command("run", "answers-a-question", "--runs", "3", "--yes", FAKE_JUDGE="fail")
+        self.command("run", "answers-a-question", "--runs", "3", "--accept-any-cost")
+        self.command("judge", "--yes", FAKE_JUDGE="fail")
         self.command("diagnose", "--yes")
         self.assertIn("diagnosis", self.results())
-        self.command("run", "--continue", "--yes")
+        self.command("judge", "--continue", "--yes")
+        self.assertEqual(len(self.results()["runs"]), 3)
         self.assertNotIn("diagnosis", self.results())
 
     def stop_after_the_first_run(self, *args):
@@ -701,15 +764,15 @@ class RunTest(unittest.TestCase):
         first = self.results()["runs"][0]
         self.assertIn("run --continue --yes", self.results()["stopped"])
         shown = self.command("run", "--continue")
-        self.assertIn("165 per run (agent 150, judge 15), from 1 run\n", shown.stdout)
-        self.assertIn("330 tokens", shown.stdout)
+        self.assertIn("150 per run, from 1 run\n", shown.stdout)
+        self.assertIn("300 tokens", shown.stdout)
         self.assertEqual(len(self.results()["runs"]), 1)
         done = self.command("run", "--continue", "--yes")
         self.assertEqual(len(self.outputs()), 1, done.stderr)
         results = self.results()
         self.assertEqual([run["number"] for run in results["runs"]], [1, 2, 3])
         self.assertEqual((results["runs"][0], results["stopped"]), (first, ""))
-        self.assertIn("3 of 3", (self.outputs()[0] / "report.md").read_text())
+        self.assertIn("| answers-a-question | 3 |", (self.outputs()[0] / "report.md").read_text())
 
     def test_a_finished_campaign_cannot_be_continued(self):
         self.run_one()
@@ -721,7 +784,6 @@ class RunTest(unittest.TestCase):
         for path, old, new, expected in (
                 ("harness/CLAUDE.md", "\n", "\nx\n", "the harness"),
                 ("workspaces/shop/README.md", "\n", "\nx\n", "the workspace"),
-                ("judge/judge.md", "\n", "\nx\n", "the instructions of the judge"),
                 ("scenarios/answers-a-question.toml", "Reads expenses.py", "Reads it", "the scenario"),
                 ("config.toml", 'default = "claude-sonnet-5-6"', 'default = "opus"', "the model of the main agent"),
                 ("config.toml", '[models.agents]', '[models.agents]\nbuilder = "opus"', "builder")):
@@ -738,7 +800,7 @@ class RunTest(unittest.TestCase):
                 self.assertEqual(len(self.results()["runs"]), 1)
 
     def test_continuing_keeps_the_options_of_the_campaign(self):
-        self.stop_after_the_first_run("--model", "opus", "--judges", "3", "--target", "40")
+        self.stop_after_the_first_run("--model", "opus", "--target", "40")
         self.command("run", "--continue", self.outputs()[0].name, "--yes")
         results = self.results()
         self.assertEqual((len(results["runs"]), results["target"]), (3, 40))
@@ -761,7 +823,7 @@ class RunTest(unittest.TestCase):
         self.command("judge", "--yes")
         self.assertEqual(len(self.results()["runs"]), 1)
         self.assertIn("judge --continue --yes", self.results()["stopped"])
-        self.assertIn("judge", self.command("run", "--continue", "--yes").stderr)
+        self.assertIn("judge", self.command("run", "--continue", self.outputs()[-1].name, "--yes").stderr)
         self.command("judge", "--continue", "--yes")
         self.assertEqual(len(self.outputs()), 2)
         self.assertEqual([run["number"] for run in self.results()["runs"]], [1, 2, 3])
@@ -796,11 +858,11 @@ class RunTest(unittest.TestCase):
         done = self.command("judge", "--yes", FAKE_JUDGE="pass", FAKE_AGENT="crash")
         self.assertIn(done.returncode, (0, 1), done.stdout + done.stderr)
         folders = sorted((self.clone / "outputs").iterdir())
-        self.assertEqual(len(folders), 2)
-        first, second = (json.loads((f / "results.json").read_text()) for f in folders)
+        self.assertEqual(len(folders), 3)
+        _, first, second = (json.loads((f / "results.json").read_text()) for f in folders)
         self.assertEqual((first["runs"][0]["status"], second["runs"][0]["status"]),
                          ("failure", "success"))
-        self.assertEqual(second["graded_again_from"], folders[0].name)
+        self.assertEqual(second["runs_from"], folders[0].name)
 
     def test_a_trace_is_read_as_the_tool_that_ran_the_agent_wrote_it(self):
         # The thinking is a note to the user with Claude Code, and private with OpenCode.
@@ -815,7 +877,7 @@ class RunTest(unittest.TestCase):
                 done = self.command("judge", campaign.name, "--yes", FAKE_JUDGE="notes")
                 self.assertIn(done.returncode, (0, 1), done.stdout + done.stderr)
                 graded = json.loads((max((self.clone / "outputs").iterdir()) / "results.json").read_text())
-                self.assertEqual(graded["graded_again_from"], campaign.name)
+                self.assertEqual(graded["runs_from"], results["runs_from"])
                 self.assertEqual(graded["runs"][0]["status"], status)
 
     def test_each_campaign_keeps_a_copy_of_the_harness_that_it_tested(self):
@@ -849,8 +911,9 @@ class RunTest(unittest.TestCase):
         self.assertEqual(latest.stdout, named.stdout)
         self.assertIn("-A NEW RULE", reverse.stdout)
 
-    def test_the_card_is_written_after_the_runs_or_from_recorded_ones(self):
-        done = self.command("card", "answers-a-question", "--runs", "1", "--yes")
+    def test_the_card_is_written_without_a_model(self):
+        self.graded("answers-a-question", "--runs", "1")
+        done = self.command("card")
         folder = self.outputs()[-1]
         self.assertIn(f"outputs/{folder.name}/harness-card.md", done.stdout, done.stderr)
         first = (folder / "harness-card.md").read_text()
@@ -860,34 +923,34 @@ class RunTest(unittest.TestCase):
         (self.base / "bin/claude").unlink()
         shutil.rmtree(self.clone / "inputs/harness/.claude/skills")
         (self.clone / "inputs/card.toml").write_text('name = "Mine"\n')
-        done = self.command("card", "--from")
+        done = self.command("card")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("description, owner, license\n", done.stdout)
         second = (folder / "harness-card.md").read_text()
         self.assertTrue(second.startswith("# Mine\n"))
         self.assertEqual(first.split("## Contents")[1], second.split("## Contents")[1])
 
-    def test_the_card_needs_an_agreement_and_a_finished_campaign(self):
-        self.assertIn("no campaign", self.command("card", "--from").stderr)
-        self.assertIn("--yes", self.command("card").stderr)
-        self.assertEqual(self.outputs(), [])
-        # The first run only measures the cost: the campaign waits for a second agreement.
-        done = self.command("card", "answers-a-question", "--runs", "2", "--yes")
+    def test_the_card_needs_a_finished_and_graded_campaign(self):
+        self.assertIn("no graded campaign", self.command("card").stderr)
+        self.command("run", "answers-a-question", "--runs", "2", "--accept-any-cost")
+        self.assertIn("no graded campaign", self.command("card").stderr)
+        # The first grading only measures the cost: the campaign waits for a second agreement.
+        self.command("judge", "--yes")
         folder = self.outputs()[-1]
+        done = self.command("card")
         self.assertEqual(done.returncode, 2)
-        self.assertIn(f"run --continue {folder.name}", done.stderr)
+        self.assertIn(f"judge --continue {folder.name}", done.stderr)
         self.assertFalse((folder / "harness-card.md").exists())
-        self.command("run", "--continue", folder.name, "--yes")
-        self.assertIn("Remove: --runs", self.command("card", "--from", "--runs", "3").stderr)
-        self.assertEqual(self.command("card", "--from", folder.name).returncode, 0)
+        self.command("judge", "--continue", folder.name, "--yes")
+        self.assertEqual(self.command("card", folder.name).returncode, 0)
         self.assertIn("| 2 of 2 |", (folder / "harness-card.md").read_text())
 
-    def test_a_wrong_card_file_is_refused_before_anything_is_spent(self):
+    def test_a_wrong_card_file_is_refused(self):
+        self.run_one()
         (self.clone / "inputs/card.toml").write_text('author = "Me"\n')
-        done = self.command("card", "--yes")
+        done = self.command("card")
         self.assertEqual(done.returncode, 2)
         self.assertIn("author", done.stderr)
-        self.assertEqual(self.outputs(), [])
 
     def test_compare_needs_two_recorded_campaigns(self):
         self.assertIn("two", self.command("compare").stderr)
@@ -904,7 +967,7 @@ class RunTest(unittest.TestCase):
         path.write_text(f"needs_harness = true\n{path.read_text()}")
 
     def baseline(self, *args, **env):
-        return self.command("run", "--baseline", "--runs", "1", "--yes", *(args or ("answers-a-question",)), **env)
+        return self.graded("--baseline", "--runs", "1", *(args or ("answers-a-question",)), **env)
 
     def test_the_baseline_runs_without_the_harness(self):
         self.use_skill("expected_skills")
@@ -921,15 +984,15 @@ class RunTest(unittest.TestCase):
         # An expected skill cannot be used, so it is not graded.
         self.assertEqual(run["status"], "success", done.stderr)
         self.assertNotIn("add-month", json.dumps(run["grades"]))
-        self.assertIn("without the harness", done.stdout)
+        self.assertIn("without the harness", (self.outputs()[0] / "report.md").read_text())
         self.assertIn("without the harness", (folder / "report.md").read_text())
 
     def test_the_baseline_leaves_out_the_scenarios_that_need_the_harness(self):
         self.flag("asks-when-unclear")
-        done = self.baseline("answers-a-question", "asks-when-unclear")
+        done = self.command("run", "--baseline", "--runs", "1", "--yes", "answers-a-question", "asks-when-unclear")
         self.assertIn("Not run, because they need the harness: asks-when-unclear", done.stdout)
         self.assertEqual([run["scenario"] for run in self.results()["runs"]], ["answers-a-question"])
-        done = self.baseline("asks-when-unclear")
+        done = self.command("run", "--baseline", "asks-when-unclear")
         self.assertEqual(done.returncode, 2)
         self.assertIn("need the harness", done.stderr)
         self.command("run", "asks-when-unclear", "--runs", "1", "--yes")
@@ -948,7 +1011,7 @@ class RunTest(unittest.TestCase):
         # Its runs do not depend on the harness.
         (self.clone / "inputs/harness/CLAUDE.md").write_text("Changed.")
         self.command("run", "--continue", "--yes")
-        self.command("judge", "--yes")
+        self.command("judge", "--accept-any-cost")
         self.assertEqual(len(self.outputs()), 2)
         results = self.results()
         self.assertTrue(results["versions"]["baseline"])
@@ -956,16 +1019,16 @@ class RunTest(unittest.TestCase):
 
     def test_the_card_and_the_comparison_use_the_baseline(self):
         self.flag("asks-when-unclear")
-        self.assertIn("no campaign with the harness", self.command("compare", "--baseline").stderr)
-        self.command("run", "answers-a-question", "asks-when-unclear", "--runs", "1", "--yes")
+        self.assertIn("no graded campaign with the harness", self.command("compare", "--baseline").stderr)
+        self.graded("answers-a-question", "asks-when-unclear", "--runs", "1")
         tested = self.outputs()[-1]
         self.assertIn("run --baseline", self.command("compare", "--baseline").stderr)
-        self.assertIn("run --baseline", self.command("card", "--from").stdout)
+        self.assertIn("run --baseline", self.command("card").stdout)
         self.assertNotIn("Without harness", (tested / "harness-card.md").read_text())
         self.baseline(FAKE_JUDGE="fail")
         baseline = self.outputs()[-1]
 
-        self.command("card", "--from")
+        self.command("card")
         text = (tested / "harness-card.md").read_text()
         self.assertIn("| 0 of 1, 150 tokens |", text)
         self.assertRegex(text, r"asks-when-unclear .* n/a \|")
@@ -976,7 +1039,7 @@ class RunTest(unittest.TestCase):
         # The latest campaign is still the one with the harness.
         self.assertIn("nothing to diagnose", self.command("diagnose").stdout)
         self.assertIn("two", self.command("compare").stderr)
-        self.assertIn("without the harness", self.command("card", "--from", baseline.name).stderr)
+        self.assertIn("without the harness", self.command("card", baseline.name).stderr)
 
     def test_a_baseline_is_used_again_until_something_else_than_the_harness_changes(self):
         self.baseline()
@@ -987,7 +1050,7 @@ class RunTest(unittest.TestCase):
             self.assertEqual(self.command("compare", "--baseline").returncode, code)
 
     def without_skill(self, *args, **env):
-        return self.command("run", "answers-a-question", "--without-skill", "add-month", "--runs", "1", "--yes", *args, **env)
+        return self.graded("answers-a-question", "--without-skill", "add-month", "--runs", "1", *args, **env)
 
     def test_a_run_without_a_skill_keeps_the_rest_of_the_harness(self):
         self.use_skill("expected_skills")
@@ -1009,8 +1072,9 @@ class RunTest(unittest.TestCase):
         self.assertEqual(run["status"], "success", done.stderr)
         self.assertNotIn("add-month", json.dumps(run["grades"]))
         self.assertEqual(results["versions"]["without_skills"], ["add-month"])
-        self.assertIn("without add-month", done.stdout)
-        self.assertRegex(done.stdout, r"still names it in: .*skills/other/SKILL.md")
+        shown = self.command("run", "answers-a-question", "--without-skill", "add-month")
+        self.assertIn("without add-month", shown.stdout)
+        self.assertRegex(shown.stdout, r"still names it in: .*skills/other/SKILL.md")
         self.assertIn("add-month", (folder / "report.md").read_text())
 
     def test_a_skill_that_cannot_be_removed_is_refused(self):
@@ -1018,7 +1082,7 @@ class RunTest(unittest.TestCase):
         self.assertIn("--baseline", self.command("run", "--baseline", "--without-skill", "add-month").stderr)
         path = self.clone / "inputs/scenarios/answers-a-question.toml"
         path.write_text(re.sub(r'prompt = "+', lambda found: found[0] + "/add-month ", path.read_text(), count=1))
-        self.assertIn("call the skill by its name", self.without_skill().stderr)
+        self.assertIn("call the skill by its name", self.command("run", "--without-skill", "add-month").stderr)
         self.assertEqual(self.outputs(), [])
 
     def test_the_comparison_shows_what_a_skill_brings(self):
@@ -1041,7 +1105,7 @@ class RunTest(unittest.TestCase):
         # It is neither a baseline nor the latest campaign of the harness.
         self.assertEqual(self.command("compare", "--baseline").returncode, 2)
         self.assertIn("two", self.command("compare").stderr)
-        self.assertIn("no card", self.command("card", "--from", without.name).stderr)
+        self.assertIn("no card", self.command("card", without.name).stderr)
         # The rest of the harness must be the same.
         (self.clone / "inputs/harness/CLAUDE.md").write_text("Changed.")
         self.run_one()
@@ -1052,7 +1116,7 @@ class RunTest(unittest.TestCase):
         self.command("run", "answers-a-question", "--without-skill", "add-month", "--runs", "2", "--yes")
         self.assertIn("--without-skill", self.command("run", "--continue", "--without-skill", "add-month").stderr)
         self.command("run", "--continue", "--yes")
-        self.command("judge", self.outputs()[-1].name, "--yes")
+        self.command("judge", self.outputs()[-1].name, "--accept-any-cost")
         self.assertEqual(len(self.outputs()), 2)
         results = self.results()
         self.assertEqual(results["versions"]["without_skills"], ["add-month"])
@@ -1063,7 +1127,7 @@ class RunTest(unittest.TestCase):
         broken = self.clone / "outputs/2020-01-01-000000"
         broken.mkdir()
         (broken / "results.json").write_text("{")
-        self.assertEqual(self.command("card", "--from").returncode, 0)
+        self.assertEqual(self.command("card").returncode, 0)
 
 
 if __name__ == "__main__":

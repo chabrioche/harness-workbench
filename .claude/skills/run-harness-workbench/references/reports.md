@@ -1,6 +1,7 @@
 # How to read a report
 
-`./hwb run` writes a `report.md` in a new folder of `outputs/`. It says what happened.
+`./hwb judge` writes a `report.md` in a new folder of `outputs/`. It says what happened. The one of `./hwb run` only gives the
+facts and the cost, without a verdict: use `./hwb judge` before you conclude anything.
 This page helps you to decide what to do.
 
 ## 1. Start with the runs that do not count
@@ -110,7 +111,7 @@ into the harness. This would pass the test without improving the agent.
 Do this to know whether a skill is worth its tokens, or before you shorten it:
 
 1. Choose the scenarios that need the skill, and one where it must not be used.
-2. Run them with `./hwb run`, then again with `--without-skill <skill>`. These are two expenses. Use the same number of runs:
+2. Run them with `./hwb run`, then again with `--without-skill <skill>`, and use `./hwb judge` after each one. These are four expenses. Use the same number of runs:
    with less than four on each side, even a total difference can be chance.
 3. Read `./hwb compare --without-skill <skill>`. The same `result` in both cases means that the skill does not
    improve the work there, even when `trace` is better: it only makes the agent follow the method.
@@ -120,7 +121,7 @@ Do this to know whether a skill is worth its tokens, or before you shorten it:
 
 ### Compare with no harness
 
-`./hwb run --baseline`, then `./hwb compare --baseline`, show what the harness brings, and what it costs in
+`./hwb run --baseline`, `./hwb judge`, then `./hwb compare --baseline` show what the harness brings, and what it costs in
 tokens. If a scenario succeeds as often without it, the harness brings nothing there: either the model
 already does it, or the rubric does not check what the harness adds.
 

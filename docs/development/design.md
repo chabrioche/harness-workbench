@@ -68,7 +68,7 @@ harness-workbench/
 Only `claude_code.py` and `opencode.py` know the options and the output of a coding tool. They have the
 same functions and write the same trace, so the other files work with both.
 
-## What happens during `./hwb run`
+## What happens during `./hwb run`, then `./hwb judge`
 
 ```mermaid
 flowchart TD
@@ -77,9 +77,15 @@ flowchart TD
   D -->|no| X[Stop]
   D -->|yes| E["runner.py<br/>runs the agent"]
   E --> F["facts.py<br/>checks the facts"]
-  F --> G["judge.py<br/>grades the run"]
-  G -->|next run| E
-  G -->|cost just measured| C
+  F -->|next run| E
+  F -->|cost just measured| C
+  F -->|last run| R["report.py<br/>says what was recorded"]
+  R -.->|"./hwb judge"| J["cost.py<br/>shows the known costs<br/>of the judge"]
+  J --> K{User agrees?}
+  K -->|no| X
+  K -->|yes| G["judge.py<br/>grades a run"]
+  G -->|next run| G
+  G -->|cost just measured| J
   G -->|last run| I["report.py<br/>computes the verdict<br/>and writes the report"]
 ```
 
@@ -100,8 +106,12 @@ For each run, `runner.py`:
 7. Checks that the harness was loaded, that each agent used the model assigned to it, and that no
    protected file changed.
 
-Each step writes its files before the next one starts. If the judge fails, `./hwb
-judge` starts again from the recorded run.
+Each step writes its files before the next one starts.
+
+`run` and `judge` share the loop of `cli.py` that starts runs, watches the budget and can continue, and nothing else. `judge` copies
+the runs and the harness into a new folder, and records in `runs_from` where they come from. A campaign is graded when its
+`versions` name a judge: this is what `compare`, `diagnose` and `card` look at, so that they also accept the campaigns of the
+versions where `run` graded too. `Setup` only checks the tools and the accounts that the command uses.
 
 ## The skills
 
@@ -211,9 +221,9 @@ What differs from Claude Code:
 ## Measuring the cost
 
 `cost.py` looks for the scenario in the recorded campaigns, with the same request, the same model
-for the main agent, for each subagent and for the judge. It leaves out the runs that were stopped or
-not graded, because they did not show their whole cost. The tokens of the judges follow their
-number.
+for the main agent and for each subagent, or for the judge. It leaves out the runs that were stopped,
+because they did not show their whole cost, and the runs of a graded campaign when it looks for the cost of the agent, because
+they are the ones of another campaign. The tokens of the judges follow their number.
 
 If it finds nothing, the first run of each unknown scenario comes before all the others. This run is
 one of those that the user asked for, so the measure costs nothing more. If it does not give a cost,
@@ -306,7 +316,7 @@ instruction to blame, even when a tool was refused by the setup.
 `run` copies the harness into the folder of the campaign before the first run, with the same filter
 as for the agent: links become files, and personal files are left out. The models are not written in
 this copy, so it only shows what the user changed. `judge` keeps the copy of the campaign that it
-grades again.
+grades.
 
 `compare.py` reads the two `results.json` and the two copies, and writes nothing. It uses Fisher's
 exact test, because it stays valid with very few runs. Comparing the two intervals would be easier

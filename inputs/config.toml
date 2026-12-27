@@ -5,7 +5,7 @@ runs = 4             # runs per scenario
 target = 50          # success rate to prove, in %
 time_limit = 15      # minutes per run
 token_limit = 200000 # tokens of the agent per run: a run that goes over it is stopped
-# budget = 1000000   # tokens for the whole campaign, no limit by default
+# budget = 1000000   # tokens for each ./hwb run and each ./hwb judge, no limit by default
 # The project in which the agent works: a folder of workspaces/. A scenario can name another one.
 workspace = "outlay"
 # Each run creates a folder there with the name of the project, such as ~/Projects/outlay, then removes it. The agent sees
@@ -25,12 +25,12 @@ default = "mistral/mistral-5-flash#high" # the main agent, and the subagents not
 [models.agents]
 analyzer = "mistral/mistral-5-flash#max" # one line per subagent
 
-[judge]
+[judge] # only used by ./hwb judge
 tool = "claude-code" # the one of the agent by default
 file = "judge/judge.md"
 model = "claude-opus-5-6"
 count = 1 # number of judges: 1 to explore, 3 for a final verdict. An even number can leave runs undecided
-token_limit = 200000 # tokens of all the judges per run
+token_limit = 200000 # tokens of all the judges per run: a judge that would exceed it does not start
 
 [diagnosis] # only used by ./hwb diagnose
 tool = "claude-code" # the one of the agent by default

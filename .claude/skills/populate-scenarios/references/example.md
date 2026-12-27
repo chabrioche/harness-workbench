@@ -113,6 +113,7 @@ clear enough, and the judge will hesitate too.
 ```sh
 ./hwb check
 ./hwb run asks-who-plans --runs 1
+./hwb judge
 ```
 
 Start with one run. It proves nothing about the agent, but it tests the scenario. Read its trace and

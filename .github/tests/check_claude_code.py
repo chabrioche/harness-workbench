@@ -109,7 +109,10 @@ def main():
             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
         done = subprocess.run(command, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
         print(done.stdout, done.stderr)
-        results = next((clone / "outputs").iterdir())
+        done = subprocess.run([sys.executable, str(clone / "hwb"), "judge", "--yes"], env=env, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=300)
+        print(done.stdout, done.stderr)
+        results = max((clone / "outputs").iterdir())
         run = json.loads((results / "results.json").read_text())["runs"][0]
         trace = [json.loads(line) for line in (results / run["folder"] / "trace.jsonl").read_text().splitlines()]
         changes = (results / run["folder"] / "changes.diff").read_text()

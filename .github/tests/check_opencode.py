@@ -260,8 +260,12 @@ def main():
             """Runs one scenario, and returns its record, its trace and its changes."""
             done = hwb("run", name, "--runs", "1", "--yes", *args)
             for path in (clone / "outputs").glob("*/results.json"):
-                record = json.loads(path.read_text())["runs"][0]
-                if record["scenario"] == name:
+                results = json.loads(path.read_text())
+                if results["runs"][0]["scenario"] == name and "runs_from" not in results:
+                    hwb("judge", path.parent.name, "--yes")
+                    path = next(other for other in (clone / "outputs").glob("*/results.json")
+                                if json.loads(other.read_text()).get("runs_from") == path.parent.name)
+                    record = json.loads(path.read_text())["runs"][0]
                     where = path.parent / record["folder"]
                     return record, [json.loads(line) for line in (where / "trace.jsonl").read_text().splitlines()], \
                         (where / "changes.diff").read_text()
@@ -284,13 +288,14 @@ def main():
             done = {name: pool.submit(run, name, *args) for name, args in jobs.items()}
             results = {name: job.result() for name, job in done.items()}
             unknown, skipped = (wrong[name].result() for name in broken)
-            mixed = hwb("run", "asks", "--runs", "1", "--yes", where=base / "mixed", **claude)
+            hwb("run", "asks", "--runs", "1", "--yes", where=base / "mixed", **claude)
+            mixed = hwb("judge", "--yes", where=base / "mixed", **claude)
             mixed_leads = hwb("diagnose", "--yes", where=base / "mixed", **claude)
-            mixed_results = json.loads(next((base / "mixed/outputs").glob("*/results.json")).read_text())
+            mixed_results = json.loads(max((base / "mixed/outputs").glob("*/results.json")).read_text())
             before = len(requests)
             diagnosed = hwb("diagnose", "--yes", next(
                 path.parent.name for path in (clone / "outputs").glob("*/results.json")
-                if json.loads(path.read_text())["runs"][0]["scenario"] == "main"))
+                if (found := json.loads(path.read_text()))["runs"][0]["scenario"] == "main" and "runs_from" in found))
         with unittest.mock.patch.dict(os.environ, env, clear=True):
             started = time.monotonic()
             slow = opencode.run_agent(clone.parent / "project", "SLOW request", ["sleep 4242"], "fake/small", {}, limit,

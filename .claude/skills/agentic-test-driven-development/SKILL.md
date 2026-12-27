@@ -39,6 +39,7 @@ Use `populate-scenarios`, from this specification.
 3. Start `./hwb run <scenarios>` without `--yes`: it shows the cost and starts nothing. Tell the user this cost,
    wait for a clear yes, then run the same command with `--yes`. If the cost was unknown, the campaign stops after
    one run of each scenario and shows the cost of the others: ask again, then use `./hwb run --continue --yes`.
+   Then have the runs graded with `./hwb judge`, which asks for its own cost in the same way.
 4. Note the name of the campaign, and read the traces:
 
    | First pass | What it means |
@@ -62,8 +63,8 @@ the other agents or skills.
 ## 5. Second pass
 
 1. Run `./hwb check`, and fix the piece if it is not loaded.
-2. Run the same scenarios with the same models and number of runs. This is a new expense, so ask again.
-3. Run `./hwb compare` with the names of the two campaigns. For a new piece, `BETTER` can only mean that it was
+2. Run the same scenarios with the same models and number of runs, then use `./hwb judge`. These are new expenses, so ask again.
+3. Run `./hwb compare` with the names of the two graded campaigns. For a new piece, `BETTER` can only mean that it was
    used: look at the grades of the work before you say that it improved.
 4. If something still fails, find the cause in the trace, propose one change, and go back to 1. If a scenario
    was unclear and had to change, both passes must be run again.
