@@ -80,6 +80,7 @@ workspace = "outlay"
 # Each run creates a folder there with the name of the project, such as ~/Projects/outlay, then removes it. The agent sees
 # this path. A run never uses a folder that exists: it adds a number to the name. Without this line, it is a temporary folder.
 projects_folder = "~/Projects"
+isolation = "machine"
 
 # They replace those of the harness: write the same ones to test it as it is.
 # With OpenCode, a model has its provider: "opencode models" lists them. Without an effort, such as "#max", it
@@ -271,7 +272,7 @@ script copies the project and `inputs/harness/`.
   The folder looks like a normal project, the request never mentions a test, and the script answers
   in the place of the user. It gives the answers written in the scenario, in order. The run
   ends at the first question that has no answer left.
-- **Protected files.** During a run, the whole clone is out of reach: the agent and the programs it
+- **Protected files.** Whatever the isolation, during a run, the whole clone is out of reach: the agent and the programs it
   starts can neither read nor change it. The script also compares its files before and after each
   run. If a file changed, it stops and lists it.
 - **Unusable runs.** Time or token limit reached, user signed out, harness not loaded, wrong
@@ -285,8 +286,29 @@ script copies the project and `inputs/harness/`.
 - **When something is wrong.** After three unusable runs in a row, the script stops, because the
   setup needs the user.
 
-There is no container. The rest of the machine is not protected: a command allowed by a scenario,
-and the hooks of the harness, keep the rights of the user there. The README says so.
+- **Isolated runs.** The harness under test may come from anyone. The agent, its commands and the hooks see the project, the system and the
+  programs of the user, and nothing personal. They can change the project only. The scripts of the facts run what the agent wrote, so
+  they have no network and no account either.
+
+| What | In a run |
+| --- | --- |
+| The home folder of the user, the other users, the external disks | Out of reach, except the programs that are in the `PATH` |
+| The rest of the machine | Can be read, not changed |
+| The variables that look like a secret, such as `GITHUB_TOKEN` | Removed, except those of the account that the run uses |
+| The other programs that run, on Linux | Not seen. The name of Harness Workbench is not in the list of processes |
+| Docker, and the sockets of the session | Out of reach |
+
+`isolation = "clone"` in `config.toml` goes back to less: only the clone is out of reach. It is there for a container that forbids the rest, or
+for a program that does not work otherwise.
+
+It is not a virtual machine. What stays possible:
+
+- **The network** is open during a run, because the coding tool needs it to reach the model. A command accepted by the scenario can use it.
+- **The account of the coding tool** can be read, because the tool runs in the same place. For a harness that you do not know, use a key made
+  for the tests, with a limit on its spending. With OpenCode, its file also holds the other accounts and the past sessions.
+- **With Claude Code on Linux,** a new file such as `settings.json` can be added to `~/.claude`, but the existing ones are neither seen nor changed.
+  The script looks for it after each run, stops and names it.
+- **On macOS,** the temporary folder of the user and `~/.claude.json` stay open, and the list of processes is not hidden.
 
 ## 6. Grading
 

@@ -573,6 +573,14 @@ class RunTest(unittest.TestCase):
         self.assertEqual((run["status"], run["tokens"], run["judge_tokens"]), ("unusable", 0, 0))
         self.assertIn("in a terminal", run["reason"])
 
+    def test_stops_when_a_run_adds_personal_settings(self):
+        folder = self.base / "account"
+        folder.mkdir()
+        done = self.command("run", "answers-a-question", "--runs", "2", "--yes", FAKE_AGENT="plants", CLAUDE_CONFIG_DIR=str(folder))
+        self.assertIn("Something added", done.stdout + done.stderr)
+        self.assertIn("settings.json", done.stdout + done.stderr)
+        self.assertEqual([run["status"] for run in self.results()["runs"]], ["unusable"])
+
     def test_diagnoses_the_findings_of_the_latest_campaign(self):
         self.run_one(judge="fail")
         shown = self.command("diagnose")

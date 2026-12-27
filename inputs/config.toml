@@ -11,6 +11,8 @@ workspace = "outlay"
 # Each run creates a folder there with the name of the project, such as ~/Projects/outlay, then removes it. The agent sees
 # this path. A run never uses a folder that exists: it adds a number to the name. Without this line, it is a temporary folder.
 projects_folder = "~/Projects"
+# A run does not see your files nor your keys. "clone" protects this folder only, for a program that does not work otherwise.
+isolation = "machine"
 
 # They replace those of the harness: write the same ones to test it as it is.
 # With OpenCode, a model has its provider: "opencode models" lists them. Without an effort, such as "#max", it

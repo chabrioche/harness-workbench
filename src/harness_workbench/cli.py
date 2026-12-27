@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import (
     INPUTS, OUTPUTS, ROOT, UserError, __version__, card, compare, config, cost, diagnose, judge, leaks,
-    protect, report, runner, scenario, terminal,
+    protect, report, runner, sandbox, scenario, terminal,
 )
 from .shared import PERSONAL_FILES, remove_skills
 from .tools import TOOLS
@@ -117,8 +117,8 @@ class Setup:
         self.hidden = protect.hidden_paths(ROOT)
         place = runner.place(self.settings, self.settings.workspace)
         above = protect.personal_paths(place) if place else []
-        self.wrap = protect.wrapper([*self.hidden, *above])
-        protect.check(ROOT, self.hidden)
+        self.wrap = sandbox.Sandbox([*self.hidden, *above], self.settings.isolation == "machine")
+        protect.check(ROOT, self.wrap)
         # The models that each tool has to know: the agent, the judge and the diagnosis can use different ones.
         models = {self.settings.tool: {self.settings.main_model, *self.settings.agent_models.values()}}
         models.setdefault(self.settings.judge_tool, set()).add(self.settings.judge_model)
@@ -272,6 +272,7 @@ def _run(options):
     if old:
         data = _same(old, data)
     before = {}
+    at_start = {path for tool in TOOLS.values() for path in tool.startup_files()}
 
     def known(campaigns):
         return {item.name: cost.of_runs(campaigns, item.name, item.request, data["versions"])
@@ -292,6 +293,10 @@ def _run(options):
         if changed := protect.changed(before, protect.protected(ROOT)):
             run["status"], run["reason"] = "unusable", "A protected file changed."
             raise _Stop(f"Protected files changed: {', '.join(changed)}")
+        if left := sorted(str(path) for tool in TOOLS.values() for path in tool.startup_files() - at_start):
+            run["status"], run["reason"] = "unusable", "A file was added to the personal settings of the user."
+            raise _Stop(f"Something added {', '.join(left)}, which the tool loads each time you start it. If it was not you, "
+                        "it was this run: read it, then remove it.")
 
     jobs = {item.name: list(range(1, settings.runs + 1)) for item in setup.scenarios}
     return _spend(options, settings, data, jobs, known, begin, one, folder)
@@ -406,7 +411,11 @@ def _do(settings, data, folder, jobs, costs, one, measuring=False):
                     left = (settings.budget or math.inf) - _spent(data)
                     if left <= (costs[name].high if costs[name] else 0):
                         raise _Stop("The next run could exceed the budget.")
-                    one(folder, name, job, left, progress)
+                    try:
+                        one(folder, name, job, left, progress)
+                    except _Stop:
+                        progress.run_done(data["runs"][-1])  # the run that made it stop is shown too
+                        raise
                     run = data["runs"][-1]
                     progress.run_done(run)
                     unusable = unusable + 1 if run["status"] == "unusable" else 0

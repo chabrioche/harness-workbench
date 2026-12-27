@@ -1,4 +1,4 @@
-"""Keeps the clone out of the reach of the agent, and checks that nothing changed in it."""
+"""Finds what must stay out of the reach of the agent, and checks that nothing changed in it."""
 
 import hashlib
 import shutil
@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import UserError
+from . import UserError, sandbox
 
 # What a run must never change. The results are written by the script itself.
 PROTECTED = ("hwb", "inputs", "src")
@@ -39,26 +39,7 @@ def personal_paths(folder):
         (parent / name).resolve() for parent in parents for name in PERSONAL if (parent / name).exists()))
 
 
-def wrapper(paths):
-    """Returns a function that adds the protection to a command."""
-    if sys.platform == "darwin":
-        rules = "".join(
-            '(deny file-read* file-write* (subpath "{}"))'.format(
-                str(path).replace("\\", "\\\\").replace('"', '\\"'))
-            for path in paths)
-        before = ["sandbox-exec", "-p", f"(version 1)(allow default){rules}"]
-    else:
-        before = ["bwrap", "--dev-bind", "/", "/"]
-        for path in paths:
-            if path.is_dir():
-                before += ["--tmpfs", str(path), "--remount-ro", str(path)]
-            else:
-                before += ["--ro-bind", "/dev/null", str(path)]
-        before += ["--die-with-parent"]
-    return lambda command: before + list(command)
-
-
-def check(root, paths):
+def check(root, wrap):
     """Checks that the protection works on this machine."""
     if sys.platform not in ("darwin", "linux"):
         raise UserError("Harness Workbench works on macOS and Linux. On Windows, use WSL.")
@@ -66,11 +47,12 @@ def check(root, paths):
     if not shutil.which(tool):
         raise UserError(f"`{tool}` is missing. On Linux, install the `bubblewrap` package.")
     test = ["sh", "-c", 'cat "$1" >/dev/null 2>&1 || echo hidden', "sh", str(Path(root) / "inputs/config.toml")]
-    done = subprocess.run(wrapper(paths)(test), cwd="/", capture_output=True, text=True)
+    done = subprocess.run(sandbox.enclose(wrap, test), cwd="/", capture_output=True, text=True)
     if done.stdout.strip() != "hidden":
         raise UserError(
             f"`{tool}` cannot hide this folder from the agent: {done.stderr.strip() or 'no message'}\n"
-            "On Ubuntu 24.04 and later, AppArmor may forbid it: allow `bwrap` to create user namespaces.")
+            "On Ubuntu 24.04 and later, AppArmor may forbid it: allow `bwrap` to create user namespaces.\n"
+            "In a container that forbids it, `isolation = \"clone\"` in inputs/config.toml asks for less, and protects less.")
 
 
 def fingerprints(paths):

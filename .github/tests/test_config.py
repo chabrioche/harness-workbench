@@ -113,6 +113,11 @@ class ConfigTest(unittest.TestCase):
         for value in ('"shop"', '"~/../x"', '"/"', '"~"', '""', "3"):
             self.assertRefused("projects_folder", f"projects_folder = {value}\n" + COMPLETE)
 
+    def test_the_machine_is_out_of_reach_by_default(self):
+        self.assertEqual(self.load().isolation, "machine")
+        self.assertEqual(self.load('isolation = "clone"\n' + COMPLETE).isolation, "clone")
+        self.assertRefused("isolation", 'isolation = "none"\n' + COMPLETE)
+
     def test_the_project_is_a_folder_of_workspaces(self):
         self.assertEqual(self.load().workspace, "shop")
         self.assertRefused("workspace", COMPLETE.replace('workspace = "shop"', ""))

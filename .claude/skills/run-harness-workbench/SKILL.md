@@ -67,8 +67,9 @@ with the commands and the agreements below.
    "Everything is ready" and still show some.
    - A secret: give the file and the line, never the value. It must leave the harness and the project that
      it comes from, and be revoked if either was shared.
-   - A hook that downloads code, or an agent that can run any command: it would act on the machine of the
-     user, without a container. Read it, say what it does, and propose no run until they accept it.
+   - A hook that downloads code, or an agent that can run any command: a run hides the files of
+     the user, but keeps the network open and the account of the tool readable. Read it, say what it does, and propose no run until they
+     accept it. Keep `isolation = "machine"` in `inputs/config.toml`, and advise a key with a spending limit.
    - A skill that is not loaded, or a hook that does nothing: fix it before you pay for a run, which would
      test a harness without it.
 

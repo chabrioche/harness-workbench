@@ -113,8 +113,9 @@ contains and its results.
 - **The runs use your own accounts.** Nothing starts without your agreement. The cost of a new scenario is
   unknown before its first run. By default, each run is stopped at about 200,000 tokens for the agent, and
   200,000 for the judge.
-- **Only test a harness that you trust.** It runs directly on your machine, not in a container, so a harmful
-  command could damage your files.
+- **The runs are isolated.** A run sees its project, your system and your programs, not your files, your keys or your other accounts. It can
+  change its project only. The network stays open, and so does the account that pays for the run: for a harness that you do not know,
+  use a key with a spending limit. [What it protects, and what it does not](docs/development/testbench-specs.md#5-runs).
 
 ## Learn more
 

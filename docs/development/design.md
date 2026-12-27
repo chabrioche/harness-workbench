@@ -33,7 +33,8 @@ harness-workbench/
 │   ├── config.py                   reads config.toml and the options of the command
 │   ├── scenario.py                 reads and validates a scenario
 │   ├── runner.py                   prepares the folder, runs the agent once, records the run
-│   ├── protect.py                  keeps the clone out of reach, and checks it
+│   ├── protect.py                  finds what must stay out of reach, and checks that it did not change
+│   ├── sandbox.py                  runs a command that sees only what it needs of the machine
 │   ├── tools.py                    the coding tools that can be chosen
 │   ├── claude_code.py              launches Claude Code, answers it and reads its output
 │   ├── opencode.py                 does the same with OpenCode
@@ -228,20 +229,35 @@ token for four characters. This is enough to stop a run near the limit, and the 
 run is approximate. The messages of a subagent called by another subagent do not appear, so they are
 only counted at the end. A judge that would exceed the limit does not start.
 
-## Protecting the clone
+## Isolating the runs
 
-`protect.py` starts Claude Code, and the scripts that check the facts, through a tool of the system.
+`sandbox.py` starts the coding tool, and the scripts that check the facts, through a tool of the system.
 The limits apply to everything they start: commands, subagents and hooks.
 
 | System | Tool | To install |
 | --- | --- | --- |
-| macOS | `sandbox-exec`, with a rule that denies reading and writing the clone | Nothing |
-| Linux | `bwrap`, which shows an empty, read-only folder in its place | The `bubblewrap` package |
+| macOS | `sandbox-exec`, with rules that deny reading the personal places, and writing anywhere | Nothing |
+| Linux | `bwrap`: the system is read-only, the personal places are empty, and the processes are apart | The `bubblewrap` package |
 
-The files and folders that `inputs/` uses through links are protected too, wherever they are. The
-script itself stays outside, so it can write the results. A SHA-256 fingerprint of each protected
-file, before the campaign and after each run, reveals what a blocked path would have missed. A
+Everything personal is closed first. Then each caller opens what its own command needs, and nothing else can:
+
+| Command | Opened | Network |
+| --- | --- | --- |
+| Claude Code | The project, `~/.claude` with everything in it seen empty except the account, and a copy of `~/.claude.json` | Yes |
+| OpenCode | The project, a private home folder, a copy of its cache, and its data folder, where the account is | Yes |
+| The scripts of the facts, and git after the run | A copy of the project | No, except to this machine |
+
+- **The programs of the user** are often in their home folder: nvm, pyenv, cargo. The folders of the `PATH` are opened for reading,
+  with what is next to them, and the place that their links lead to. `~/.local/share` and `~/.config` are never opened as a whole.
+- **`~/.claude` stays open for writing** on purpose. Claude Code renews the access to the account with a lock and a new file in this folder.
+  A copy would work once, then sign the user out.
+- **The clone is closed last,** so it stays out of reach whatever was opened. The files and folders that `inputs/` uses through links are too.
+
+The script itself stays outside, so it can write the results. `protect.py` makes a SHA-256 fingerprint of each protected
+file, before the campaign and after each run, which reveals what a blocked path would have missed. A
 change made by the user during a campaign stops it too.
+
+A container was not chosen: it needs an installation, an image with the tools of each project, and the account of the user inside.
 
 ## Grading a run
 
@@ -351,8 +367,12 @@ On Linux, with Claude Code 2.1.358, against such a local server:
 With OpenCode 2.6.7, `check_opencode.py` checks the same points, and those of the table above. No run
 with a real model was made with OpenCode yet.
 
-On macOS, the CI checks that a fake agent cannot read, change or delete the clone. The real Claude
-Code has not been tried there yet.
+With the isolation, on Linux: `check_opencode.py` has an accepted command look for a key of SSH and a file of the user, and change them. It finds nothing,
+and they stay as they were. Claude Code 2.1.358 was tried once by hand against a local server: a script saw an empty
+history, no other process and no `GITHUB_TOKEN`.
+
+On macOS, the CI checks the same with a fake agent and with the real OpenCode. The real Claude
+Code has not been tried there yet: if it does not start, `isolation = "clone"` gives the protection of before.
 
 ## What the agent can still notice
 
