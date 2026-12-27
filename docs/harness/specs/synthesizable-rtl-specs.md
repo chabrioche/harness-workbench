@@ -74,7 +74,7 @@ Commercial tools find more, above all on clock domains. The last two lines can b
 
 The scenarios are in [Harness Workbench](https://github.com/chabrioche/harness-workbench/tree/main/inputs/scenarios).
 Their project is `inputs/workspaces/murmur/`: a serial port on an APB bus, with two clocks and FIFOs. The Python project of
-`inputs/workspace/` has nothing to do with RTL, and is not touched. `murmur` brings its own lint, synthesis and simulation. The skill
+`inputs/workspaces/outlay/` has nothing to do with RTL, and is not touched. `murmur` brings its own lint, synthesis and simulation. The skill
 does not name them.
 
 | Scenario | The skill must | What the work must show |

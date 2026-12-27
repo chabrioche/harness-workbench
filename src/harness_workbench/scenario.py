@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath
 
 from . import UserError
 
+NAME = r"[a-z0-9][a-z0-9-]*"  # of a scenario, or of the folder of a project
 LEVELS = ("step", "trace", "result")
 GRADES = ("pass", "partial", "fail")
 LISTS = ("facts", "commands", "expected_skills", "unexpected_skills", "answers")
@@ -24,7 +25,7 @@ class Scenario:
     answers: list[str] = field(default_factory=list)
     needs_harness: bool = False  # makes no sense without the harness, so the baseline leaves it out
     files: dict[str, str] = field(default_factory=dict)  # added to the project, or replaced in it, for this scenario
-    workspace: str = ""  # the project of inputs/workspaces/ to use, instead of inputs/workspace/
+    workspace: str = ""  # its project in workspaces/, instead of the one of the settings
 
     @property
     def request(self):
@@ -58,7 +59,7 @@ def load(path):
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         refuse(f"cannot be read: {error}")
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", path.stem):
+    if not re.fullmatch(NAME, path.stem):
         refuse("the name of the file must use lowercase letters, digits and hyphens.")
     _keys(data, {"prompt"}, {"rubric", "needs_harness", "files", "workspace", *LISTS}, "", refuse)
 
@@ -87,7 +88,7 @@ def load(path):
     if not isinstance(needs_harness, bool):
         refuse("`needs_harness` must be true or false.")
     workspace = data.get("workspace", "")
-    if "workspace" in data and not re.fullmatch(r"[a-z0-9][a-z0-9-]*", str(workspace)):
+    if "workspace" in data and not re.fullmatch(NAME, str(workspace)):
         refuse("`workspace` must be the name of a folder of inputs/workspaces/, with lowercase letters, digits and hyphens.")
     files = data.get("files", {})
     if not isinstance(files, dict) or not all(isinstance(text, str) for text in files.values()):

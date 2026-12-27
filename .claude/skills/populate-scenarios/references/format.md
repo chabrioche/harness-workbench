@@ -29,7 +29,7 @@ check = 'test -z "$(git status --porcelain)"'
 | `answers` | No | What the user replies to the questions of the agent, in order |
 | `expected_skills`, `unexpected_skills` | No | The skills that the agent must, or must not, use |
 | `[files]` | No | Files added to the project, or replaced in it, for this scenario only: a path in quotes, and its whole text |
-| `workspace` | No | The name of a folder of `inputs/workspaces/`: this scenario uses its project, instead of `inputs/workspace/` |
+| `workspace` | No | The project of this scenario, a folder of `inputs/workspaces/`, when it is not the one that `config.toml` names |
 | `needs_harness` | No | `true` leaves the scenario out of `./hwb run --baseline` |
 
 A trap that only one scenario needs goes in `[files]`, so that the others never meet it:

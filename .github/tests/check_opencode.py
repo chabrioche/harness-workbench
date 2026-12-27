@@ -112,6 +112,8 @@ class Model(http.server.BaseHTTPRequestHandler):
                 "awareness": "none", "awareness_evidence": ""})
         elif script and turn < len(script):
             step = script[turn]
+            if script is SCRIPTS["COSTLY"]:
+                time.sleep(1)  # as a real model: without it, a slow computer stops the run several calls too late
         else:
             step = "Done."
         if found := re.search(r"[^\s\"'`<>\\]+/opencode(?=[\s\"'`<>\\.,*/)])", json.dumps(
@@ -141,9 +143,9 @@ class Model(http.server.BaseHTTPRequestHandler):
 def prepare(base, port):
     """A clone with the harness of the tests, written for OpenCode, and a home folder with personal files."""
     clone, home = base / "clone", base / "home"
-    shutil.copytree(ROOT / ".github/tests/example/workspace", base / "project")
+    shutil.copytree(ROOT / ".github/tests/example/workspaces/shop", base / "project")
     shutil.copytree(ROOT, clone, ignore=shutil.ignore_patterns(".git", "outputs", "__pycache__"))
-    for name in ("harness", "workspace", "scenarios"):
+    for name in ("harness", "workspaces", "scenarios"):
         shutil.rmtree(clone / "inputs" / name)
         shutil.copytree(ROOT / ".github/tests/example" / name, clone / "inputs" / name)
     shutil.copy(ROOT / ".github/tests/example/config.toml", clone / "inputs")
@@ -160,7 +162,7 @@ def prepare(base, port):
         "system": "{file:./.claude/agents/builder.md}"}}}))
     model = (clone / "inputs/config.toml").read_text().replace('tool = "claude-code"', 'tool = "opencode"')
     # Below the home folder: what is personal there must still not be loaded.
-    (clone / "inputs/config.toml").write_text('project_folder = "~/Projects/shop"\n' +
+    (clone / "inputs/config.toml").write_text('projects_folder = "~/Projects"\n' +
         model.replace('"claude-sonnet-5-6"', '"fake/small"').replace('# reviewer = "claude-opus-5-6"', 'reviewer = "fake/large"'))
     template = (clone / "inputs/scenarios/answers-a-question.toml").read_text()
     rubric = template[template.index("[[rubric]]"):]

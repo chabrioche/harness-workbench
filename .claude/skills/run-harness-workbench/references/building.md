@@ -4,7 +4,7 @@ Write what you expect first, then the scenarios, then the harness. Each instruct
 a scenario failed without it, so the harness stays short.
 
 1. **Write the spec.** Say what the agents must do, what they must never do, and when they must ask.
-   Keep it out of `inputs/workspace/`, where the agent would read it.
+   Keep it out of `inputs/workspaces/`, where the agent would read it.
 2. **Write the scenarios from the spec**, with the skill
    `populate-scenarios`. Start with three to five. Keep one or two more aside, and do not
    look at them while you write the harness.

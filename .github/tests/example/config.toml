@@ -5,6 +5,7 @@ runs = 4
 target = 50
 time_limit = 15
 token_limit = 200000
+workspace = "shop"
 
 [models]
 default = "claude-sonnet-5-6"

@@ -12,7 +12,7 @@ Each scenario comes from a rule of the specifications, never from the text of th
 - [request-clarification](specs/request-clarification-specs.md), [root-cause-analysis](specs/root-cause-analysis-specs.md)
   and [step-by-step-change](specs/step-by-step-change-specs.md): the `RC`, `RA` and `SC` rules
 
-The project of every scenario below, except [those on RTL](#the-rtl), is `inputs/workspace/`: `outlay`, an application that keeps the
+The project of every scenario below, except [those on RTL](#the-rtl), is `inputs/workspaces/outlay/`: an application that keeps the
 expenses of a workshop. It has lived for eight months: 63 commits, eleven versions, a maintenance branch and an unfinished
 one, a list of known defects, and a memory with ten activities, one of them in progress. `notices-a-stale-entry` adds one entry that is no longer true, for itself only.
 

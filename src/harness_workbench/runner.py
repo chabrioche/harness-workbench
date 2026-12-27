@@ -14,7 +14,7 @@ from .tools import TOOLS
 GIT = ["git", "-c", "user.name=Developer", "-c", "user.email=developer@example.com",
        "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
        "-c", "init.defaultBranch=main", "-c", "gc.auto=0", "-c", "maintenance.auto=false"]
-# In workspace/, the commits, the branches and the tags of the project, as `git fast-export` writes them.
+# In the folder of a project, the commits, the branches and the tags of the project, as `git fast-export` writes them.
 HISTORY = ".history"
 
 
@@ -43,7 +43,7 @@ def _place(wanted):
             except FileNotFoundError:
                 pass  # another run has just removed the parent folder
             except OSError as error:
-                raise UserError(f"`project_folder` cannot be created: {error}") from None
+                raise UserError(f"`projects_folder` cannot be created: {error}") from None
     try:
         yield folder
     finally:
@@ -55,32 +55,28 @@ def _place(wanted):
                 break
 
 
-def source_of(inputs, name):
-    """The folder of a project: the usual one, or the one that a scenario names."""
-    return Path(inputs) / "workspaces" / name if name else Path(inputs) / "workspace"
-
-
-def place(folder, name):
-    """Where the agent works. A project with a name has its own folder: another name would look strange in it."""
-    return str(Path(folder).with_name(name)) if folder and name else folder
+def place(settings, name):
+    """Where the agent works: a folder with the name of the project, or None for a temporary one."""
+    return str(Path(settings.projects_folder) / name) if settings.projects_folder else None
 
 
 @contextmanager
 def project(inputs, tool, settings, hidden, files=None, name=""):
-    """The project of one run: a copy of workspace/ and of the harness, except for a baseline.
+    """The project of one run: a copy of its folder in workspaces/ and of the harness, except for a baseline.
 
-    It has the history that workspace/ gives, or a single commit.
+    It has the history that this folder gives, or a single commit.
 
     `files` gives the texts that the scenario adds to the project, or replaces in it.
-    `name` is a project of workspaces/, to use instead of workspace/. Its folder has its name, next to the usual one.
+    `name` is the one of the project, or nothing for the one of the settings.
     """
-    wanted = place(settings.project_folder, name)
+    name = name or settings.workspace
+    wanted = place(settings, name)
     if wanted and any(Path(wanted).expanduser().resolve().is_relative_to(path) for path in hidden):
-        raise UserError(f"`project_folder` is inside the clone: {wanted}. Choose another place.")
+        raise UserError(f"`projects_folder` is inside the clone: {wanted}. Choose another place.")
     with _place(wanted) as folder:
         if any(folder.is_relative_to(path) for path in hidden):
             raise UserError(f"The temporary folder is inside the clone: {folder.parent}. Change TMPDIR.")
-        workspace, harness = source_of(inputs, name), Path(inputs) / "harness"
+        workspace, harness = Path(inputs) / "workspaces" / name, Path(inputs) / "harness"
         for source in (workspace, harness):
             if not source.is_dir():
                 raise UserError(f"The folder inputs/{source.relative_to(inputs).as_posix()}/ is missing.")
@@ -119,7 +115,7 @@ def _commit(folder, history):
             git("fast-import", "--quiet", given=file)
         if not git("branch", "--list", "main"):
             raise UserError(f"{history} has no branch named main.")
-        git("reset", "-q")  # the files stay as they are in workspace/, with those of the harness
+        git("reset", "-q")  # the files stay as they are in workspaces/, with those of the harness
         # The last commit of the project has the author of the one before: any other name would stand out.
         name, email = git("log", "-1", "--format=%an%n%ae").splitlines()
         author, message = ["-c", f"user.name={name}", "-c", f"user.email={email}"], "Update the project files"

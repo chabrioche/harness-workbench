@@ -6,9 +6,11 @@ target = 50          # success rate to prove, in %
 time_limit = 15      # minutes per run
 token_limit = 200000 # tokens of the agent per run: a run that goes over it is stopped
 # budget = 1000000   # tokens for the whole campaign, no limit by default
-# Where the agent works, which it sees. Each run creates this folder, then removes it. It never uses one that exists:
-# it adds a number to the name. Without this line, it is a temporary folder.
-project_folder = "~/Projects/outlay"
+# The project in which the agent works: a folder of workspaces/. A scenario can name another one.
+workspace = "outlay"
+# Each run creates a folder there with the name of the project, such as ~/Projects/outlay, then removes it. The agent sees
+# this path. A run never uses a folder that exists: it adds a number to the name. Without this line, it is a temporary folder.
+projects_folder = "~/Projects"
 
 # They replace those of the harness: write the same ones to test it as it is.
 # With OpenCode, a model has its provider: "opencode models" lists them. Without an effort, such as "#max", it

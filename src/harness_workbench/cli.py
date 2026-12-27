@@ -115,7 +115,8 @@ class Setup:
         if without_skills:
             self.leave_out(tuple(sorted(set(without_skills))))
         self.hidden = protect.hidden_paths(ROOT)
-        above = protect.personal_paths(self.settings.project_folder) if self.settings.project_folder else []
+        place = runner.place(self.settings, self.settings.workspace)
+        above = protect.personal_paths(place) if place else []
         self.wrap = protect.wrapper([*self.hidden, *above])
         protect.check(ROOT, self.hidden)
         # The models that each tool has to know: the agent, the judge and the diagnosis can use different ones.
@@ -722,10 +723,9 @@ def _data(setup):
             # The script adds its own instructions to those of the file.
             "judge": hashlib.sha256((_fingerprint(settings.judge_file) + judge.FORMAT).encode()).hexdigest(),
             "harness": "" if settings.baseline else _fingerprint(INPUTS / "harness"),
-            "workspace": _workspace(settings.project_folder),
+            "workspace": _workspace(settings, settings.workspace),
             # The other projects, for the scenarios that name one.
-            "workspaces": {s.name: _workspace(settings.project_folder, s.workspace)
-                           for s in setup.scenarios if s.workspace},
+            "workspaces": {s.name: _workspace(settings, s.workspace) for s in setup.scenarios if s.workspace},
             "scenarios": {s.name: _fingerprint(INPUTS / f"scenarios/{s.name}.toml") for s in setup.scenarios},
         },
         "needs_harness": setup.needs_harness,
@@ -736,10 +736,10 @@ def _data(setup):
     }
 
 
-def _workspace(folder, name=""):
+def _workspace(settings, name):
     """The version of the project. The agent sees the path of its folder, so another path is another version."""
-    content = _fingerprint(runner.source_of(INPUTS, name))
-    folder = runner.place(folder, name)
+    content = _fingerprint(INPUTS / "workspaces" / name)
+    folder = runner.place(settings, name)
     # Without a folder of its own, it stays the version of the campaigns made before this setting.
     return hashlib.sha256((content + folder).encode()).hexdigest() if folder else content
 

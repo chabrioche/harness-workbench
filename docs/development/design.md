@@ -23,8 +23,7 @@ harness-workbench/
 ├── inputs/
 │   ├── config.toml                 the settings, ready to use
 │   ├── harness/                    the harness to test, with an example: four agents and five skills
-│   ├── workspace/                  the fictional project, with an example
-│   ├── workspaces/                 other projects, for the scenarios that name one
+│   ├── workspaces/                 the fictional projects, one per folder, with two examples
 │   ├── scenarios/                  one TOML file per scenario
 │   ├── judge/judge.md              the default judge
 │   └── diagnosis/diagnosis.md      the default agent of the diagnosis
@@ -85,9 +84,9 @@ flowchart TD
 
 For each run, `runner.py`:
 
-1. Creates the folder that `project_folder` gives, or a temporary one. It never uses nor removes one that exists.
+1. Creates a folder with the name of the project in `projects_folder`, or a temporary one. It never uses nor removes one that exists.
    The instructions and the skills of the user in the folders above are hidden, with the protection of the clone.
-2. Copies `inputs/workspace/`, or the project of `inputs/workspaces/` that the scenario names, then the harness into it. If both contain the same file, the run is
+2. Copies the project of `inputs/workspaces/` that the scenario or the settings name, then the harness into it. If both contain the same file, the run is
    refused. Links are replaced by the files they point to, and personal files such as
    `settings.local.json` are left out. A file that contains the path of the clone is refused.
 3. Creates a git repository there, with the history that the `.history` of the project gives, if there is one, and
@@ -357,7 +356,7 @@ Code has not been tried there yet.
 
 ## What the agent can still notice
 
-- Without `project_folder`, the path is that of a temporary folder. With it, the temporary files that the agent makes are still in one,
+- Without `projects_folder`, the path is that of a temporary folder. With it, the temporary files that the agent makes are still in one,
   as in any session.
 - OpenCode sets `OPENCODE` and `AI_AGENT` in the commands of the agent, as in every session.
 - Claude Code introduces the agent as "a Claude agent, built on Anthropic's Claude Agent SDK" when a

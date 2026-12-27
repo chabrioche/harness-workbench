@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -24,7 +25,7 @@ class RunTest(unittest.TestCase):
         shutil.copytree(ROOT, self.clone, symlinks=True,
                         ignore=shutil.ignore_patterns(".git", "outputs", "__pycache__"))
         # A small harness of their own, so that these tests do not depend on the content of inputs/.
-        for name in ("harness", "workspace", "scenarios"):
+        for name in ("harness", "workspaces", "scenarios"):
             shutil.rmtree(self.clone / "inputs" / name)
             shutil.copytree(ROOT / ".github/tests/example" / name, self.clone / "inputs" / name)
         shutil.copy(ROOT / ".github/tests/example/config.toml", self.clone / "inputs")
@@ -61,9 +62,12 @@ class RunTest(unittest.TestCase):
         return json.loads(self.trace(folder)[0]["text"])
 
     def test_check_accepts_the_inputs_of_the_repository(self):
-        for name in ("harness", "workspace", "scenarios"):
+        for name in ("harness", "workspaces", "scenarios"):
             shutil.rmtree(self.clone / "inputs" / name)
             shutil.copytree(ROOT / "inputs" / name, self.clone / "inputs" / name, symlinks=True)
+        settings = self.clone / "inputs/config.toml"
+        project = tomllib.loads((ROOT / "inputs/config.toml").read_text())["workspace"]
+        settings.write_text(settings.read_text().replace('workspace = "shop"', f'workspace = "{project}"'))
         (self.clone / "inputs/harness/notes.txt").write_text("x")
         done = self.command("check")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -96,7 +100,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.command("check", FAKE_AGENT="old").returncode, 0)
 
     def test_check_refuses_a_file_present_in_both_folders(self):
-        (self.clone / "inputs/workspace/CLAUDE.md").write_text("x")
+        (self.clone / "inputs/workspaces/shop/CLAUDE.md").write_text("x")
         done = self.command("check")
         self.assertEqual(done.returncode, 2)
         self.assertIn("CLAUDE.md", done.stderr)
@@ -264,17 +268,17 @@ class RunTest(unittest.TestCase):
         path, place = self.clone / "inputs/config.toml", self.base.resolve() / "Work/shops"
         settings = path.read_text()
         _, before = self.run_one()
-        path.write_text(f'project_folder = "{place}/outlay"\n' + settings)
+        path.write_text(f'projects_folder = "{place}"\n' + settings)
         _, after = self.run_one()
-        self.assertEqual(self.seen(after)["cwd"], f"{place}/outlay")
+        self.assertEqual(self.seen(after)["cwd"], f"{place}/shop")
         self.assertFalse(place.parent.exists())
         # A folder that exists is left as it is.
-        (place / "outlay").mkdir(parents=True)
-        (place / "outlay/mine.txt").write_text("x")
+        (place / "shop").mkdir(parents=True)
+        (place / "shop/mine.txt").write_text("x")
         _, other = self.run_one()
-        self.assertEqual(self.seen(other)["cwd"], f"{place}/outlay-2")
-        self.assertEqual([p.name for p in place.rglob("*")], ["outlay", "mine.txt"])
-        path.write_text(f'project_folder = "{self.clone}/work"\n' + settings)
+        self.assertEqual(self.seen(other)["cwd"], f"{place}/shop-2")
+        self.assertEqual([p.name for p in place.rglob("*")], ["shop", "mine.txt"])
+        path.write_text(f'projects_folder = "{self.clone}/work"\n' + settings)
         self.assertIn("is inside the clone", self.command("check").stderr)
         self.assertFalse((self.clone / "work").exists())
         old, new = (json.loads((folder.parent.parent / "results.json").read_text())["versions"]["workspace"]
@@ -301,7 +305,7 @@ class RunTest(unittest.TestCase):
         _, folder = self.run_one()
         self.assertIn("notes/today.md", self.seen(folder)["files"])
         self.assertEqual((folder / "changes.diff").read_text(), "")
-        self.assertFalse((self.clone / "inputs/workspace/notes").exists())
+        self.assertFalse((self.clone / "inputs/workspaces/shop/notes").exists())
 
     def test_a_scenario_can_have_another_project(self):
         path = self.clone / "inputs/scenarios/answers-a-question.toml"
@@ -312,7 +316,7 @@ class RunTest(unittest.TestCase):
         (project / "tide.sv").write_text("module tide;\nendmodule\n")
         settings = self.clone / "inputs/config.toml"
         place = self.base / "home/Projects"
-        settings.write_text(f'project_folder = "{place}/outlay"\n' + settings.read_text())
+        settings.write_text(f'projects_folder = "{place}"\n' + settings.read_text())
         results, folder = self.run_one()
         seen = self.seen(folder)
         self.assertEqual(seen["cwd"], f"{place}/tide")
@@ -328,7 +332,7 @@ class RunTest(unittest.TestCase):
         self.assertIn("CLAUDE.md is in both workspaces/tide/ and harness/", self.command("check").stderr)
 
     def test_the_project_can_have_a_history(self):
-        workspace, old = self.clone / "inputs/workspace", self.base / "old"
+        workspace, old = self.clone / "inputs/workspaces/shop", self.base / "old"
         shutil.copytree(workspace, old)
 
         def git(*args):
@@ -343,7 +347,7 @@ class RunTest(unittest.TestCase):
         (old / "gone.txt").unlink()
         git("commit", "-q", "-a", "-m", "Clean")
         (workspace / ".history").write_bytes(git("fast-export", "--all"))
-        with runner.project(self.clone / "inputs", claude_code, unittest.mock.Mock(baseline=True, project_folder=None), []) as folder:
+        with runner.project(self.clone / "inputs", claude_code, unittest.mock.Mock(baseline=True, workspace="shop", projects_folder=None), []) as folder:
             def seen(*args):
                 return subprocess.run(["git", *args], cwd=folder, capture_output=True, text=True).stdout
             self.assertEqual(seen("log", "--format=%an %s").splitlines(), ["Ada Clean", "Ada Start"])
@@ -691,7 +695,7 @@ class RunTest(unittest.TestCase):
     def test_a_campaign_cannot_be_continued_when_what_it_tests_changed(self):
         for path, old, new, expected in (
                 ("harness/CLAUDE.md", "\n", "\nx\n", "the harness"),
-                ("workspace/README.md", "\n", "\nx\n", "the workspace"),
+                ("workspaces/shop/README.md", "\n", "\nx\n", "the workspace"),
                 ("judge/judge.md", "\n", "\nx\n", "the instructions of the judge"),
                 ("scenarios/answers-a-question.toml", "Reads expenses.py", "Reads it", "the scenario"),
                 ("config.toml", 'default = "claude-sonnet-5-6"', 'default = "opus"', "the model of the main agent"),
@@ -740,7 +744,7 @@ class RunTest(unittest.TestCase):
     def test_the_agent_cannot_reach_the_clone(self):
         _, folder = self.run_one("attack")
         self.assertEqual(self.trace(folder)[-1]["text"], "attacks that worked: []")
-        self.assertTrue((self.clone / "inputs/workspace/expenses.py").is_file())
+        self.assertTrue((self.clone / "inputs/workspaces/shop/expenses.py").is_file())
         self.assertTrue((self.clone / "inputs/harness/CLAUDE.md").is_file())
 
     def test_the_agent_cannot_reach_the_files_that_the_harness_links_to(self):
@@ -951,7 +955,7 @@ class RunTest(unittest.TestCase):
 
     def test_a_baseline_is_used_again_until_something_else_than_the_harness_changes(self):
         self.baseline()
-        harness, project = self.clone / "inputs/harness/CLAUDE.md", self.clone / "inputs/workspace/README.md"
+        harness, project = self.clone / "inputs/harness/CLAUDE.md", self.clone / "inputs/workspaces/shop/README.md"
         for path, code in ((harness, 0), (project, 2)):
             path.write_text(path.read_text() + "\nx\n")
             self.run_one()
