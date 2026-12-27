@@ -212,7 +212,8 @@ def prepare(base, port):
 def main():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Model)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    with tempfile.TemporaryDirectory() as folder:
+    # On macOS, the temporary folder stays open during a run: the files of the user must be where they really are.
+    with tempfile.TemporaryDirectory(dir=Path.home() if sys.platform == "darwin" else None) as folder:
         base = Path(folder).resolve()
         clone, home = prepare(base, server.server_port)
         env = {"PATH": os.environ["PATH"], "HOME": str(home), "MINE": "kept", "OTHER_API_KEY": "SECRET_OF_THE_USER"}
