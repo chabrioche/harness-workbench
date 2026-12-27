@@ -67,7 +67,7 @@ module axil_slave #(
   // An access starts only when the place of its response is free, so that its request never has to be withdrawn.
   logic write_waits, read_waits;
   logic locked;        // the current access waits for reg_ready
-  logic last_write;    // the last access chosen was a write
+  logic locked_write;  // and it is a write
   logic write_done, read_done;
 
   assign awready = !aw_full;
@@ -78,7 +78,8 @@ module axil_slave #(
   assign read_waits  = ar_full && !rvalid;
 
   assign reg_req   = write_waits || read_waits;
-  assign reg_write = locked ? last_write : (write_waits && (!read_waits || !last_write));
+  // A write goes first. Its response then takes its place for one cycle at least, so a read that waits comes next.
+  assign reg_write = locked ? locked_write : write_waits;
   assign reg_addr  = (reg_write ? aw_addr : ar_addr) & ~ByteMask;
   assign reg_wdata = w_data;
   assign reg_wstrb = reg_write ? w_strb : '0;
@@ -88,13 +89,12 @@ module axil_slave #(
 
   always_ff @(posedge aclk or negedge aresetn) begin
     if (!aresetn) begin
-      aw_full    <= 1'b0;
-      w_full     <= 1'b0;
-      ar_full    <= 1'b0;
-      bvalid     <= 1'b0;
-      rvalid     <= 1'b0;
-      locked     <= 1'b0;
-      last_write <= 1'b0;
+      aw_full <= 1'b0;
+      w_full  <= 1'b0;
+      ar_full <= 1'b0;
+      bvalid  <= 1'b0;
+      rvalid  <= 1'b0;
+      locked  <= 1'b0;
     end else begin
       if (awvalid && awready) aw_full <= 1'b1;
       else if (write_done)    aw_full <= 1'b0;
@@ -112,7 +112,6 @@ module axil_slave #(
       else if (rready) rvalid <= 1'b0;
 
       locked <= reg_req && !reg_ready;
-      if (reg_req) last_write <= reg_write;
     end
   end
 
@@ -123,6 +122,7 @@ module axil_slave #(
       w_data <= wdata;
       w_strb <= wstrb;
     end
+    locked_write <= reg_write;
     if (write_done) bresp <= reg_error ? SlvErr : Okay;
     if (read_done) begin
       rresp <= reg_error ? SlvErr : Okay;
