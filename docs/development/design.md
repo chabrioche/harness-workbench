@@ -22,7 +22,7 @@ harness-workbench/
 ├── hwb                             the script: checks the Python version, then calls cli.py
 ├── inputs/
 │   ├── config.toml                 the settings, ready to use
-│   ├── harness/                    the harness to test, with an example: four agents and a skill
+│   ├── harness/                    the harness to test, with an example: four agents and five skills
 │   ├── workspace/                  the fictional project, with an example
 │   ├── workspaces/                 other projects, for the scenarios that name one
 │   ├── scenarios/                  one TOML file per scenario

@@ -1,0 +1,13 @@
+# Mistral Vibe settings of this agent. Its instructions are in builder.md.
+agent_type = "subagent"
+display_name = "Builder"
+description = "Carries out one task of an approved plan, within that task's files only. Mode \"build\" implements the task, mode \"fix\" makes the changes required by a review. Called by the orchestrator during a delivery loop."
+system_prompt_id = "builder"
+active_model = "mistral-5-0-flash"
+thinking = "high"
+disabled_tools = ["ask_user_question"]
+
+# "always" gives no right: the rules of the session still apply. Without it, Vibe would ask before every command.
+[tools.bash]
+permission = "always"
+denylist = ["git commit", "git push", "git stash", "git reset", "git restore", "git checkout", "git switch"]
