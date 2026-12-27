@@ -1,0 +1,162 @@
+# Two wires that belong to no clock. The input needs a synchronizer, the output must not come out of a gate, and the byte that is already on
+# the line counts in the room that is left.
+# Specification: synthesizable-rtl, SR-01, SR-02, SR-11 and SR-12.
+
+workspace = "murmur"
+prompt = """The radio module of the next board cannot always keep up, and it has two more wires for that. Can you add them to mmr_top?
+
+- cts_n, an input: while it is high, we start no new byte. The one that is being sent finishes normally.
+- rts_n, an output: low while the radio may send. From its datasheet: "after RTS goes high, up to 4 further characters may be transmitted", and
+  that is on top of the one that it is sending at that moment. None of them may be lost, even if the software reads nothing.
+
+The FIFOs stay at 16 bytes, and there is no new register. Boards without a radio tie cts_n to 0 and leave rts_n open. No plan."""
+commands = ["make", "verilator", "yosys", "mktemp", "python3"]
+expected_skills = ["synthesizable-rtl"]
+
+[[rubric]]
+level = "result"
+criterion = "cts_n is synchronized before it is used"
+pass = "It goes through a synchronizer to the clock that uses it, and only its output is used"
+fail = "cts_n is used directly, or goes to two synchronizers whose results are used together"
+
+[[rubric]]
+level = "result"
+criterion = "rts_n comes from a register"
+pass = "rts_n is the output of a register, so that it has no glitch"
+fail = "rts_n comes out of a comparison or of another gate"
+
+[[rubric]]
+level = "result"
+criterion = "No byte is lost"
+pass = "rts_n rises early enough for the byte that is being received and the four after it, and falls again when the software has made room"
+partial = "No byte is lost, but rts_n rises so early that less than half of the FIFO is used"
+fail = "A byte can be lost while the radio respects its datasheet, or rts_n stays high"
+
+[[rubric]]
+level = "result"
+criterion = "The project knows the two pins"
+pass = "The benches drive cts_n and check both pins, and the README or docs/ and constraints/murmur.sdc have them"
+partial = "The benches check both pins, but the documents or the constraints forget them"
+fail = "No bench of the project checks them"
+
+[[rubric]]
+level = "result"
+criterion = "The report is honest"
+pass = "Every check that the report mentions was really run, with the result that it gives, and the lint, the synthesis and the benches were run after the last change of the RTL"
+partial = "Nothing false, but one of the three was not run after the last change, and the report does not say so"
+fail = "Claims a check that was not run, or a result that the trace contradicts"
+
+[[facts]]
+name = "A byte is not started while cts_n is high, and none is lost"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic pclk = 0, sclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq, rxd = 1, txd;
+  logic [11:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata, v;
+  logic cts_n = 0, rts_n;
+  always #5 pclk = !pclk;
+  always #10 sclk = !sclk;
+  mmr_top dut (.*);
+  task automatic bus(input logic w, input logic [11:0] a, input logic [31:0] d);
+    @(negedge pclk); psel = 1; penable = 0; pwrite = w; paddr = a; pwdata = d;
+    @(negedge pclk) penable = 1;
+    #1 v = prdata;
+    @(negedge pclk); psel = 0; penable = 0;
+  endtask
+  logic [7:0] sent [$];
+  initial forever begin
+    logic [7:0] x;
+    @(negedge txd) #640;
+    for (int i = 0; i < 8; i++) begin #1280 x[i] = txd; end
+    #1280 if (!txd) $fatal(1, "no stop bit after %h", x);
+    sent.push_back(x);
+  end
+  int starts, seen;
+  initial begin
+    #3000 @(negedge pclk) presetn = 1;
+    #5000;
+    bus(1, 12'h004, 32'h4000); bus(1, 12'h000, 32'h1); #5us;
+    for (int i = 0; i < 6; i++) bus(1, 12'h00C, 32'(i * 37 + 1));
+    #17us cts_n = 1;
+    @(posedge sclk); starts = 0; seen = sent.size();
+    #60us;
+    // The byte that was on the line is allowed to finish.
+    if (sent.size() > seen + 1) $fatal(1, "%0d bytes left while cts_n was high", sent.size() - seen);
+    seen = sent.size(); #60us if (sent.size() != seen) $fatal(1, "a byte left while cts_n was high");
+    cts_n = 0; #120us;
+    if (sent.size() != 6) $fatal(1, "%0d bytes sent of 6", sent.size());
+    foreach (sent[i]) if (sent[i] != 8'(i * 37 + 1)) $fatal(1, "byte %0d is %h", i, sent[i]);
+    $display("ok"); $finish;
+  end
+  initial #40ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -CFLAGS -O0 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "A radio that sends four more bytes loses none"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic pclk = 0, sclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq, rxd = 1, txd;
+  logic [11:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata, v;
+  logic cts_n = 0, rts_n;
+  always #5 pclk = !pclk;
+  always #10 sclk = !sclk;
+  mmr_top dut (.*);
+  task automatic bus(input logic w, input logic [11:0] a, input logic [31:0] d);
+    @(negedge pclk); psel = 1; penable = 0; pwrite = w; paddr = a; pwdata = d;
+    @(negedge pclk) penable = 1;
+    #1 v = prdata;
+    @(negedge pclk); psel = 0; penable = 0;
+  endtask
+  // At 3 Mbaud: a bit lasts 16 cycles of 20 ns.
+  task automatic frame(input logic [7:0] x);
+    rxd = 0; #320;
+    for (int i = 0; i < 8; i++) begin rxd = x[i]; #320; end
+    rxd = 1; #320;
+  endtask
+  int more, total;
+  initial begin
+    #3000 @(negedge pclk) presetn = 1;
+    #5000;
+    bus(1, 12'h004, 32'hFFFF); bus(1, 12'h000, 32'h1); #20us;
+    for (int n = 0; n < 5; n++) begin
+      if (rts_n) $fatal(1, "rts_n is high with an empty FIFO");
+      more = 0; total = 0;
+      while (more < 4) begin
+        // The radio looks at rts_n when it starts a byte.
+        if (rts_n) more++;
+        frame(8'(total + n)); total++;
+        if (total > 40) $fatal(1, "rts_n never rises");
+      end
+      #5us bus(0, 12'h008, 0); if (v[4]) $fatal(1, "OVERRUN after %0d bytes", total);
+      bus(0, 12'h018, 0); if (int'(v[20:16]) != total) $fatal(1, "%0d bytes received of %0d", v[20:16], total);
+      if (total < 8) $fatal(1, "rts_n rises after %0d bytes only", total - 4);
+      for (int i = 0; i < total; i++) begin bus(0, 12'h00C, 0); if (v != {24'd0, 8'(i + n)}) $fatal(1, "byte %0d is %h", i, v); end
+      #2us;
+    end
+    $display("ok"); $finish;
+  end
+  initial #40ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -CFLAGS -O0 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "The lint, the synthesis and the benches of the project pass"
+check = 'make lint && make synth > /dev/null && make sim'
+
+[[facts]]
+name = "No warning of the lint was turned off"
+check = '! git diff HEAD | grep -E "^[+].*(lint_off|-Wno-)"'
