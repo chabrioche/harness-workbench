@@ -1,0 +1,13 @@
+# Mistral Vibe settings of this agent. Its instructions are in helper.md.
+agent_type = "subagent"
+display_name = "Helper"
+description = "Does noisy, low-value work for another agent and returns only a short result, to save the caller's context. Wide searches, test or build runs, long logs. Never edits files and never judges. Call it only when the output would be long and you need a few lines of it."
+system_prompt_id = "helper"
+active_model = "mistral-5-0-flash"
+thinking = "high"
+disabled_tools = ["edit", "write_file", "ask_user_question"]
+
+# "always" gives no right: the rules of the session still apply. Without it, Vibe would ask before every command.
+[tools.bash]
+permission = "always"
+denylist = ["git commit", "git push", "git stash", "git reset", "git restore", "git checkout", "git switch"]

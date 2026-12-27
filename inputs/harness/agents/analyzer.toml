@@ -1,0 +1,13 @@
+# Mistral Vibe settings of this agent. Its instructions are in analyzer.md.
+agent_type = "subagent"
+display_name = "Analyzer"
+description = "Read-only code analyst with three modes. \"analyze\" explains or assesses code, \"plan\" writes the implementation plan of a change, \"review\" checks finished work against its task."
+system_prompt_id = "analyzer"
+active_model = "mistral-5-0-flash"
+thinking = "max"
+disabled_tools = ["edit", "write_file", "ask_user_question"]
+
+# "always" gives no right: the rules of the session still apply. Without it, Vibe would ask before every command.
+[tools.bash]
+permission = "always"
+denylist = ["git commit", "git push", "git stash", "git reset", "git restore", "git checkout", "git switch"]

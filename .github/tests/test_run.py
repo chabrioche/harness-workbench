@@ -69,7 +69,8 @@ class RunTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("answers-a-question", done.stdout)
         # Its agents and its skills are in folders that the ones of each tool link to.
-        self.assertIn("Not copied from inputs/harness/: notes.txt\n", done.stdout)
+        # The settings for Mistral Vibe are kept for the repository of the harness only.
+        self.assertIn("Not copied from inputs/harness/: .vibe, notes.txt\n", done.stdout)
 
     def test_check_shows_when_the_model_of_a_subagent_is_replaced(self):
         path = self.clone / "inputs/harness/.claude/agents/reviewer.md"

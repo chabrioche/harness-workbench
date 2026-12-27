@@ -41,7 +41,7 @@ harness-workbench/
 The script takes care of the rest. There is nothing to install besides Claude Code or OpenCode, except one small
 package on Linux.
 
-The testbench comes with a complete example: four agents and a skill in `inputs/harness/`, a
+The testbench comes with a complete example: four agents and five skills in `inputs/harness/`, a
 project in `inputs/workspace/`, and the scenarios that test them. The first run works right after
 the clone, and the user then replaces the example with their own files.
 

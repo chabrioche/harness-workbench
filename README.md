@@ -92,21 +92,8 @@ Everything that is yours goes in `inputs/`: your harness, your scenarios, and yo
 ### Try the example first
 
 The `inputs/` folder already contains an example: [a harness that I am building for the models of Mistral](https://github.com/chabrioche/harness-for-mistral-5),
-with its scenarios, which the [test plan](docs/harness/test-plan.md) describes. It covers these subjects:
-
-[![Method: plans and reviews](https://img.shields.io/badge/method-plans_and_reviews-fa500f?style=flat-square&labelColor=18181b)](inputs/harness/AGENTS.md)
-[![Method: project memory](https://img.shields.io/badge/method-project_memory-fa500f?style=flat-square&labelColor=18181b)](inputs/harness/skills/project-memory/SKILL.md)
-[![Method: clarification](https://img.shields.io/badge/method-clarification-fa500f?style=flat-square&labelColor=18181b)](inputs/harness/skills/request-clarification/SKILL.md)
-[![Method: test-driven development](https://img.shields.io/badge/method-test--driven_development-fa500f?style=flat-square&labelColor=18181b)](inputs/harness/skills/test-driven-development/SKILL.md)
-[![Method: root cause analysis](https://img.shields.io/badge/method-root_cause_analysis-fa500f?style=flat-square&labelColor=18181b)](inputs/harness/skills/root-cause-analysis/SKILL.md)
-[![Method: step-by-step change](https://img.shields.io/badge/method-step--by--step_change-fa500f?style=flat-square&labelColor=18181b)](inputs/harness/skills/step-by-step-change/SKILL.md)
-
-[![RTL in SystemVerilog: in progress](https://img.shields.io/badge/RTL-in_progress-ff8204?style=flat-square&labelColor=18181b)](docs/harness/specs/synthesizable-rtl-specs.md)
-![RTL verification: planned](https://img.shields.io/badge/RTL_verification-planned-71717a?style=flat-square&labelColor=18181b)
-![FPGA timing: planned](https://img.shields.io/badge/FPGA_timing-planned-71717a?style=flat-square&labelColor=18181b)
-![embedded C: planned](https://img.shields.io/badge/embedded_C-planned-71717a?style=flat-square&labelColor=18181b)
-
-With a Mistral account, you can run one of its scenarios yourself, in a terminal:
+with its scenarios, which the [test plan](docs/harness/test-plan.md) describes. With a Mistral account, you can
+run one of them yourself, in a terminal:
 
 ```sh
 ./hwb check                             # checks that everything is ready, for free

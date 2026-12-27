@@ -1,0 +1,8 @@
+# Same models as in .opencode/opencode.json. The model of each agent is in agents/<agent-name>.toml.
+active_model = "mistral-5-0-flash"
+
+[[models]]
+name = "mistral-5-0-flash"
+provider = "mistral"
+alias = "mistral-5-0-flash"
+thinking = "high"
