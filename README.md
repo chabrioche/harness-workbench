@@ -92,7 +92,8 @@ Everything that is yours goes in `inputs/`: your harness, your scenarios, and yo
 ### Try the example first
 
 The `inputs/` folder already contains an example: [a harness that I am building for the models of Mistral](https://github.com/chabrioche/harness-for-mistral-5),
-with its scenarios, which the [test plan](docs/harness/test-plan.md) describes. With a Mistral account, you can
+with its scenarios, which the [test plan](docs/harness/test-plan.md) describes. It has a loop that plans, builds and reviews, and skills
+for any project, for the design of chips and for firmware. The test plan says which ones have been measured. With a Mistral account, you can
 run one of them yourself, in a terminal:
 
 ```sh

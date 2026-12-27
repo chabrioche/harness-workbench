@@ -62,6 +62,20 @@ class SandboxTest(unittest.TestCase):
         self.assertIn("changed", out)
         self.assertEqual((self.home / "id_ed25519").read_text(), "the key")
 
+    def test_the_temporary_folder_of_the_user_is_there(self):
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(tempfile, "tempdir", folder):
+            self.assertEqual(self.run_in(f'touch "{folder}/file" && echo done'), "done\n")
+
+    @unittest.skipIf(sandbox.MACOS, "the real rules are tried there")
+    def test_the_rules_of_macos_are_balanced_and_close_the_clone_last(self):
+        clone = self.home / "clone"
+        clone.mkdir()
+        with unittest.mock.patch.object(sandbox, "MACOS", True):
+            rules = sandbox.Sandbox([clone])(["true"], write=[self.project], network=False)[2]
+        self.assertEqual(rules.count("("), rules.count(")"))
+        self.assertTrue(rules.endswith(f'(deny file-read* file-write* (subpath "{clone}"))'))
+        self.assertLess(rules.index("(remote unix-socket)"), rules.index("docker.sock"))
+
     def test_the_system_cannot_be_changed(self):
         self.run_in("touch /usr/local/hwb-test")
         self.assertFalse(Path("/usr/local/hwb-test").exists())

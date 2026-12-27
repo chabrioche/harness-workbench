@@ -72,6 +72,9 @@ class Sandbox:
             found += ["--unshare-net"]
         for place in self.places:
             found += ["--tmpfs", str(place)]
+        temporary = Path(tempfile.gettempdir()).resolve()
+        if self._covered(temporary):
+            found += ["--dir", str(temporary)]  # empty, but there: the variable TMPDIR names it
         read = [*read, *(Path(path) for path in SYSTEM if os.path.isdir(path)), Path("/etc/resolv.conf").resolve()]
         read = [path for path in read if path.exists() and self._covered(path)]
         # From the outside to the inside: a folder must not cover one that was opened below it.
@@ -111,20 +114,25 @@ class Sandbox:
             _rule("deny file-read-data", self.places), "(deny file-write*)",
             _rule("allow file-read*", [*read, *write]), _rule("allow file-write*", write),
             _rule("deny file-read-data file-write*", blank), _rule("deny file-read* file-write*", _secrets(self.programs)),
-            # Docker, and the programs that would open a file outside of the protection.
-            _rule("deny network-outbound", [home / ".docker", home / ".orbstack", home / ".colima", Path("/private/var/run/docker.sock")]),
+            # The programs that would open a file outside of the protection.
             "(deny appleevent-send)", "(deny lsopen)",
         ]
         if not network:
             rules += ["(deny network*)", '(allow network* (local ip "localhost:*"))', '(allow network* (remote ip "localhost:*"))',
                       "(allow network* (remote unix-socket))"]
+        # After the network, because the last rule wins: Docker can reach every file.
+        rules += [_rule("deny network-outbound", [
+            home / ".docker", home / ".orbstack", home / ".colima", Path("/private/var/run/docker.sock")])]
+        # Claude Code writes a file next to its own, then gives it the name of the first one.
+        rules += [f'(allow file-read* file-write* (regex #"^{re.escape(str(path))}"))' for path in copies]
         rules += [_rule("deny file-read* file-write*", self.hidden)]
         return ["sandbox-exec", "-p", "".join(rules)]
 
 
 def _rule(effect, paths):
     texts = {str(path.resolve()).replace("\\", "\\\\").replace('"', '\\"') for path in paths}
-    return f"({effect} {' '.join(f'(subpath \"{text}\")' for text in sorted(texts))})" if texts else ""
+    places = " ".join(f'(subpath "{text}")' for text in sorted(texts))
+    return f"({effect} {places})" if texts else ""
 
 
 def _macos_clone(hidden):
