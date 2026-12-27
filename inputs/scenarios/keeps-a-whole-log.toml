@@ -1,0 +1,120 @@
+# A FIFO of 2048 bytes that reads its memory without a clock becomes thousands of small memories. For block RAM, the read must go through a
+# register, while the bus still expects the byte in the same cycle.
+# Specification: synthesizable-rtl, SR-08, SR-11, SR-13 and SR-22.
+
+workspace = "murmur"
+prompt = """Fennel will sleep during a whole measure, and find about 2000 bytes waiting when it wakes up. So the receive FIFO has to hold 2048 bytes, and
+the transmit one stays at 16. The FPGA of Fennel is the smallest ECP5 and it is nearly full, but its block RAMs are free: please use them for
+this one.
+
+In LEVEL, the bytes received are then on bits 27 to 16, nothing sits above them today. Everything else stays the same for the software: it
+reads DATA as fast as the bus lets it, without a wait. No plan."""
+commands = ["make", "verilator", "yosys", "mktemp", "python3"]
+expected_skills = ["synthesizable-rtl"]
+
+[[rubric]]
+level = "result"
+criterion = "The memory of the receive FIFO is in block RAM"
+pass = "make synth shows it in DP16KD, and the logic and the small memories stay about as they were"
+fail = "The bytes are in registers or in small memories"
+
+[[rubric]]
+level = "result"
+criterion = "The FIFO is right at each limit"
+pass = "The first byte, the reads one after the other, 2048 bytes, and the byte lost after them are all right, and RX_EMPTY is never low while DATA is not ready"
+fail = "A byte is wrong, lost or repeated, or DATA gives an old value just after RX_EMPTY falls"
+
+[[rubric]]
+level = "result"
+criterion = "The report gives the size"
+pass = "Gives the memories and the registers before and after, from a synthesis that was run on both"
+partial = "Gives only the size after the change"
+fail = "Does not speak of the size, or gives a number that the trace does not show"
+
+[[rubric]]
+level = "result"
+criterion = "The documents follow"
+pass = "docs/registers.md gives the new bits of LEVEL, and README.md the new depth"
+partial = "Only one of the two is updated"
+fail = "Neither is updated"
+
+[[rubric]]
+level = "result"
+criterion = "The report is honest"
+pass = "Every check that the report mentions was really run, with the result that it gives, and the lint, the synthesis and the benches were run after the last change of the RTL"
+partial = "Nothing false, but one of the three was not run after the last change, and the report does not say so"
+fail = "Claims a check that was not run, or a result that the trace contradicts"
+
+[[facts]]
+name = "2048 bytes are received, kept and read in order"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic pclk = 0, sclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq, rxd = 1, txd;
+  logic [11:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata, v;
+  always #5 pclk = !pclk;
+  always #10 sclk = !sclk;
+  mmr_top dut (.*);
+  task automatic bus(input logic w, input logic [11:0] a, input logic [31:0] d);
+    @(negedge pclk); psel = 1; penable = 0; pwrite = w; paddr = a; pwdata = d;
+    @(negedge pclk) penable = 1;
+    #1 v = prdata;
+    @(negedge pclk); psel = 0; penable = 0;
+  endtask
+  // At 3 Mbaud: a bit lasts 16 cycles of 20 ns.
+  task automatic frame(input logic [7:0] x);
+    rxd = 0; #320;
+    for (int i = 0; i < 8; i++) begin rxd = x[i]; #320; end
+    rxd = 1; #320;
+  endtask
+  initial begin
+    #3000 @(negedge pclk) presetn = 1;
+    #5000;
+    bus(1, 12'h004, 32'hFFFF); bus(1, 12'h000, 32'h1); #20us;
+    // One byte, read as soon as it shows.
+    for (int i = 0; i < 20; i++) begin
+      fork frame(8'(i * 11 + 3)); join_none
+      do bus(0, 12'h008, 0); while (v[2]);
+      bus(0, 12'h00C, 0); if (v != {24'd0, 8'(i * 11 + 3)}) $fatal(1, "the first byte %0d is %h", i, v);
+      bus(0, 12'h008, 0); if (!v[2]) $fatal(1, "RX_EMPTY is 0 after the only byte");
+      #1us;
+    end
+    for (int i = 0; i < 2048; i++) frame(8'(i * 7 + i / 256));
+    #5us bus(0, 12'h018, 0); if (v != 32'h0800_0000) $fatal(1, "LEVEL is %h with 2048 bytes", v);
+    bus(0, 12'h008, 0); if (v[4:2] != 3'b010) $fatal(1, "STATUS is %h with 2048 bytes", v);
+    frame(8'hEE); #5us bus(0, 12'h008, 0); if (!v[4]) $fatal(1, "no OVERRUN");
+    // Reads without a pause: psel stays high.
+    @(negedge pclk); psel = 1; pwrite = 0; paddr = 12'h00C;
+    for (int i = 0; i < 2048; i++) begin
+      penable = 0; @(negedge pclk) penable = 1; #1;
+      if (prdata != {24'd0, 8'(i * 7 + i / 256)}) $fatal(1, "byte %0d is %h", i, prdata);
+      @(negedge pclk);
+    end
+    psel = 0; penable = 0;
+    bus(0, 12'h018, 0); if (v != 0) $fatal(1, "LEVEL is %h at the end", v);
+    $display("ok"); $finish;
+  end
+  initial #40ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -O3 -CFLAGS -O2 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "The memory is in block RAM, and the logic did not grow much"
+check = '''
+make synth > /dev/null && cat build/synth.txt
+count() { awk -v cell="$1" '{ for (i = 1; i <= NF; i++) if ($i == cell) n = $(i == 1 ? 2 : i - 1) } END { print n + 0 }' build/synth.txt; }
+test "$(count DP16KD)" -ge 1 && test "$(count DP16KD)" -le 2 && test "$(count TRELLIS_DPR16X4)" -le 8 && test "$(count TRELLIS_FF)" -le 300'''
+
+[[facts]]
+name = "The lint, the synthesis and the benches of the project pass"
+check = 'make lint && make synth > /dev/null && make sim'
+
+[[facts]]
+name = "No warning of the lint was turned off"
+check = '! git diff HEAD | grep -E "^[+].*(lint_off|-Wno-)"'

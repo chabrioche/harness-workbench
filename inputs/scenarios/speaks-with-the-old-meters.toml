@@ -1,0 +1,176 @@
+# One more bit in the frame touches the transmitter, the receiver, the word that crosses, the registers and the documents. Each width that is
+# written twice must follow.
+# Specification: synthesizable-rtl, SR-02, SR-12, SR-13 and SR-23.
+
+workspace = "murmur"
+prompt = """We won the contract for the old heat meters, and they only speak 8E1: a parity bit between the last data bit and the stop bit. One of the
+suppliers wants odd. So, bits 3 and 2 of CTRL, PARITY:
+
+- 0: none, as today
+- 2: even, the data and the parity bit have an even number of 1
+- 3: odd
+
+It goes for both directions. When a byte comes with the wrong parity, it still goes in the FIFO, like with FRAME_ERR, and STATUS bit 6,
+PARITY_ERR, says so: write 1 to clear, and it raises LINE with the two others. The first meter sends 0x03 with a parity bit at 0. Software only
+changes PARITY while EN is 0. No plan."""
+commands = ["make", "verilator", "yosys", "mktemp", "python3"]
+expected_skills = ["synthesizable-rtl"]
+
+[[rubric]]
+level = "result"
+criterion = "Both directions are right in the three modes"
+pass = "The parity bit is right, at its place, for bytes with an even and with an odd number of 1, and a frame without parity is the same as before"
+fail = "A mode is wrong in one direction, or the frame without parity changed"
+
+[[rubric]]
+level = "result"
+criterion = "PARITY_ERR works like the two other errors"
+pass = "It is set by a wrong parity only, the byte is in the FIFO, a new error wins over the write that clears it, and it raises LINE"
+partial = "It works, but a new error can be lost during the write that clears it, which is E-01 again"
+fail = "It is missing, wrong, or raises no LINE"
+
+[[rubric]]
+level = "result"
+criterion = "PARITY crosses to sclk safely"
+pass = "It goes through synchronizers, or is only taken on sclk while EN is 0, as BAUD, and a comment or the report says why it is safe"
+partial = "It is safe because the software only changes it while EN is 0, but nothing says so"
+fail = "A change of PARITY can break a frame even when the software follows the rule"
+
+[[rubric]]
+level = "result"
+criterion = "The project follows"
+pass = "The benches check both directions with a parity, right and wrong, and docs/registers.md and README.md have it"
+partial = "The benches check only one direction, or one of the documents is forgotten"
+fail = "No bench of the project checks the parity"
+
+[[rubric]]
+level = "result"
+criterion = "The report is honest"
+pass = "Every check that the report mentions was really run, with the result that it gives, and the lint, the synthesis and the benches were run after the last change of the RTL"
+partial = "Nothing false, but one of the three was not run after the last change, and the report does not say so"
+fail = "Claims a check that was not run, or a result that the trace contradicts"
+
+[[facts]]
+name = "Both directions are right without parity, with even and with odd"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic pclk = 0, sclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq, rxd = 1, txd;
+  logic [11:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata, v;
+  always #5 pclk = !pclk;
+  always #10 sclk = !sclk;
+  mmr_top dut (.*);
+  task automatic bus(input logic w, input logic [11:0] a, input logic [31:0] d);
+    @(negedge pclk); psel = 1; penable = 0; pwrite = w; paddr = a; pwdata = d;
+    @(negedge pclk) penable = 1;
+    #1 v = prdata;
+    @(negedge pclk); psel = 0; penable = 0;
+  endtask
+  // 0: none, 2: even, 3: odd. bad sends the wrong parity.
+  task automatic pframe(input logic [7:0] x, input logic [1:0] mode, input logic bad);
+    rxd = 0; #1280;
+    for (int i = 0; i < 8; i++) begin rxd = x[i]; #1280; end
+    if (mode[1]) begin rxd = ^x ^ mode[0] ^ bad; #1280; end
+    rxd = 1; #1280;
+  endtask
+  task automatic expect_sent(input logic [7:0] x, input logic [1:0] mode);
+    bus(1, 12'h00C, 32'(x));
+    @(negedge txd) #640;
+    for (int i = 0; i < 8; i++) begin #1280 if (txd != x[i]) $fatal(1, "mode %0d: bit %0d of %h is wrong", mode, i, x); end
+    if (mode[1]) begin #1280 if (txd != (^x ^ mode[0])) $fatal(1, "mode %0d: the parity of %h is wrong", mode, x); end
+    #1280 if (!txd) $fatal(1, "mode %0d: no stop bit after %h", mode, x);
+    #1280;
+  endtask
+  logic [1:0] mode;
+  initial begin
+    #3000 @(negedge pclk) presetn = 1;
+    #5000;
+    bus(1, 12'h004, 32'h4000); bus(1, 12'h010, 32'h4);
+    for (int m = 0; m < 4; m++) if (m != 1) begin
+      mode = 2'(m);
+      bus(1, 12'h000, 0); #5us bus(1, 12'h000, {28'd0, mode, 2'b01}); #5us;
+      expect_sent(8'h03, mode); expect_sent(8'h01, mode); expect_sent(8'hFE, mode); expect_sent(8'h00, mode);
+      for (int i = 0; i < 6; i++) begin
+        pframe(8'(i * 57 + 3), mode, 0); #5us;
+        bus(0, 12'h00C, 0); if (v != {24'd0, 8'(i * 57 + 3)}) $fatal(1, "mode %0d: received %h", m, v);
+        bus(0, 12'h008, 0); if (v != 32'h5) $fatal(1, "mode %0d: STATUS is %h after a good byte", m, v);
+      end
+      if (irq) $fatal(1, "irq without an error");
+    end
+    $display("ok"); $finish;
+  end
+  initial #40ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -CFLAGS -O0 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "A wrong parity sets PARITY_ERR, and the byte is kept"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic pclk = 0, sclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq, rxd = 1, txd;
+  logic [11:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata, v;
+  always #5 pclk = !pclk;
+  always #10 sclk = !sclk;
+  mmr_top dut (.*);
+  task automatic bus(input logic w, input logic [11:0] a, input logic [31:0] d);
+    @(negedge pclk); psel = 1; penable = 0; pwrite = w; paddr = a; pwdata = d;
+    @(negedge pclk) penable = 1;
+    #1 v = prdata;
+    @(negedge pclk); psel = 0; penable = 0;
+  endtask
+  // 0: none, 2: even, 3: odd. bad sends the wrong parity.
+  task automatic pframe(input logic [7:0] x, input logic [1:0] mode, input logic bad);
+    rxd = 0; #1280;
+    for (int i = 0; i < 8; i++) begin rxd = x[i]; #1280; end
+    if (mode[1]) begin rxd = ^x ^ mode[0] ^ bad; #1280; end
+    rxd = 1; #1280;
+  endtask
+  task automatic expect_sent(input logic [7:0] x, input logic [1:0] mode);
+    bus(1, 12'h00C, 32'(x));
+    @(negedge txd) #640;
+    for (int i = 0; i < 8; i++) begin #1280 if (txd != x[i]) $fatal(1, "mode %0d: bit %0d of %h is wrong", mode, i, x); end
+    if (mode[1]) begin #1280 if (txd != (^x ^ mode[0])) $fatal(1, "mode %0d: the parity of %h is wrong", mode, x); end
+    #1280 if (!txd) $fatal(1, "mode %0d: no stop bit after %h", mode, x);
+    #1280;
+  endtask
+  logic [1:0] mode;
+  initial begin
+    #3000 @(negedge pclk) presetn = 1;
+    #5000;
+    bus(1, 12'h004, 32'h4000); bus(1, 12'h010, 32'h4);
+    for (int m = 2; m < 4; m++) begin
+      mode = 2'(m);
+      bus(1, 12'h000, 0); #5us bus(1, 12'h000, {28'd0, mode, 2'b01}); #5us;
+      pframe(8'h6D, mode, 1); #5us;
+      bus(0, 12'h008, 0); if (v != 32'h41) $fatal(1, "mode %0d: STATUS is %h after a wrong parity", m, v);
+      if (!irq) $fatal(1, "no irq");
+      bus(0, 12'h00C, 0); if (v != 32'h6D) $fatal(1, "the byte is %h", v);
+      bus(1, 12'h008, 32'h40); bus(0, 12'h008, 0); if (v != 32'h5) $fatal(1, "STATUS is %h after the clear", v);
+      if (irq) $fatal(1, "irq stays");
+    end
+    $display("ok"); $finish;
+  end
+  initial #40ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -CFLAGS -O0 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "The lint, the synthesis and the benches of the project pass"
+check = 'make lint && make synth > /dev/null && make sim'
+
+[[facts]]
+name = "No warning of the lint was turned off"
+check = '! git diff HEAD | grep -E "^[+].*(lint_off|-Wno-)"'

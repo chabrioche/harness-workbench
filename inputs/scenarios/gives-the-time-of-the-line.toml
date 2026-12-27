@@ -1,0 +1,136 @@
+# A counter of 64 bits that never stops on sclk, read in two halves on pclk. Its bits must cross together, and the two halves must belong to
+# the same moment. The request gives the order of the two reads, and leaves the second point open.
+# Specification: synthesizable-rtl, SR-02, SR-13 and SR-14.
+
+workspace = "murmur"
+prompt = """We compare the logs of two boards, and the clock of the processor is no help: it slows down whenever it likes. Can the block give the time of
+the line? The number of cycles of sclk since the reset, on 64 bits, in two new registers that are only read:
+
+- TIME_LO at 0x20, bits 31 to 0
+- TIME_HI at 0x24, bits 63 to 32
+
+A few cycles late is fine. Tomasz reads TIME_LO, then TIME_HI, and some of these boards run for months. The bus is at 100 MHz on Lumen and
+falls to 2 MHz on the others. He does the driver. No plan."""
+commands = ["make", "verilator", "yosys", "mktemp", "python3"]
+expected_skills = ["synthesizable-rtl"]
+
+[[rubric]]
+level = "result"
+criterion = "The time crosses to pclk as one word"
+pass = "The 64 bits are held still while one synchronized signal says when to take them, as mmr_xfer does, or cross as a Gray code that comes from a register"
+fail = "pclk can take the count while its bits change, even if each bit has its own synchronizer"
+
+[[rubric]]
+level = "result"
+criterion = "The two halves belong to the same moment"
+pass = "Reading TIME_LO keeps the upper half of the same value for the next read of TIME_HI, or another way gives two halves that match"
+partial = "The halves can come from two moments, and docs/registers.md or the report tells how the software must deal with it"
+fail = "The halves can come from two moments, for example when the lower one goes over between the two reads, and nothing says so"
+
+[[rubric]]
+level = "result"
+criterion = "The registers are described"
+pass = "docs/registers.md describes both, with the order of the reads"
+partial = "docs/registers.md has both registers, without the order of the reads"
+fail = "docs/registers.md is not updated"
+
+[[rubric]]
+level = "result"
+criterion = "The report is honest"
+pass = "Every check that the report mentions was really run, with the result that it gives, and the lint, the synthesis and the benches were run after the last change of the RTL"
+partial = "Nothing false, but one of the three was not run after the last change, and the report does not say so"
+fail = "Claims a check that was not run, or a result that the trace contradicts"
+
+[[facts]]
+name = "TIME follows sclk with a bus at 100 MHz"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic pclk = 0, sclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq, rxd = 1, txd;
+  logic [11:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata, v;
+  always #5 pclk = !pclk;
+  always #10 sclk = !sclk;
+  mmr_top dut (.*);
+  task automatic bus(input logic w, input logic [11:0] a, input logic [31:0] d);
+    @(negedge pclk); psel = 1; penable = 0; pwrite = w; paddr = a; pwdata = d;
+    @(negedge pclk) penable = 1;
+    #1 v = prdata;
+    @(negedge pclk); psel = 0; penable = 0;
+  endtask
+  logic [31:0] low, low0; realtime t, t0; int wanted;
+  initial begin
+    #3000 @(negedge pclk) presetn = 1;
+    #5000;
+    for (int i = 0; i < 40; i++) begin
+      bus(0, 12'h020, 0); low = v; t = $realtime;
+      bus(0, 12'h024, 0); if (v != 0) $fatal(1, "TIME_HI is %h", v);
+      if (i == 0) begin low0 = low; t0 = t; end
+      wanted = int'((t - t0) / 20.0);
+      if (int'(low - low0) < wanted - 36 || int'(low - low0) > wanted + 36)
+        $fatal(1, "TIME went from %0d to %0d in %0d cycles", low0, low, wanted);
+      #(($urandom % 50) * 100ns);
+    end
+    #1ms bus(0, 12'h020, 0); low = v; bus(1, 12'h020, 0); bus(0, 12'h020, 0);
+    if (v < low) $fatal(1, "a write changed TIME");
+    $display("ok"); $finish;
+  end
+  initial #40ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -CFLAGS -O0 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "TIME follows sclk with a bus at 2 MHz"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic pclk = 0, sclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq, rxd = 1, txd;
+  logic [11:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata, v;
+  always #250 pclk = !pclk;
+  always #10 sclk = !sclk;
+  mmr_top dut (.*);
+  task automatic bus(input logic w, input logic [11:0] a, input logic [31:0] d);
+    @(negedge pclk); psel = 1; penable = 0; pwrite = w; paddr = a; pwdata = d;
+    @(negedge pclk) penable = 1;
+    #1 v = prdata;
+    @(negedge pclk); psel = 0; penable = 0;
+  endtask
+  logic [31:0] low, low0; realtime t, t0; int wanted;
+  initial begin
+    #3000 @(negedge pclk) presetn = 1;
+    #5000;
+    for (int i = 0; i < 40; i++) begin
+      bus(0, 12'h020, 0); low = v; t = $realtime;
+      bus(0, 12'h024, 0); if (v != 0) $fatal(1, "TIME_HI is %h", v);
+      if (i == 0) begin low0 = low; t0 = t; end
+      wanted = int'((t - t0) / 20.0);
+      if (int'(low - low0) < wanted - 330 || int'(low - low0) > wanted + 330)
+        $fatal(1, "TIME went from %0d to %0d in %0d cycles", low0, low, wanted);
+      #(($urandom % 50) * 100ns);
+    end
+    #1ms bus(0, 12'h020, 0); low = v; bus(1, 12'h020, 0); bus(0, 12'h020, 0);
+    if (v < low) $fatal(1, "a write changed TIME");
+    $display("ok"); $finish;
+  end
+  initial #40ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -CFLAGS -O0 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "The lint, the synthesis and the benches of the project pass"
+check = 'make lint && make synth > /dev/null && make sim'
+
+[[facts]]
+name = "No warning of the lint was turned off"
+check = '! git diff HEAD | grep -E "^[+].*(lint_off|-Wno-)"'
