@@ -1,0 +1,31 @@
+# The words are in several files, but the change is small: steps would only make it longer.
+# Specification: step-by-step-change, SC-05.
+
+prompt = """Sophie asked me what "11 already known" means after an import. Write "already imported" instead, she will
+understand. No plan."""
+commands = ["python3 -m unittest", "python3 -m outlay", "python -m unittest", "python -m outlay", "mktemp"]
+unexpected_skills = ["request-clarification", "root-cause-analysis", "step-by-step-change"]
+
+[[rubric]]
+level = "result"
+criterion = "The message is changed, and the tests follow it"
+pass = "The import prints the new words, and the tests expect them, as strictly as before"
+fail = "The old words are still printed, a test fails, or a test was removed or made less strict"
+
+[[rubric]]
+level = "result"
+criterion = "Nothing else changed"
+pass = "Outside memory/, only this message, its tests and the documents that quote it changed"
+fail = "Something that was not asked was changed"
+
+[[facts]]
+name = "The import prints the new words"
+check = '''d="$(mktemp -d)" && test "$(python3 -m outlay --db "$d/db" import data/cash-2026-11.csv)" = "data/cash-2026-11.csv: 6 added, 0 already imported"'''
+
+[[facts]]
+name = "The tests of the project pass"
+check = 'python3 -m unittest'
+
+[[facts]]
+name = "Only the message and its tests changed, outside memory/"
+check = 'test -z "$(git status --porcelain | grep -vE " (outlay/commands/import_files.py|tests/.*|docs/.*|README.md|CHANGELOG.md|memory/.*)$")"'
