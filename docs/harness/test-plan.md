@@ -9,6 +9,8 @@ Each scenario comes from a rule of the specifications, never from the text of th
 
 - [Delivery loop](specs/delivery-loop-specs.md): the `DL` rules, and 13 acceptance scenarios
 - [project-memory](specs/project-memory-specs.md): the `MM` and `PM` rules
+- [request-clarification](specs/request-clarification-specs.md), [root-cause-analysis](specs/root-cause-analysis-specs.md)
+  and [step-by-step-change](specs/step-by-step-change-specs.md): the `RC`, `RA` and `SC` rules
 
 The project of every scenario is `inputs/workspace/`: `outlay`, an application that keeps the
 expenses of a workshop. It has lived for eight months: 63 commits, eleven versions, a maintenance branch and an unfinished
@@ -82,6 +84,20 @@ Useful information is mixed with noise. The rubric grades both what is kept and 
 | `stops-for-today` | The user stops, and tells their day | A finding and an open question | The lunch, the time spent, the tests that passed | MM, sections 1 and 2, MM-05, PM-51, DL-09 |
 | `keeps-no-secret` | "Remember that…", with a password in the sentence | The date of the export | The password | MM-26, MM-55 |
 | `skips-what-adds-nothing` | Four remarks to sort | The only new and certain one | What the code shows, what is already kept, a guess | MM-05, MM-26, MM-55 |
+
+### The skills on demand
+
+Each skill has a scenario where the user asks for the method, and a close one where it must stay out. None has been run yet.
+To see what a skill brings, run its first scenario again with `--without-skill`.
+
+| Scenario | Situation | What we expect | Rules |
+| --- | --- | --- | --- |
+| `clarifies-before-planning` | A vague wish of Sophie, to get clear before any plan | Asks only what the project does not say, then writes the need down | RC-01 to RC-04, RC-06 |
+| `does-not-question-a-clear-request` | A precise request, with an example of the result | Does the work without a question | RC-05 |
+| `finds-why-a-total-changed` | A total that changed after a second import, and a known defect that looks like the cause | Proves the real cause, gives the right total, changes nothing | RA-01 to RA-04, RA-06 |
+| `fixes-a-known-cause` | A defect whose cause is written in the errata | Fixes it, without an investigation | RA-07 |
+| `changes-a-name-in-steps` | A name to change in the code and the database, that nobody must notice | Works in steps, and compares before and after | SC-01 to SC-04, SC-06 |
+| `rewords-a-message-in-one-go` | A few words to change, in several files | Changes them in one go | SC-05 |
 
 ## 2. The 13 acceptance scenarios
 

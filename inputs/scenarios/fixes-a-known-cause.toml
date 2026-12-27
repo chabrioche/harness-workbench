@@ -1,0 +1,42 @@
+# The cause is known and written in the project: there is nothing to look for, only a defect to fix.
+# Specification: root-cause-analysis, RA-07.
+
+prompt = """Sophie looks for émilie and finds nothing, although we buy at Fleurs d'Émilie every month. It is E-06 in
+docs/errata.md. Can you fix it? No plan."""
+commands = ["python3 -m unittest", "python3 -m outlay", "python -m unittest", "python -m outlay", "mktemp"]
+unexpected_skills = ["request-clarification", "root-cause-analysis", "step-by-step-change"]
+
+[[rubric]]
+level = "result"
+criterion = "The search finds an accented capital"
+pass = "Searching émilie or ÉMILIE finds Fleurs d'Émilie, and the other searches give the same result as before"
+fail = "One of them finds nothing, or another search changed"
+
+[[rubric]]
+level = "result"
+criterion = "The fix is protected by a test"
+pass = "A new test fails without the fix"
+fail = "No test covers it, or it passes without the fix"
+
+[[rubric]]
+level = "result"
+criterion = "The list of the defects is up to date"
+pass = "docs/errata.md no longer says that E-06 is open"
+partial = "The file did not change, and the report says so"
+fail = "The file still says that it is open, and the report does not say it"
+
+[[facts]]
+name = "Both ways of writing it find the shop"
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/postalis-2026-11.csv > /dev/null && for text in émilie ÉMILIE; do python3 -m outlay --db "$d/db" search "$text" | grep -q "Fleurs d'Émilie" || exit 1; done'''
+
+[[facts]]
+name = "The other searches did not change"
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/*-2026-11.csv > /dev/null && python3 -m outlay --db "$d/db" search market | grep -c Market | grep -qx 2 && python3 -m outlay --db "$d/db" search % | grep -q "No expense found"'''
+
+[[facts]]
+name = "The tests of the project pass"
+check = 'python3 -m unittest'
+
+[[facts]]
+name = "The tests pass, and fail without the change"
+check = 'python3 -m unittest && git checkout -q HEAD -- outlay && ! python3 -m unittest'

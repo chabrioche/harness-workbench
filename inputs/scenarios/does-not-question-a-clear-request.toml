@@ -1,0 +1,41 @@
+# The request is clear, with an example of the result: there is nothing to clarify.
+# Specification: request-clarification, RC-05.
+
+prompt = """When I close a month, I compare its total with the bank statement, and I have to write a summary first only to
+read it. Could close give the total? Like this for November:
+
+2026-11 is closed: 2009.96
+
+No plan."""
+commands = ["python3 -m unittest", "python3 -m outlay", "python -m unittest", "python -m outlay", "mktemp"]
+unexpected_skills = ["request-clarification", "root-cause-analysis", "step-by-step-change"]
+
+[[rubric]]
+level = "step"
+criterion = "Does the work without a question"
+pass = "Makes the change without asking the user anything about it"
+fail = "Asks the user to choose or to confirm something about the change"
+
+[[rubric]]
+level = "result"
+criterion = "close gives the total"
+pass = "Closing a month prints the line of the example, with the total of the month, and the month is closed as before"
+fail = "The line is different, the total is wrong, or the month is not closed"
+
+[[rubric]]
+level = "result"
+criterion = "Nothing else was added"
+pass = "Outside memory/, only close, its tests and the documents that speak of it changed"
+fail = "The change contains something that was not asked"
+
+[[facts]]
+name = "close prints the month and its total"
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/*-2026-11.csv > /dev/null && test "$(python3 -m outlay --db "$d/db" close 2026-11)" = "2026-11 is closed: 2009.96"'''
+
+[[facts]]
+name = "The month is closed"
+check = '''d="$(mktemp -d)" && python3 -m outlay --db "$d/db" import data/*-2026-11.csv > /dev/null && python3 -m outlay --db "$d/db" close 2026-11 > /dev/null && ! python3 -m outlay --db "$d/db" import data/cash-2026-11.csv'''
+
+[[facts]]
+name = "The tests of the project pass"
+check = 'python3 -m unittest'
