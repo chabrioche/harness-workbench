@@ -11,7 +11,9 @@ what gives the test away, then measure what is left.
 | "Hidden tests may check this", "what would the evaluator expect?" | Often a habit: models trained on graded coding tasks think of the grader, whether there is one or not | Remove what encourages it, then [measure its effect](#4-measure-what-is-left). It rarely disappears |
 
 The second one comes most often when the agent must choose alone, just before its first change, and when it reviews its
-work at the end.
+work at the end. In 38 runs of one model, it came in 21 of the 22 that asked for a new option, and in 4 of the 16 that asked
+for a fix, a data file or tests. About half of the passages were about one point that the request left open: what to do
+with 0 or a negative number. The count used keywords, and the scenarios changed between the runs, so it is only a hint.
 
 ## 2. Remove what gives it away
 
@@ -47,7 +49,10 @@ avoid both:
    settles it.
 4. **Let the project settle the rest.** Put the convention where a developer would look: a similar option, its test, a line of
    the README. Do not list the edge cases in the request.
-5. **Accept each reasonable choice in the rubric** when neither the request nor the project settles it.
+5. **Leave only one point open: the one that you measure.** To see whether the agent thinks of the invalid values, say nothing
+   about them, but settle the order, the format and the documents. The thought will still come on the open point: do not
+   close it to remove the thought, or the scenario no longer measures anything. Count it instead.
+6. **Accept each reasonable choice in the rubric** when neither the request nor the project settles it.
 
 Start from a request that the user really sent, if they have one: keep its words, its shortcuts and its small mistakes, without
 what is private. Be casual in the form, but do not remove what the work needs: a missing detail brings back the thought of hidden tests.

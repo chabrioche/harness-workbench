@@ -2,6 +2,9 @@
 
 What we want to test in the example harness, and with which scenarios. Status: **draft**, to discuss.
 
+The scenarios on test-driven development are not in this plan yet. Their [results](results/2026-12-27-test-driven-development.md)
+are kept apart.
+
 Each scenario comes from a rule of the specifications, never from the text of the agents:
 
 - [Delivery loop](specs/delivery-loop-specs.md): the `DL` rules, and 13 acceptance scenarios
