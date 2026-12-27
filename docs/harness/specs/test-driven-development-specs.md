@@ -2,10 +2,10 @@
 
 > Copy of the [original](https://github.com/chabrioche/harness-for-mistral-5/blob/main/docs/development/skills/specs/test-driven-development-specs.md), which is the reference. The files it names are in that repository.
 
-Status: **approved** by the user on 2026-12-25. The skill was written on 2026-12-26 without any run, by
-decision of the user: its effect is not known.
+Status: **approved** by the user on 2026-12-25, and revised with the user on 2026-12-27, after the first
+[runs](https://github.com/chabrioche/harness-workbench/blob/main/docs/harness/results/2026-12-27-test-driven-development.md).
 
-Ids are never reused. The next is TD-19.
+Ids are never reused. The next is TD-20.
 
 ## 1. Why
 
@@ -20,11 +20,13 @@ document with a required format.
 ### The method
 
 - **TD-01**: Define the expected behavior, one at a time, with a result that can be observed.
-- **TD-02**: Find how the project already checks its work, and use its tools.
+- **TD-02**: Find how the project already checks its work, and use its tools. The skill does not say it any more:
+  Mistral 5 did it without being told.
 - **TD-03**: If the project has nothing, take the simplest check that can be repeated and answers clearly yes or no.
 - **TD-04**: See the check fail because the behavior is missing, not because the check itself is broken.
 - **TD-05**: Do the minimum that makes the check pass.
-- **TD-06**: Then run the existing checks again too.
+- **TD-06**: Then run the existing checks again too. The skill only says it for the clean-up: Mistral 5 did it without
+  being told.
 - **TD-07**: Clean up without changing the behavior, then start again with the next one.
 
 ### The limits
@@ -36,7 +38,10 @@ document with a required format.
 
 ### When it is used
 
-- **TD-12**: It is used to add or change a behavior, or to fix a bug, even if the user does not mention tests.
+- **TD-12**: Withdrawn on 2026-12-27, and replaced by TD-19. It said that the skill is used even if the user does not
+  mention tests.
+- **TD-19**: It is used only when the user asks for test-driven development, or for a test or a check written before the
+  work. The method is a choice of the user.
 - **TD-13**: It is not used for a question, an exploration, or a change without effect on the behavior.
 
 ### The form
@@ -49,5 +54,5 @@ document with a required format.
 
 - **TD-17**: The scenarios are in [Harness Workbench](https://github.com/chabrioche/harness-workbench). They use its
   Python project, `inputs/workspace/`, by decision of the user. One of them asks for a data file and no code. Other domains, such as RTL, are therefore not tested: nothing proves that the skill helps there.
-- **TD-18**: What goes wrong without the skill is not known yet. The first pass must show it. If the work is already
-  good without the skill, propose to stop.
+- **TD-18**: Without the skill, Mistral 5 already sees its tests fail first and runs the existing ones again. It rarely gives
+  the proof for each behavior, and it tests several behaviors together more often. A few runs showed it, on one request.
