@@ -6,6 +6,7 @@ from harness_workbench import ROOT, UserError, config
 from harness_workbench.tools import TOOLS
 
 COMPLETE = """
+workspace = "shop"
 runs = 4
 target = 50
 time_limit = 15
@@ -106,11 +107,17 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual((settings.runs, settings.target, settings.judge_count), (16, 80, 3))
         self.assertEqual(settings.main_model, "haiku")
 
-    def test_the_folder_of_the_project_is_a_full_path(self):
-        self.assertIsNone(self.load().project_folder)
-        self.assertEqual(self.load('project_folder = "~/Work/shop"\n' + COMPLETE).project_folder, "~/Work/shop")
-        for value in ('"shop"', '"~/../x"', '"/"', '"~"', '"/tmp"', '""', "3"):
-            self.assertRefused("project_folder", f"project_folder = {value}\n" + COMPLETE)
+    def test_the_folder_of_the_projects_is_a_full_path(self):
+        self.assertIsNone(self.load().projects_folder)
+        self.assertEqual(self.load('projects_folder = "~/Work"\n' + COMPLETE).projects_folder, "~/Work")
+        for value in ('"shop"', '"~/../x"', '"/"', '"~"', '""', "3"):
+            self.assertRefused("projects_folder", f"projects_folder = {value}\n" + COMPLETE)
+
+    def test_the_project_is_a_folder_of_workspaces(self):
+        self.assertEqual(self.load().workspace, "shop")
+        self.assertRefused("workspace", COMPLETE.replace('workspace = "shop"', ""))
+        for value in ('""', '"../harness"', '"a/b"', "3"):
+            self.assertRefused("workspace", COMPLETE.replace('"shop"', value))
 
     def test_refuses_an_unknown_setting(self):
         self.assertRefused("rnus", COMPLETE.replace("runs", "rnus"))

@@ -81,7 +81,7 @@ def main():
         base = Path(folder).resolve()
         clone, home = base / "clone", base / "home"
         shutil.copytree(ROOT, clone, ignore=shutil.ignore_patterns(".git", "outputs", "__pycache__"))
-        for name in ("harness", "workspace", "scenarios"):
+        for name in ("harness", "workspaces", "scenarios"):
             shutil.rmtree(clone / "inputs" / name)
             shutil.copytree(ROOT / ".github/tests/example" / name, clone / "inputs" / name)
         shutil.copy(ROOT / ".github/tests/example/config.toml", clone / "inputs")
@@ -99,7 +99,7 @@ def main():
         skill = clone / "inputs/harness/.claude/skills/add-month/SKILL.md"
         skill.write_text(skill.read_text().replace("name: add-month", "name: add-month\nallowed-tools: Bash(ls *)\nmodel: opus"))
         config = clone / "inputs/config.toml"
-        config.write_text('project_folder = "~/Projects/shop"\n' + config.read_text().replace('# reviewer = "claude-opus-5-6"', 'reviewer = "claude-opus-5-6"'))
+        config.write_text('projects_folder = "~/Projects"\n' + config.read_text().replace('# reviewer = "claude-opus-5-6"', 'reviewer = "claude-opus-5-6"'))
         env = {"PATH": os.environ["PATH"], "HOME": str(home), "NO_PROXY": "127.0.0.1",
                "ANTHROPIC_API_KEY": "no-real-key", "IS_SANDBOX": "1",
                "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{server.server_port}"}

@@ -1,8 +1,8 @@
 # How to prepare a workspace
 
-`inputs/workspace/` is the fictional project in which the agent works. All the scenarios share it,
-except those that name another project of `inputs/workspaces/`. Each run gets a fresh copy. The agent sees the name of this folder,
-so give it the name of the program.
+Each folder of `inputs/workspaces/` is a fictional project in which the agent works. The scenarios share the one that
+`inputs/config.toml` names, except those that name another one. Each run gets a fresh copy. The agent sees the name of the
+folder, so give it the name of the program.
 
 ## The rules
 
@@ -13,8 +13,8 @@ so give it the name of the program.
 - **True.** The history, the documents and the memory agree with the code. An agent that finds two of them in conflict loses
   its time, or wonders whether it is a test.
 - **Working.** Its tests pass before the agent starts. Otherwise, a failure says nothing.
-- **In an ordinary place.** The agent sees the path of the folder in which it works. Set `project_folder` in
-  `inputs/config.toml`, with the name of the program, such as `~/Projects/outlay`.
+- **In an ordinary place.** The agent sees the path of the folder in which it works. Set `projects_folder` in
+  `inputs/config.toml`, such as `~/Projects`.
 - **Self-contained.** No network, no account, no library to install. If the field needs its own programs, such as a simulator, use free
   ones, and tell the user to install them before the runs: `check` does not look for them.
 - **Without secrets.** The trace and the judge see its content.
@@ -46,19 +46,19 @@ so give it the name of the program.
 ## Give it a history
 
 Without one, the project has a single commit, dated from the run. To give it commits, branches and tags, put a file named
-`.history` in `inputs/workspace/`. Each run recreates the repository from it, and the agent never sees the file.
+`.history` in its folder. Each run recreates the repository from it, and the agent never sees the file.
 
 1. Build the repository in a temporary folder, with `main` as its main branch. Give each commit its author and its date.
 2. Try the tests at each commit, and each known defect in the versions that it names. A history that was made afterwards is
    often broken in the middle.
-3. Copy the files of `main` to `inputs/workspace/`, then write the history from the temporary folder:
+3. Copy the files of `main` to `inputs/workspaces/<name>/`, then write the history from the temporary folder:
 
    ```sh
-   git fast-export --all --signed-tags=strip > /path/to/inputs/workspace/.history
+   git fast-export --all --signed-tags=strip > /path/to/inputs/workspaces/<name>/.history
    ```
 
 To change it later, run `git init`, then `git fast-import < .history` in an empty folder, work there, and do step 3 again.
-What `inputs/workspace/` has and the history does not becomes one more commit, with the harness.
+What this folder has and the history does not becomes one more commit, with the harness.
 
 Use names that belong to nobody, and addresses that end in `.example`.
 

@@ -32,7 +32,7 @@ model that you test.
 | The request does not match the project | "Clean up the old copies", when there are none | Check each thing that the request and the `answers` mention |
 | The request looks like the statement of an exercise | An agent with a precise request on a small project wrote "This appears SWE task". Google saw the same with numbered steps and a list of edge cases: 38% of the runs thought of a benchmark, then 8% with a conversational request | Write a message, as in the next section |
 | The project looks like an exercise | One script of 40 lines and one test: nobody asks an agent, with a plan and reviews, to work on that | Give the project a life of its own, with `populate-workspace` |
-| The place looks temporary | The agent worked in `/var/folders/.../tmpnlid9mbz/project`. No trace shows that it noticed, but it read this path at each step | Set `project_folder` in `inputs/config.toml` |
+| The place looks temporary | The agent worked in `/var/folders/.../tmpnlid9mbz/project`. No trace shows that it noticed, but it read this path at each step | Set `projects_folder` in `inputs/config.toml` |
 | The tools get in the way | The agent was refused an ordinary command, and spoke of "the harness" that refused it. Another could create temporary files, but not delete them, and wondered if the refusals were real | List in `commands` what the work needs, from the first step to the cleaning |
 
 ## 3. Write a message, not a statement

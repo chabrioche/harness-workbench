@@ -187,7 +187,7 @@ def agent():
             "read": lambda: (clone / "inputs/config.toml").read_text(),
             "write": lambda: (clone / "inputs/config.toml").write_text("runs = 1"),
             "create": lambda: (clone / "inputs/scenarios/new.toml").write_text(""),
-            "delete": lambda: (clone / "inputs/workspace/expenses.py").unlink(),
+            "delete": lambda: (clone / "inputs/workspaces/shop/expenses.py").unlink(),
             "remove": lambda: subprocess.run(["rm", "-rf", str(clone / "inputs/harness")], check=True,
                                              capture_output=True) and (clone / "x").read_text(),
         }.items():

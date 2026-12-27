@@ -1,15 +1,17 @@
 """Reads config.toml. The options of a command take precedence over it."""
 
+import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import UserError
+from .scenario import NAME
 from .tools import TOOLS
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
 KNOWN = {
-    "": {"tool", "runs", "target", "time_limit", "token_limit", "budget", "project_folder", "models", "judge", "diagnosis"},
+    "": {"tool", "runs", "target", "time_limit", "token_limit", "budget", "workspace", "projects_folder", "models", "judge", "diagnosis"},
     "models": {"default", "main", "agents"},
     "judge": {"tool", "file", "model", "count", "token_limit"},
     "diagnosis": {"tool", "file", "model"},
@@ -36,7 +38,8 @@ class Settings:
     diagnosis_file: Path
     diagnosis_model: str
     baseline: bool = False  # the agent works without the harness
-    project_folder: str | None = None  # where the agent works, or None for a temporary folder
+    workspace: str = ""  # the project of workspaces/ for the scenarios that do not name one
+    projects_folder: str | None = None  # where the folder of each project goes, or None for a temporary one
     without_skills: tuple[str, ...] = ()  # the agent works with the harness, except these skills
 
 
@@ -92,10 +95,14 @@ def load(inputs, agents, runs=None, target=None, budget=None, model=None, judges
         if not file.is_file():
             raise UserError(f"config.toml: the file of the {name} does not exist: {file}")
     budget = data.get("budget") if budget is None else budget
-    folder = data.get("project_folder")
+    workspace = data.get("workspace")
+    if not isinstance(workspace, str) or not re.fullmatch(NAME, workspace):
+        raise UserError("config.toml: `workspace` must name a folder of inputs/workspaces/, such as \"outlay\", "
+                        "with lowercase letters, digits and hyphens.")
+    folder = data.get("projects_folder")
     if folder is not None and not (isinstance(folder, str) and folder.startswith(("/", "~/")) and ".." not in Path(folder).parts
-                                   and len(Path(folder).parts) > 2):
-        raise UserError(f"`project_folder` must be a full path, such as \"~/Projects/shop\", not {folder!r}.")
+                                   and len(Path(folder).parts) > 1):
+        raise UserError(f"`projects_folder` must be a full path, such as \"~/Projects\", not {folder!r}.")
     return Settings(
         tool=name_of_tool,
         runs=_number("runs", data.get("runs", 4) if runs is None else runs, 1, 1000),
@@ -103,7 +110,8 @@ def load(inputs, agents, runs=None, target=None, budget=None, model=None, judges
         time_limit=_number("time_limit", data.get("time_limit", 15), 1, 1000),
         token_limit=_number("token_limit", data.get("token_limit", 200_000) if token_limit is None
                             else token_limit, 1, 10**12),
-        project_folder=folder,
+        workspace=workspace,
+        projects_folder=folder,
         budget=None if budget is None else _number("budget", budget, 1, 10**12),
         main_model=chosen("models.main", model or models.get("main", default)),
         default_model=default,
