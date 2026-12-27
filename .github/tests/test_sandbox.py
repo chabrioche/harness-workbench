@@ -73,7 +73,7 @@ class SandboxTest(unittest.TestCase):
         with unittest.mock.patch.object(sandbox, "MACOS", True):
             rules = sandbox.Sandbox([clone])(["true"], write=[self.project], network=False)[2]
         self.assertEqual(rules.count("("), rules.count(")"))
-        self.assertTrue(rules.endswith(f'(deny file-read* file-write* (subpath "{clone}"))'))
+        self.assertTrue(rules.endswith(f'(deny file-read-data file-read* file-write* (subpath "{clone}"))'))
         self.assertLess(rules.index("(remote unix-socket)"), rules.index("docker.sock"))
 
     def test_the_system_cannot_be_changed(self):

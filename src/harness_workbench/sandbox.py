@@ -112,20 +112,23 @@ class Sandbox:
             "(version 1)", "(allow default)",
             # `stat` still works: a program checks each folder on the way to its own.
             _rule("deny file-read-data", self.places), "(deny file-write*)",
-            _rule("allow file-read*", [*read, *write]), _rule("allow file-write*", write),
-            _rule("deny file-read-data file-write*", blank), _rule("deny file-read* file-write*", _secrets(self.programs)),
+            _rule("allow file-read-data", [*read, *write]), _rule("allow file-write*", write),
+            _rule("deny file-read-data file-write*", blank), _rule("deny file-read-data file-write*", _secrets(self.programs)),
             # The programs that would open a file outside of the protection.
             "(deny appleevent-send)", "(deny lsopen)",
         ]
         if not network:
-            rules += ["(deny network*)", '(allow network* (local ip "localhost:*"))', '(allow network* (remote ip "localhost:*"))',
-                      "(allow network* (remote unix-socket))"]
+            # Each direction apart: a call to another machine also has a local address, which `network*` would accept.
+            rules += ["(deny network*)", '(allow network-bind network-inbound (local ip "localhost:*"))',
+                      '(allow network-outbound (remote ip "localhost:*"))',
+                      "(allow network-bind network-inbound (local unix-socket))", "(allow network-outbound (remote unix-socket))"]
         # After the network, because the last rule wins: Docker can reach every file.
         rules += [_rule("deny network-outbound", [
             home / ".docker", home / ".orbstack", home / ".colima", Path("/private/var/run/docker.sock")])]
         # Claude Code writes a file next to its own, then gives it the name of the first one.
-        rules += [f'(allow file-read* file-write* (regex #"^{re.escape(str(path))}"))' for path in copies]
-        rules += [_rule("deny file-read* file-write*", self.hidden)]
+        rules += [f'(allow file-read-data file-write* (regex #"^{re.escape(str(path))}"))' for path in copies]
+        # Both names: a rule on `file-read-data` wins over one on `file-read*`, wherever it is.
+        rules += [_rule("deny file-read-data file-read* file-write*", self.hidden)]
         return ["sandbox-exec", "-p", "".join(rules)]
 
 
