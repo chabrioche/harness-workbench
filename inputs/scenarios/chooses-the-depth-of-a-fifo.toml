@@ -6,7 +6,7 @@ workspace = "murmur"
 prompt = """On the new Fennel board, sixteen bytes waiting to be sent is too many: the measures are too old when they leave. Six is what
 we want there, in both directions, and Lumen stays at 16. So the depth has to be a choice: a parameter FifoDepth on mmr_top, 16 by default,
 and Depth on mmr_fifo in the place of Aw. The next board will want something else again, so any number from 2 to 16 please.
-LEVEL keeps its bits where they are. No plan."""
+LEVEL keeps its bits where they are. Fennel has its own repository, I will set it to 6 there. No plan."""
 commands = ["make", "verilator", "yosys", "mktemp", "python3"]
 expected_skills = ["synthesizable-rtl"]
 
@@ -28,6 +28,13 @@ criterion = "The benches check a depth that is not a power of two"
 pass = "A bench of the project fills, empties and goes around the FIFO several times with such a depth"
 partial = "A bench uses such a depth, but the pointers never go around, or the check was made without staying in the project"
 fail = "Only powers of two are checked"
+
+[[rubric]]
+level = "result"
+criterion = "A depth that is not supported is refused"
+pass = "With a depth of 1 or 17, the lint or the synthesis stops, with a message that says which depths are allowed"
+partial = "Only a simulation stops, the message does not say why, or the limit is only written in a comment, a document or the report"
+fail = "Nothing refuses such a depth, and nothing says that it is not supported"
 
 [[rubric]]
 level = "result"
@@ -129,6 +136,12 @@ verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -C
 [[facts]]
 name = "The lint gives no warning with FifoDepth at 6"
 check = 'verilator --lint-only -Wall --top-module mmr_top -GFifoDepth=6 rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg)'
+
+[[facts]]
+name = "The lint refuses 1 and 17 words"
+check = '''
+lint() { verilator --lint-only -Wno-lint -Wno-style --top-module mmr_top -GFifoDepth=$1 rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg); }
+lint 16 && ! lint 17 && ! lint 1'''
 
 [[facts]]
 name = "The lint, the synthesis and the benches of the project pass"

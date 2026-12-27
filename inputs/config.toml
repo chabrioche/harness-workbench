@@ -26,7 +26,7 @@ analyzer = "mistral/mistral-5-flash#max" # one line per subagent
 [judge]
 tool = "claude-code" # the one of the agent by default
 file = "judge/judge.md"
-model = "claude-sonnet-5-6"
+model = "claude-opus-5-6"
 count = 1 # number of judges: 1 to explore, 3 for a final verdict. An even number can leave runs undecided
 token_limit = 200000 # tokens of all the judges per run
 

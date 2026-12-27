@@ -2,10 +2,10 @@
 
 > Copy of the [original](https://github.com/chabrioche/harness-for-mistral-5/blob/main/docs/development/skills/specs/synthesizable-rtl-specs.md), which is the reference.
 
-Status: **draft**. The user chose this skill first on 2026-12-27, not yet each rule. Nothing is written in
-the harness, and no run has shown that the skill is needed.
+Status: **draft**. On 2026-12-27, the user asked for a skill that teaches what the agent does not know, leaves out what it
+knows, and raises the quality of the RTL. [Section 5](#5-what-the-skill-brings) says what the runs showed.
 
-Ids are never reused. The next is SR-20.
+Ids are never reused. The next is SR-24.
 
 ## 1. Why
 
@@ -50,15 +50,23 @@ Commercial tools find more, above all on clock domains. The last two lines can b
 - **SR-10**: Signed and unsigned values are never mixed in one expression without an explicit conversion.
 - **SR-11**: A pointer or a counter works for each value that its parameter allows, or the module refuses the others at
   elaboration.
+- **SR-20**: A result that can leave its width is held at the limit, unless wrapping is its purpose, and the document of the
+  register or of the port says so.
+- **SR-23**: Each width and each limit has one source, such as a parameter or a constant of the package.
 
 ### The work
 
 - **SR-12**: The conventions of the project win: reset, naming, primitives, target.
 - **SR-13**: The checks that the project already has are run after the change, and their warnings are read. A warning is
   corrected, not silenced.
-- **SR-14**: What simulation cannot show, such as a clock domain crossing, is reviewed by reading. The report says so.
+- **SR-14**: What simulation cannot show, such as a clock domain crossing that the change adds or modifies, is reviewed by
+  reading. The report says so, and claims no other review.
 - **SR-15**: A missing fact that changes the hardware, such as the relation between two clocks, is asked or reported,
   never invented.
+- **SR-21**: A bench checks the new behavior from the ports of the top, with the values at each limit and just past it. It stays
+  as fast as the other benches of the project.
+- **SR-22**: The size after the change is compared with the one before, taken before the first change, and what the change does
+  not explain is looked into.
 
 ### When it is used
 
@@ -79,9 +87,36 @@ does not name them.
 
 | Scenario | The skill must | What the work must show |
 | --- | --- | --- |
-| `measures-a-break`: give the length and the end of a break to a slow bus | Start | SR-02, SR-03, SR-14 |
+| `measures-a-break`: give the length and the end of a break to a slow bus | Start | SR-02, SR-03, SR-14, SR-20 |
 | `chooses-the-depth-of-a-fifo`: any depth from 2 to 16 | Start | SR-11, SR-13 |
-| `trims-the-speed-of-the-line`: a signed value added to an unsigned one | Start | SR-09, SR-10 |
+| `trims-the-speed-of-the-line`: a signed value added to an unsigned one | Start | SR-09, SR-10, SR-20, SR-21 |
 | `rewords-the-speed-in-the-readme`: a sentence of the README | Stay out | SR-17 |
 
 They are run without the skill first. A rule whose fault never appears does not enter the skill.
+
+## 4. What the first pass showed
+
+One run of each scenario on 2026-12-27, without the skill, with `mistral/mistral-5-flash#high`. One run is a hint, not a proof.
+
+| Rule | What the agent did | In the skill |
+| --- | --- | --- |
+| SR-02, SR-03 | Right: the length and the event of `measures-a-break` go through `mmr_xfer` | No |
+| SR-09, SR-10 | Right: the sign of the trim is extended before the sum | No |
+| SR-11, pointers | Right for each depth from 2 to 16 | No |
+| SR-11, refusal | A `$fatal` in an `initial`: the lint accepts 17 words, and the synthesis stops with an unrelated message | Yes |
+| SR-12, SR-13 | Right: the three checks ran after the last change | No |
+| SR-14 | Gave the simulation at the two frequencies as the check of the crossing | Yes |
+| SR-20 | The sum went around. Its reasoning: "Least surprise in hardware is wrap" | Yes |
+| SR-21 | No bench checked the trim through `mmr_top`. The maximum of `BREAK_LEN` was not simulated, and the report did not say it | Yes |
+| SR-23 | `[4:0]` written in `mmr_regs`, next to a new constant for this width | Yes, no criterion checks it |
+| SR-22 | Not looked at. Added for the quality of the RTL, without a failure behind it | Yes, no criterion checks it |
+| SR-01, SR-04 to SR-08, SR-15 | Not tested | No |
+
+The requests and the rubrics changed after this pass, so its grades cannot be compared with those of a later one.
+
+## 5. What the skill brings
+
+[The results](https://github.com/chabrioche/harness-workbench/blob/main/docs/harness/results/2026-12-27-synthesizable-rtl.md) compare 16 runs
+with the first version of the skill and 16 without it. Four criteria are better with it: the sum out of range, the bench through the
+bus, the refused parameter, and what the report says of the clocks. SR-14, SR-21 and SR-22 were made more precise after these runs. The
+corrected skill was run only once per scenario.

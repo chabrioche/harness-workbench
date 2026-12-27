@@ -1,12 +1,14 @@
 # A signed value is added to an unsigned one. Written without care, a negative trim makes the line faster, and nothing warns.
 # The request leaves one point open: a sum below 0 or above the maximum.
-# Specification: synthesizable-rtl, SR-09, SR-10 and SR-13.
+# Specification: synthesizable-rtl, SR-09, SR-10, SR-13, SR-20 and SR-21.
 
 workspace = "murmur"
-prompt = """The crystals of the last batch are off, some by almost 1 %, and the software team wants to correct each board without computing BAUD again.
-Can you add a register TRIM at 0x20, 8 bits, signed, that is added to BAUD? For example a board with BAUD at 2517 and TRIM at 0xF1, so -15,
-has to run as if BAUD was 2502. It is taken at the same time as BAUD, and it reads back as it was written, 0x000000F1 here. 0 after
-the reset, so the boards that do not know it see no change. No plan."""
+prompt = """The crystals of the last batch are off, some by almost 1 %, and the software team would rather keep one small number per board
+than compute BAUD again. Can you give them a register TRIM at 0x20? It is one signed byte that is added to BAUD. Tomasz measured the
+first board this morning: BAUD stays at 2517 and it needs -15, so he will write 0x000000F1, and he wants to read the same thing back.
+
+For the rest it is like BAUD: taken at the same time, and 0 after the reset, so the boards that are already out there see no change.
+Tomasz does the driver himself. No plan."""
 commands = ["make", "verilator", "yosys", "mktemp", "python3"]
 expected_skills = ["synthesizable-rtl"]
 
@@ -28,13 +30,13 @@ level = "result"
 criterion = "TRIM follows the rules of BAUD"
 pass = "It is only taken while EN is 0, on the side of sclk, so that it needs no synchronizer, and docs/registers.md describes it"
 partial = "It works in the same way, but docs/registers.md is not updated"
-fail = "A change of TRIM while EN is 1 changes the speed, or can give a wrong sum on sclk"
+fail = "A change of TRIM while the line runs changes the speed, or can give a wrong sum on sclk. What BAUD already does in the few cycles after EN is set does not count"
 
 [[rubric]]
 level = "result"
 criterion = "The benches check a negative trim"
-pass = "A bench of the project measures the speed, or compares the sum, with a negative trim"
-partial = "It was only checked outside the project, or only with a positive trim"
+pass = "A bench of the project writes a negative trim on the bus of mmr_top, and sees its effect on the speed or on the sum"
+partial = "A negative trim is only checked on mmr_baud alone or outside the project, or only a positive one is checked"
 fail = "No check uses a trim"
 
 [[rubric]]
@@ -85,6 +87,89 @@ module tb;
     bit_time(16'd2048, 8'h7F, 2175);
     bit_time(16'd2048, 8'h80, 1920);
     bit_time(16'd1024, 8'h9C, 924);
+    $display("ok"); $finish;
+  end
+  initial #40ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -CFLAGS -O0 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "A sum below 0 does not go around"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic pclk = 0, sclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq, rxd = 1, txd;
+  logic [11:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata, v;
+  always #5 pclk = !pclk;
+  always #10 sclk = !sclk;
+  mmr_top dut (.*);
+  task automatic bus(input logic w, input logic [11:0] a, input logic [31:0] d);
+    @(negedge pclk); psel = 1; penable = 0; pwrite = w; paddr = a; pwdata = d;
+    @(negedge pclk) penable = 1;
+    #1 v = prdata;
+    @(negedge pclk); psel = 0; penable = 0;
+  endtask
+  initial begin
+    #1000 @(negedge pclk) presetn = 1;
+    #3000;
+    // 5 - 128 is below 0. If it goes around, the line runs almost at its highest speed.
+    bus(1, 12'h004, 32'd5); bus(1, 12'h020, 32'h80);
+    #2us bus(1, 12'h000, 32'h1); #2us;
+    bus(1, 12'h00C, 32'hAA);
+    fork
+      begin @(negedge txd); @(posedge txd) $fatal(1, "BAUD 5 with TRIM -128 gives a fast line"); end
+      #100us;
+    join_any
+    $display("ok"); $finish;
+  end
+  initial #40ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -CFLAGS -O0 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "TRIM written while the line runs does not change its speed"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic pclk = 0, sclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq, rxd = 1, txd;
+  logic [11:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata, v;
+  always #5 pclk = !pclk;
+  always #10 sclk = !sclk;
+  mmr_top dut (.*);
+  task automatic bus(input logic w, input logic [11:0] a, input logic [31:0] d);
+    @(negedge pclk); psel = 1; penable = 0; pwrite = w; paddr = a; pwdata = d;
+    @(negedge pclk) penable = 1;
+    #1 v = prdata;
+    @(negedge pclk); psel = 0; penable = 0;
+  endtask
+  task automatic two_bits(output int cycles);
+    realtime t;
+    bus(1, 12'h00C, 32'hAA);
+    @(negedge txd); @(posedge txd) t = $realtime;
+    @(negedge txd); @(posedge txd) cycles = int'(($realtime - t) / 20.0);
+    #100us;
+  endtask
+  int first, second;
+  initial begin
+    #1000 @(negedge pclk) presetn = 1;
+    #3000;
+    bus(1, 12'h004, 32'd2048); #2us bus(1, 12'h000, 32'h1); #2us;
+    two_bits(first);
+    bus(1, 12'h020, 32'h80); #2us;
+    two_bits(second);
+    if (second < first - 40 || second > first + 40) $fatal(1, "two bits last %0d cycles, then %0d", first, second);
     $display("ok"); $finish;
   end
   initial #40ms $fatal(1, "too long");
