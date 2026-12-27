@@ -57,8 +57,11 @@ module block_regs (
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      ctrl         <= '0;
-      ctrl.divider <= 4'd1;  // the fields whose reset value is not 0
+      ctrl            <= '0;
+      ctrl.divider    <= block_regs_pkg::CtrlDividerReset;
+      ctrl.mode       <= block_regs_pkg::CtrlModeReset;
+      ctrl.irq_enable <= block_regs_pkg::CtrlIrqEnableReset;
+      ctrl.enable     <= block_regs_pkg::CtrlEnableReset;
     end else if (write && reg_addr == block_regs_pkg::CtrlAddr) begin
       ctrl          <= (ctrl & ~wmask) | (reg_wdata & wmask);
       ctrl.reserved <= '0;
