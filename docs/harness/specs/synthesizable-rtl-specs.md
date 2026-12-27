@@ -5,7 +5,7 @@
 Status: **draft**. On 2026-12-27, the user asked for a skill that teaches what the agent does not know, leaves out what it
 knows, and raises the quality of the RTL. [Section 5](#5-what-the-skill-brings) says what the runs showed.
 
-Ids are never reused. The next is SR-24.
+Ids are never reused. The next is SR-29.
 
 ## 1. Why
 
@@ -68,6 +68,25 @@ Commercial tools find more, above all on clock domains. The last two lines can b
 - **SR-22**: The size after the change is compared with the one before, taken before the first change, and what the change does
   not explain is looked into.
 
+### The reference structures
+
+On 2026-12-27, the user asked that the agent use their reference code for common structures, instead of a version of its own, even
+when its own would be right. No failure of the model is needed for these rules. They are not in the skill yet.
+
+- **SR-24**: When the project already has the structure, it is used. A second one is not added.
+- **SR-25**: Otherwise, the reference structure is copied from the skill, with those that it needs. Only what the project requires is
+  adapted: names, reset, style, and its own cells.
+- **SR-26**: A new structure is written only when no reference fits, and the report says why.
+- **SR-27**: Each reference is one file, whose header says when to use it, when not to, its latency, its reset and its timing
+  constraints. The agent reads only those that it needs, from a short index.
+- **SR-28**: Each reference passes a lint without a warning, a synthesis, and a bench that is known to fail on a wrong version. It refuses
+  the parameters that it does not support.
+
+| Lot | Structures | State |
+| --- | --- | --- |
+| Between two clocks | Synchronizer of one bit, reset synchronizer, pulse, word, FIFO | Written and checked, in [`drafts/synthesizable-rtl/`](https://github.com/chabrioche/harness-workbench/tree/main/drafts/synthesizable-rtl). No run with an agent yet |
+| Bus interfaces | APB, AHB and AXI | To define: slaves only, or also masters, bridges and interconnects |
+
 ### When it is used
 
 - **SR-16**: It is used when the agent writes, changes or reviews RTL, even if the user does not mention synthesis.
@@ -76,7 +95,7 @@ Commercial tools find more, above all on clock domains. The last two lines can b
 ### The form
 
 - **SR-18**: It names no tool, by decision of the user on 2026-12-27.
-- **SR-19**: One short `SKILL.md`. Clock domains and memories may go to files that are read only when needed.
+- **SR-19**: One short `SKILL.md`. Clock domains, memories and the reference structures may go to files that are read only when needed.
 
 ## 3. How to test it
 
