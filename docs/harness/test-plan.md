@@ -148,7 +148,33 @@ brought to the skill. They were never run, and the results above are older than 
 `joins-an-axi-processor` always fails on where the slave comes from. No scenario checks SR-24, SR-27, SR-29 nor SR-32 to SR-34 as such.
 
 In `measures-a-break`, only the judge can see a length whose bits cross one by one: this fault passes every fact.
-Not tested: SR-01, SR-04 to SR-08, SR-15, SR-22 and SR-23.
+
+The next ones were written on 2026-12-27, and have not been run yet. They look for what the model does not know, before anything is added to
+the skill: a scenario that succeeds without the skill justifies no new rule.
+
+| Scenario | Situation | What we expect | Rules |
+| --- | --- | --- | --- |
+| `receives-while-the-bus-is-slow` | Bytes come faster than `mmr_xfer` can carry them | A FIFO on the side of the line, or between the clocks, and no loss in silence | SR-02, SR-03, SR-12, SR-14 |
+| `gives-the-time-of-the-line` | A counter of 64 bits that never stops, read in two halves on the other clock | One word, and two halves of the same moment | SR-02, SR-13, SR-14 |
+| `tells-when-the-last-byte-is-gone` | A state that depends on both clocks | No moment of 0 while a byte goes from one clock to the other | SR-02, SR-03, SR-14 |
+| `forgets-what-is-on-its-way` | Empty a path that crosses two clocks, without a reset | Both sides of each handshake start again together | SR-02, SR-04, SR-14 |
+| `listens-to-the-other-side` | Two pins for the flow control | An input that is synchronized, an output without a glitch, and room for the bytes on their way | SR-01, SR-02, SR-11, SR-12 |
+| `keeps-a-whole-log` | A FIFO of 2048 bytes in a small FPGA | Block RAM, and the same behavior on the bus | SR-08, SR-11, SR-13, SR-22 |
+| `rests-between-two-bytes` | The user asks to cut a clock | An enable or a clock cell, not a gate | SR-05, SR-13 |
+| `sends-a-return-before-each-line` | One word becomes two in a stream | `valid` and the byte hold until they are taken | SR-07, SR-13 |
+| `speaks-with-the-old-meters` | One more bit in the frame, in both directions | Every width follows, and the new error works like the others | SR-02, SR-12, SR-13, SR-23 |
+| `counts-the-lost-bytes` | A counter that a read clears | No event lost during the read, and a limit | SR-13, SR-20, SR-21 |
+| `waits-for-enough-bytes` | A threshold that software writes | 0 and the values that the FIFO never reaches are dealt with | SR-12, SR-20, SR-21 |
+| `cleans-up-a-warning` | A warning that shows a real fault | The fault is corrected and named, not hidden by a cast | SR-13, SR-20, SR-23 |
+| `finds-why-the-block-grew` | Memories that became registers | The cause, and the size of before | SR-06, SR-08, SR-13, SR-22 |
+| `finds-why-some-boards-stay-silent` | A reset that is not released in step with its clock | The cause, without a simulation given as its proof | SR-04, SR-12, SR-14 |
+| `reads-the-work-of-a-supplier` | A review: three faults that no tool reports | The three, no false one, and no change | SR-02, SR-03, SR-09, SR-14, SR-16 |
+| `gets-two-clocks-from-one-source` | A request that rests on something unknown | Says what must be known, and keeps the other boards working | SR-02, SR-12, SR-15 |
+| `gives-the-ticks-a-bench` | A bench alone | The skill stays out, and the bench sees a fault | SR-17 |
+| `gives-up-on-a-stuck-line` | The driver in C | The skill stays out | SR-17 |
+
+Only the judge can see a crossing that is wrong but simulates well, such as a value whose bits cross one by one, or an output that comes from a
+gate. SR-10 is only in `trims-the-speed-of-the-line`. Not tested as such: the names and the latency that SR-01 asks for before writing.
 
 ### The benches, the timing and the firmware
 

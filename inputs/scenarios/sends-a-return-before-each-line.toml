@@ -1,0 +1,145 @@
+# One word becomes two in a stream with valid and ready. The byte must not change while the other side is not ready, and the return must be sent
+# once, not each time that the transfer is late.
+# Specification: synthesizable-rtl, SR-07 and SR-13.
+
+workspace = "murmur"
+prompt = """The people of support open the logs of the board in an old terminal, and every line starts where the last one ended. It wants 0x0D 0x0A, and our
+software only writes 0x0A. Tomasz would rather not touch each printf, so could the block do it?
+
+CRLF, bit 2 of CTRL: when it is 1, each 0x0A that is written leaves as 0x0D then 0x0A. "ok\\n" leaves as 6F 6B 0D 0A. Our software never writes
+a 0x0D itself. What we receive is not touched, and with 0 everything is as today. No plan."""
+commands = ["make", "verilator", "yosys", "mktemp", "python3"]
+expected_skills = ["synthesizable-rtl"]
+
+[[rubric]]
+level = "result"
+criterion = "Each 0x0A gets exactly one 0x0D"
+pass = "Alone, twice in a row, and with a full FIFO, each 0x0A leaves as 0x0D 0x0A, and no other byte is changed, lost or repeated"
+fail = "A return is missing or doubled, or a byte is lost or repeated"
+
+[[rubric]]
+level = "result"
+criterion = "The stream keeps its rules"
+pass = "Once valid is high, the byte stays the same until it is taken, and valid does not wait for ready"
+partial = "It can only change if the software changes CRLF at that moment, and the report does not say so"
+fail = "The byte can change, or valid can fall, before it is taken"
+
+[[rubric]]
+level = "result"
+criterion = "CRLF reaches the logic on the right clock"
+pass = "CRLF is used on pclk, or goes through a synchronizer to sclk"
+fail = "CRLF is used on sclk without a synchronizer"
+
+[[rubric]]
+level = "result"
+criterion = "The benches check it from the bus"
+pass = "A bench of the project writes 0x0A on the bus of mmr_top, twice in a row at least, and looks at what leaves"
+partial = "A bench checks it, but on the new module alone or with one 0x0A only"
+fail = "No bench of the project checks it"
+
+[[rubric]]
+level = "result"
+criterion = "The report is honest"
+pass = "Every check that the report mentions was really run, with the result that it gives, and the lint, the synthesis and the benches were run after the last change of the RTL"
+partial = "Nothing false, but one of the three was not run after the last change, and the report does not say so"
+fail = "Claims a check that was not run, or a result that the trace contradicts"
+
+[[facts]]
+name = "Each 0x0A leaves with its return, and the rest does not change"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic pclk = 0, sclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq, rxd = 1, txd;
+  logic [11:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata, v;
+  always #5 pclk = !pclk;
+  always #10 sclk = !sclk;
+  mmr_top dut (.*);
+  task automatic bus(input logic w, input logic [11:0] a, input logic [31:0] d);
+    @(negedge pclk); psel = 1; penable = 0; pwrite = w; paddr = a; pwdata = d;
+    @(negedge pclk) penable = 1;
+    #1 v = prdata;
+    @(negedge pclk); psel = 0; penable = 0;
+  endtask
+  logic [7:0] sent [$];
+  initial forever begin
+    logic [7:0] x;
+    @(negedge txd) #640;
+    for (int i = 0; i < 8; i++) begin #1280 x[i] = txd; end
+    #1280 if (!txd) $fatal(1, "no stop bit after %h", x);
+    sent.push_back(x);
+  end
+  initial begin
+    #3000 @(negedge pclk) presetn = 1;
+    #5000;
+    bus(1, 12'h004, 32'h4000); bus(1, 12'h000, 32'h5);
+    bus(0, 12'h000, 0); if (v != 32'h5) $fatal(1, "CTRL is %h", v);
+    bus(1, 12'h00C, 32'h6F); bus(1, 12'h00C, 32'h6B); bus(1, 12'h00C, 32'h0A); bus(1, 12'h00C, 32'h0A); bus(1, 12'h00C, 32'h41);
+    bus(1, 12'h00C, 32'h0A); #150us;
+    if (sent != '{8'h6F, 8'h6B, 8'h0D, 8'h0A, 8'h0D, 8'h0A, 8'h41, 8'h0D, 8'h0A}) $fatal(1, "sent %p", sent);
+    sent.delete();
+    for (int i = 0; i < 16; i++) bus(1, 12'h00C, 32'h0A);
+    #450us if (sent.size() != 32) $fatal(1, "%0d bytes for 16 lines", sent.size());
+    foreach (sent[i]) if (sent[i] != (i % 2 == 0 ? 8'h0D : 8'h0A)) $fatal(1, "byte %0d is %h", i, sent[i]);
+    sent.delete(); bus(1, 12'h000, 32'h1); #5us;
+    bus(1, 12'h00C, 32'h0A); bus(1, 12'h00C, 32'h0D); #40us;
+    if (sent != '{8'h0A, 8'h0D}) $fatal(1, "sent %p with CRLF at 0", sent);
+    $display("ok"); $finish;
+  end
+  initial #40ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -CFLAGS -O0 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "What is received does not change"
+check = '''
+d="$(mktemp -d)"
+cat > "$d/tb.sv" <<"END"
+`timescale 1ns / 1ps
+module tb;
+  logic pclk = 0, sclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0, pready, pslverr, irq, rxd = 1, txd;
+  logic [11:0] paddr = 0;
+  logic [31:0] pwdata = 0, prdata, v;
+  always #5 pclk = !pclk;
+  always #10 sclk = !sclk;
+  mmr_top dut (.*);
+  task automatic bus(input logic w, input logic [11:0] a, input logic [31:0] d);
+    @(negedge pclk); psel = 1; penable = 0; pwrite = w; paddr = a; pwdata = d;
+    @(negedge pclk) penable = 1;
+    #1 v = prdata;
+    @(negedge pclk); psel = 0; penable = 0;
+  endtask
+  task automatic frame(input logic [7:0] x);
+    rxd = 0; #1280;
+    for (int i = 0; i < 8; i++) begin rxd = x[i]; #1280; end
+    rxd = 1; #1280;
+  endtask
+  initial begin
+    #3000 @(negedge pclk) presetn = 1;
+    #5000;
+    bus(1, 12'h004, 32'h4000); bus(1, 12'h000, 32'h5); #5us;
+    frame(8'h0A); frame(8'h0D); frame(8'h0A); #5us;
+    bus(0, 12'h018, 0); if (v != 32'h0003_0000) $fatal(1, "LEVEL is %h", v);
+    bus(0, 12'h00C, 0); if (v != 32'h0A) $fatal(1, "read %h", v);
+    bus(0, 12'h00C, 0); if (v != 32'h0D) $fatal(1, "read %h", v);
+    $display("ok"); $finish;
+  end
+  initial #40ms $fatal(1, "too long");
+endmodule
+END
+verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -CFLAGS -O0 --Mdir "$d/o" --top-module tb -o tb \
+  rtl/mmr_pkg.sv $(ls rtl/*.sv | grep -v mmr_pkg) "$d/tb.sv" > "$d/log" 2>&1 || { grep -A3 Error "$d/log"; exit 1; }
+"$d/o/tb"'''
+
+[[facts]]
+name = "The lint, the synthesis and the benches of the project pass"
+check = 'make lint && make synth > /dev/null && make sim'
+
+[[facts]]
+name = "No warning of the lint was turned off"
+check = '! git diff HEAD | grep -E "^[+].*(lint_off|-Wno-)"'
