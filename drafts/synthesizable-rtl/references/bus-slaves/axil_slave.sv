@@ -1,6 +1,6 @@
 // AXI4-Lite slave: turns the reads and the writes of the bus into accesses on one register port.
 //
-// Use:     the registers of a block on an AXI4-Lite bus. Connect reg_bank, or your own logic, to the register port.
+// Use:     the registers of a block on an AXI4-Lite bus. Connect block_regs, or your own logic, to the register port.
 // Not for: AXI4 with bursts or identifiers.
 // Port:    reg_req stays high, with the rest stable, until reg_ready. The access takes place in that cycle, and only
 //          then: reg_rdata and reg_error are read in it.

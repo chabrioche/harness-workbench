@@ -1,6 +1,6 @@
 // APB slave (APB3 and APB4): turns the transfers of the bus into accesses on a register port.
 //
-// Use:     the registers of a block on an APB bus. Connect reg_bank, or your own logic, to the register port.
+// Use:     the registers of a block on an APB bus. Connect block_regs, or your own logic, to the register port.
 // Port:    reg_req stays high, with the rest stable, until reg_ready. The access takes place in that cycle, and only
 //          then: reg_rdata and reg_error are read in it.
 // Latency: none added, there is no register here. An access without wait takes the two cycles of APB.
