@@ -5,7 +5,7 @@
 Status: **approved** on 2026-12-22 by the user, then shortened; no rule changed.
 
 The detail is in `AGENTS.md` and `agents/*.md`. Ids (`DL-xx`) are never reused: missing numbers
-were removed, and the next is DL-70.
+were removed, and the next is DL-71.
 
 ## 1. Why
 
@@ -70,6 +70,8 @@ Details: `AGENTS.md`, "Models" and "Calling subagents".
 - **DL-21**: Direct work is not reviewed, unless the user asks afterwards. The report says so.
 - **DL-57**: Without a plan, the default agent announces the change in one sentence, makes only that
   change, and reports it as not reviewed.
+- **DL-70**: What a change needs before anyone can use it, such as a declaration or an export, is part of the change, even in a
+  file that the request does not name.
 - **DL-68**: Before its first reply, the default agent loads each skill whose description asks for it
   at the start of a session. `AGENTS.md` names none of them.
 
