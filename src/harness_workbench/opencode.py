@@ -20,7 +20,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-from . import UserError
+from . import UserError, sandbox
 from .judge import SCHEMA
 from .shared import (
     JUDGE_SECONDS, REFUSED, REFUSED_COMMAND, accepted, copy_files, environment, field, header, read_skills,
@@ -48,6 +48,15 @@ STOP_SECONDS = 5
 QUIET_SECONDS = 2
 # Without a new request, before a refusal is sent.
 REFUSAL_SECONDS = 0.2
+# The variables that give an account, for the providers that do not use their own name, such as MISTRAL_API_KEY.
+VARIABLES = {"google": ["GOOGLE_", "GEMINI_"], "google-vertex": ["GOOGLE_"], "amazon-bedrock": ["AWS_"],
+             "github-copilot": ["GITHUB_", "GH_"], "github-models": ["GITHUB_", "GH_"], "opencode": ["OPENCODE_"],
+             "vercel": ["AI_GATEWAY_"]}
+
+
+def startup_files():
+    """OpenCode gets a private folder for its settings: a run leaves nothing there."""
+    return set()
 
 
 def version():
@@ -212,7 +221,10 @@ class _Server:
         self.password = secrets.token_hex(16)
         self.port = None
         self.events = queue.Queue()
-        self.variables = _without_opencode(environment(os.environ, folder, hidden))
+        needed = [prefix for name in providers for prefix in VARIABLES.get(name, [name.upper().replace("-", "_") + "_"])]
+        # The settings of the user can name a variable: {env:MY_KEY}.
+        needed += re.findall(r"\{env:(\w+)\}", json.dumps(self.settings))
+        self.variables = _without_opencode(sandbox.variables(wrap, environment(os.environ, folder, hidden), needed))
 
     def __enter__(self):
         self.home = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
@@ -225,17 +237,27 @@ class _Server:
         self.config.parent.mkdir(parents=True)
         self.config.write_text(json.dumps(self.settings), encoding="utf-8")
         real = Path.home()
+        data = Path(os.environ.get("XDG_DATA_HOME") or real / ".local/share")
+        cache = Path(os.environ.get("XDG_CACHE_HOME") or real / ".cache")
+        if isinstance(self.wrap, sandbox.Sandbox) and self.wrap.isolated:
+            (data / "opencode").mkdir(parents=True, exist_ok=True)
+            # OpenCode runs the programs of its cache, for the user too: a run gets its own copy.
+            if (cache / "opencode").is_dir():
+                shutil.copytree(cache / "opencode", home / ".cache/opencode", symlinks=True)
+            cache = home / ".cache"
         variables = {
             **self.variables,
             # OpenCode finds the personal instructions, agents, skills and plugins from the home folder.
             "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"), "XDG_STATE_HOME": str(home / ".state"),
             # The account of the user, and the list of models.
-            "XDG_DATA_HOME": os.environ.get("XDG_DATA_HOME") or str(real / ".local/share"),
-            "XDG_CACHE_HOME": os.environ.get("XDG_CACHE_HOME") or str(real / ".cache"),
+            "XDG_DATA_HOME": str(data), "XDG_CACHE_HOME": str(cache),
             "OPENCODE_PASSWORD": self.password, "OPENCODE_DISABLE_AUTOUPDATE": "1",
         }
         self.process = subprocess.Popen(
-            self.wrap(["opencode", "serve", "--port", "0", "--print-logs", "--log-level", "warn"]),
+            sandbox.enclose(
+                self.wrap, ["opencode", "serve", "--port", "0", "--print-logs", "--log-level", "warn"],
+                write=[Path(self.folder).resolve(), home, self.variables["TMPDIR"], data / "opencode"],
+                blank=[data / "opencode" / name for name in ("storage", "snapshot")]),
             cwd=self.folder, env=variables, stdin=subprocess.DEVNULL, stdout=self.log, stderr=self.log,
             start_new_session=True)
         try:

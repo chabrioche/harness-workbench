@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from . import sandbox
+
 SECONDS = 60
 
 
@@ -30,9 +32,9 @@ def run(command, folder, wrap, given=subprocess.DEVNULL):
     `given` is an open file that the command reads as its input.
     """
     process = subprocess.Popen(
-        wrap(command), cwd=folder, stdin=given, stdout=subprocess.PIPE,
+        sandbox.enclose(wrap, command, write=[folder], network=False), cwd=folder, stdin=given, stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT, start_new_session=True,
-        env={**os.environ, "PWD": str(folder), "GIT_CONFIG_GLOBAL": "/dev/null",
+        env={**sandbox.variables(wrap, os.environ), "PWD": str(folder), "GIT_CONFIG_GLOBAL": "/dev/null",
              "GIT_CONFIG_NOSYSTEM": "1"})
     try:
         output, _ = process.communicate(timeout=SECONDS)

@@ -82,7 +82,7 @@ def _without(data, baseline, name):
     if name not in names:
         return "n/a" if name in data.get("needs_harness", ()) else "not run"
     item, tokens = found["scenarios"][name], compare.tokens(found, name)
-    # A campaign that was only graded again does not know its tokens.
+    # A campaign graded by an older version does not know its tokens.
     return f"{item['successes']} of {item['counted']}" + (f", {tokens} tokens" if tokens != "?" else "")
 
 

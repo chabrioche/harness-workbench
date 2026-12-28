@@ -5,7 +5,7 @@
 Status: **approved** on 2026-12-22 by the user, then shortened; no rule changed.
 
 The detail is in `AGENTS.md` and `agents/*.md`. Ids (`DL-xx`) are never reused: missing numbers
-were removed, and the next is DL-67.
+were removed, and the next is DL-70.
 
 ## 1. Why
 
@@ -87,6 +87,10 @@ Details: `AGENTS.md`, "Start of a session", "Direct work" and "Work without a pl
 - **DL-35**: A blocked task's changes stay in the workspace. Nothing is undone without the user's
   yes.
 - **DL-37**: If the Orchestrator cannot call agents, the default agent runs its schedule as written.
+- **DL-67**: The plan names the skills of each task. The Builder and the reviewer load them: they do not see the user's request, so
+  a skill that the plan leaves out is probably lost.
+- **DL-69**: Where a call returns at once and its result comes later, as in OpenCode 2, nothing that needs the result starts
+  before it, and the caller ends its response to wait. A result marked as still running is not a report.
 - **DL-29**: `fix` only answers a review. A bug reported by the user is a new request: it gets a
   plan, then a `build`.
 
@@ -140,7 +144,10 @@ Details: `agents/analyzer.md`, "Mode: plan"; `hooks/`.
   subagent. `.opencode/opencode.json` sets `mode` for the four agents.
 - OpenCode: a subagent calls no other agent beyond `subagent_depth`, which `.opencode/opencode.json`
   raises: at the top level for v1, in `experimental` for v2. OpenCode v1 also gives a subagent the `task`
-  tool only if its own permissions name it. Nested calls were checked with a scripted model, not a real one.
+  tool only if its own permissions name it. Without this setting, the Builder and the Analyzer of a loop do not have the tool that calls the
+  Helper, and OpenCode says nothing: they do the work themselves (DL-63).
+- Nested calls were checked in OpenCode 2.6.7 with a scripted model, not a real one: a loop approved at once, one with a fix, and one blocked
+  after two fixes. In each, the calls came in order, the skill of the task was loaded, and `git commit` was refused.
 - Plugin: no recorded run with a real model, and none on Windows.
 - Q1, closed on 2026-12-26: agent files also hold `permission`, now that the harness is only for
   OpenCode. `mode` stays in `.opencode/opencode.json`, with the model.

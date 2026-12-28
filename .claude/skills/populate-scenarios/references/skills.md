@@ -58,7 +58,7 @@ Compare the same work with and without the skill. Change nothing in `inputs/harn
 3. **Write one criterion per instruction of the skill**, and at least one about the result. The grades then say which
    instruction helps. An instruction without a criterion is not measured: say so to the user.
 4. **Run both**, with the same number of runs, at least four each: `./hwb run <scenarios>`, then
-   `./hwb run <scenarios> --without-skill <skill>`.
+   `./hwb run <scenarios> --without-skill <skill>`. Use `./hwb judge` after each one.
 5. **Compare** with `./hwb compare --without-skill <skill>`. It leaves out the use of the skill, which is impossible in the
    second case.
 

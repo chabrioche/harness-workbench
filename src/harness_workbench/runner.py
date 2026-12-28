@@ -134,7 +134,7 @@ def _commit(folder, history):
 
 
 def run_once(inputs, scenario, settings, folder, wrap, hidden, token_limit):
-    """Runs the agent once, then checks the facts. Returns the record of the run."""
+    """Runs the agent once, then checks the facts. Returns the record of the run, which nobody has graded yet."""
     folder.mkdir(parents=True)
     tool, trace = TOOLS[settings.tool], []
     with project(inputs, tool, settings, hidden, scenario.files, scenario.workspace, scenario.uncommitted) as copy, \
@@ -168,7 +168,9 @@ def run_once(inputs, scenario, settings, folder, wrap, hidden, token_limit):
         _write(folder / "messages.json", outcome["messages"])
     return {
         "scenario": scenario.name,
-        "status": "unusable" if outcome["problem"] else "",
+        "status": "unusable" if outcome["problem"] else "to grade",
+        "facts": len(checks),
+        "failed_facts": [item["name"] for item in checks if not item["holds"]],
         "reason": outcome["problem"],
         "tokens": outcome["tokens"],
         "cache_reads": outcome["cache_reads"],

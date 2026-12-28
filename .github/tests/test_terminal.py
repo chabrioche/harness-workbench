@@ -82,7 +82,7 @@ class SummaryTest(unittest.TestCase):
             terminal.summary(data, Path("outputs/x/report.md"))
         text = screen.getvalue()
         self.assertLess(text.index("1 of 1  Asks first  (b)"), text.index("1 of 3  Asks first  (a)"))
-        self.assertIn("330 tokens (agent 300, judge 30)", text)
+        self.assertIn("30 tokens for the judge, cache reads excluded (runs: 300)", text)
         self.assertNotIn("partly", text)
 
     def test_shows_what_was_only_partly_done_in_a_run_that_succeeded(self):

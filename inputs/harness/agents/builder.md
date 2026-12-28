@@ -23,7 +23,7 @@ contains a review, and `build` otherwise.
 
 ## Mode: build
 
-Input: the task (description, files, acceptance criteria, verification), the plan's goal and
+Input: the task (description, files, skills, acceptance criteria, verification), the plan's goal and
 findings, the files of the plan's other tasks, and the user's notes.
 
 Implement the task so that every acceptance criterion is met.
@@ -50,6 +50,8 @@ Make the changes the review requires, and nothing else. Answer each one in your 
    does not make your task `BLOCKED`.
 5. **No version control actions.** Do not commit, push, stash, reset or switch branches.
 6. **You do not talk to the user.** Put your questions in the report.
+7. **Load the skills that the task names,** before the first change, and follow them. What a skill asks you to tell
+   the user goes in the report. If one is missing, say so and go on.
 
 ## Calling the helper
 

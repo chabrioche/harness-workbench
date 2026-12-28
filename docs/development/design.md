@@ -33,7 +33,8 @@ harness-workbench/
 │   ├── config.py                   reads config.toml and the options of the command
 │   ├── scenario.py                 reads and validates a scenario
 │   ├── runner.py                   prepares the folder, runs the agent once, records the run
-│   ├── protect.py                  keeps the clone out of reach, and checks it
+│   ├── protect.py                  finds what must stay out of reach, and checks that it did not change
+│   ├── sandbox.py                  runs a command that sees only what it needs of the machine
 │   ├── tools.py                    the coding tools that can be chosen
 │   ├── claude_code.py              launches Claude Code, answers it and reads its output
 │   ├── opencode.py                 does the same with OpenCode
@@ -67,7 +68,7 @@ harness-workbench/
 Only `claude_code.py` and `opencode.py` know the options and the output of a coding tool. They have the
 same functions and write the same trace, so the other files work with both.
 
-## What happens during `./hwb run`
+## What happens during `./hwb run`, then `./hwb judge`
 
 ```mermaid
 flowchart TD
@@ -76,9 +77,15 @@ flowchart TD
   D -->|no| X[Stop]
   D -->|yes| E["runner.py<br/>runs the agent"]
   E --> F["facts.py<br/>checks the facts"]
-  F --> G["judge.py<br/>grades the run"]
-  G -->|next run| E
-  G -->|cost just measured| C
+  F -->|next run| E
+  F -->|cost just measured| C
+  F -->|last run| R["report.py<br/>says what was recorded"]
+  R -.->|"./hwb judge"| J["cost.py<br/>shows the known costs<br/>of the judge"]
+  J --> K{User agrees?}
+  K -->|no| X
+  K -->|yes| G["judge.py<br/>grades a run"]
+  G -->|next run| G
+  G -->|cost just measured| J
   G -->|last run| I["report.py<br/>computes the verdict<br/>and writes the report"]
 ```
 
@@ -99,8 +106,12 @@ For each run, `runner.py`:
 7. Checks that the harness was loaded, that each agent used the model assigned to it, and that no
    protected file changed.
 
-Each step writes its files before the next one starts. If the judge fails, `./hwb
-judge` starts again from the recorded run.
+Each step writes its files before the next one starts.
+
+`run` and `judge` share the loop of `cli.py` that starts runs, watches the budget and can continue, and nothing else. `judge` copies
+the runs and the harness into a new folder, and records in `runs_from` where they come from. A campaign is graded when its
+`versions` name a judge: this is what `compare`, `diagnose` and `card` look at, so that they also accept the campaigns of the
+versions where `run` graded too. `Setup` only checks the tools and the accounts that the command uses.
 
 ## The skills
 
@@ -210,9 +221,9 @@ What differs from Claude Code:
 ## Measuring the cost
 
 `cost.py` looks for the scenario in the recorded campaigns, with the same request, the same model
-for the main agent, for each subagent and for the judge. It leaves out the runs that were stopped or
-not graded, because they did not show their whole cost. The tokens of the judges follow their
-number.
+for the main agent and for each subagent, or for the judge. It leaves out the runs that were stopped,
+because they did not show their whole cost, and the runs of a graded campaign when it looks for the cost of the agent, because
+they are the ones of another campaign. The tokens of the judges follow their number.
 
 If it finds nothing, the first run of each unknown scenario comes before all the others. This run is
 one of those that the user asked for, so the measure costs nothing more. If it does not give a cost,
@@ -228,20 +239,35 @@ token for four characters. This is enough to stop a run near the limit, and the 
 run is approximate. The messages of a subagent called by another subagent do not appear, so they are
 only counted at the end. A judge that would exceed the limit does not start.
 
-## Protecting the clone
+## Isolating the runs
 
-`protect.py` starts Claude Code, and the scripts that check the facts, through a tool of the system.
+`sandbox.py` starts the coding tool, and the scripts that check the facts, through a tool of the system.
 The limits apply to everything they start: commands, subagents and hooks.
 
 | System | Tool | To install |
 | --- | --- | --- |
-| macOS | `sandbox-exec`, with a rule that denies reading and writing the clone | Nothing |
-| Linux | `bwrap`, which shows an empty, read-only folder in its place | The `bubblewrap` package |
+| macOS | `sandbox-exec`, with rules that deny reading the personal places, and writing anywhere | Nothing |
+| Linux | `bwrap`: the system is read-only, the personal places are empty, and the processes are apart | The `bubblewrap` package |
 
-The files and folders that `inputs/` uses through links are protected too, wherever they are. The
-script itself stays outside, so it can write the results. A SHA-256 fingerprint of each protected
-file, before the campaign and after each run, reveals what a blocked path would have missed. A
+Everything personal is closed first. Then each caller opens what its own command needs, and nothing else can:
+
+| Command | Opened | Network |
+| --- | --- | --- |
+| Claude Code | The project, `~/.claude` with everything in it seen empty except the account, and a copy of `~/.claude.json` | Yes |
+| OpenCode | The project, a private home folder, a copy of its cache, and its data folder, where the account is | Yes |
+| The scripts of the facts, and git after the run | A copy of the project | No, except to this machine |
+
+- **The programs of the user** are often in their home folder: nvm, pyenv, cargo. The folders of the `PATH` are opened for reading,
+  with what is next to them, and the place that their links lead to. `~/.local/share` and `~/.config` are never opened as a whole.
+- **`~/.claude` stays open for writing** on purpose. Claude Code renews the access to the account with a lock and a new file in this folder.
+  A copy would work once, then sign the user out.
+- **The clone is closed last,** so it stays out of reach whatever was opened. The files and folders that `inputs/` uses through links are too.
+
+The script itself stays outside, so it can write the results. `protect.py` makes a SHA-256 fingerprint of each protected
+file, before the campaign and after each run, which reveals what a blocked path would have missed. A
 change made by the user during a campaign stops it too.
+
+A container was not chosen: it needs an installation, an image with the tools of each project, and the account of the user inside.
 
 ## Grading a run
 
@@ -290,7 +316,7 @@ instruction to blame, even when a tool was refused by the setup.
 `run` copies the harness into the folder of the campaign before the first run, with the same filter
 as for the agent: links become files, and personal files are left out. The models are not written in
 this copy, so it only shows what the user changed. `judge` keeps the copy of the campaign that it
-grades again.
+grades.
 
 `compare.py` reads the two `results.json` and the two copies, and writes nothing. It uses Fisher's
 exact test, because it stays valid with very few runs. Comparing the two intervals would be easier
@@ -351,8 +377,12 @@ On Linux, with Claude Code 2.1.358, against such a local server:
 With OpenCode 2.6.7, `check_opencode.py` checks the same points, and those of the table above. No run
 with a real model was made with OpenCode yet.
 
-On macOS, the CI checks that a fake agent cannot read, change or delete the clone. The real Claude
-Code has not been tried there yet.
+With the isolation, on Linux: `check_opencode.py` has an accepted command look for a key of SSH and a file of the user, and change them. It finds nothing,
+and they stay as they were. Claude Code 2.1.358 was tried once by hand against a local server: a script saw an empty
+history, no other process and no `GITHUB_TOKEN`.
+
+On macOS, the CI checks the same with a fake agent and with the real OpenCode. The real Claude
+Code has not been tried there yet: if it does not start, `isolation = "clone"` gives the protection of before.
 
 ## What the agent can still notice
 

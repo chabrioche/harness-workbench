@@ -14,7 +14,7 @@ choice. It shows what works, how often, and what to improve.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/terminal-dark.svg">
-    <img alt="./hwb run in a terminal: three scenarios run four times each, with their verdicts, what failed and the cost." src="docs/images/terminal-light.svg">
+    <img alt="./hwb run, then ./hwb judge in a terminal: three scenarios run four times each, then their verdicts, what failed and the cost." src="docs/images/terminal-light.svg">
   </picture>
 </p>
 
@@ -24,8 +24,8 @@ An agent can answer a request well today, and get the same request wrong tomorro
 not tell you whether you can rely on it.
 
 So you write scenarios. A scenario is a request, with the criteria of a good answer. Harness Workbench
-gives each request to your agent several times. Another model, the judge, checks every answer against your
-criteria. The report then tells you how often your agent succeeds, and what went wrong.
+gives each request to your agent several times, and records what it does. Then another model, the judge, checks every
+answer against your criteria. The report then tells you how often your agent succeeds, and what went wrong.
 
 <table>
   <tr>
@@ -46,7 +46,7 @@ criteria. The report then tells you how often your agent succeeds, and what went
   <tr>
     <td width="80"><img alt="" src="docs/images/use-skill.svg" width="80"></td>
     <td><b>Know what a skill is worth</b></td>
-    <td>Run the same scenarios with and without it, using <code>./hwb run --without-skill &lt;skill&gt;</code>, then <code>./hwb compare --without-skill &lt;skill&gt;</code>. You see whether the results are better, and what the skill costs in tokens.</td>
+    <td>Run the same scenarios with and without it, using <code>./hwb run --without-skill &lt;skill&gt;</code>, have both graded with <code>./hwb judge</code>, then <code>./hwb compare --without-skill &lt;skill&gt;</code>. You see whether the results are better, and what the skill costs in tokens.</td>
   </tr>
 </table>
 
@@ -77,7 +77,7 @@ claude   # or opencode
 Instead of cloning, you can download the [latest release](https://github.com/chabrioche/harness-workbench/releases/latest).
 
 **4. Say what you want to test or build**, in your own words. The coding tool writes the scenarios with you,
-shows the cost and waits for your yes before each run, then explains the report.
+shows the cost and waits for your yes before each run and each grading, then explains the report.
 
 Everything that is yours goes in `inputs/`: your harness, your scenarios, and your models in
 `inputs/config.toml`.
@@ -92,29 +92,35 @@ Everything that is yours goes in `inputs/`: your harness, your scenarios, and yo
 ### Try the example first
 
 The `inputs/` folder already contains an example: [a harness that I am building for the models of Mistral](https://github.com/chabrioche/harness-for-mistral-5),
-with its scenarios, which the [test plan](docs/harness/test-plan.md) describes. With a Mistral account, you can
+with its scenarios, which the [test plan](docs/harness/test-plan.md) describes. It has a loop that plans, builds and reviews, and skills
+for any project, for the design of chips and for firmware. The test plan says which ones have been measured. With a Mistral account, you can
 run one of them yourself, in a terminal:
 
 ```sh
 ./hwb check                             # checks that everything is ready, for free
 ./hwb run answers-a-question --runs 1   # runs one scenario once, after showing the cost
+./hwb judge                             # grades what was recorded, and writes the report
 ```
+
+Running and grading are two separate steps. You can grade the same runs again, with another judge or a clearer
+criterion, without paying the agent again.
 
 Nothing in Harness Workbench depends on this example. To test your own harness, replace the harness, the
 scenarios and the models in `inputs/` with yours.
 
 ### Share your results
 
-`./hwb card` runs your scenarios, then writes a page that you can share: what your harness is for, what it
+`./hwb card` writes a page that you can share, from runs that were graded: what your harness is for, what it
 contains and its results.
 
 ## Good to know
 
 - **The runs use your own accounts.** Nothing starts without your agreement. The cost of a new scenario is
-  unknown before its first run. By default, each run is stopped at about 200,000 tokens for the agent, and
-  200,000 for the judge.
-- **Only test a harness that you trust.** It runs directly on your machine, not in a container, so a harmful
-  command could damage your files.
+  unknown before its first run. By default, each run is stopped at about 200,000 tokens, and
+  its grading at 200,000 too.
+- **The runs are isolated.** A run sees its project, your system and your programs, not your files, your keys or your other accounts. It can
+  change its project only. The network stays open, and so does the account that pays for the run: for a harness that you do not know,
+  use a key with a spending limit. [What it protects, and what it does not](docs/development/testbench-specs.md#5-runs).
 
 ## Learn more
 

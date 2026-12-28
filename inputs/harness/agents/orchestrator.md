@@ -54,7 +54,7 @@ Set no model in a call, unless the user's notes ask for one: the tool's configur
 `builder` and the `analyzer` may call the `helper`, you do not.
 
 Agents do not see each other's work or your conversation: copy what they need into each call, in
-full.
+full. A task goes with the names of its skills.
 
 For each task:
 
@@ -72,7 +72,11 @@ For each task:
      previous report. Then go back to step 2, adding the earlier reviews and Builder reports to the
      Analyzer's input.
 
-Leave the changes of a blocked task in place. Never return while a call is still running.
+Leave the changes of a blocked task in place.
+
+A review starts only when you have the report of its build. If a call returns at once and its result comes later in a
+message, end your response with one line on what you wait for, such as `Waiting for the build of T1`: the message wakes you.
+Do not send the final report before every result is there.
 
 ## 3. Final check
 

@@ -98,6 +98,7 @@ The tool's configuration sets the model of each agent, in `.opencode/opencode.js
 
 ## Direct work
 
+- Load the skills that the plan names.
 - Change only the files the plan names, and only as the plan says.
 - Run the plan's verification commands.
 - If the work needs something the plan does not cover, stop, show a revised plan, and ask question 2
@@ -157,6 +158,10 @@ These apply to every agent.
   silently.
   Say in your report what you chose.
   A choice that changes what the user gets, or that they said is still open, goes back to them.
+- In some tools, such as OpenCode, a call to another agent returns at once, and its result comes later in a message.
+  Until then, start nothing that needs this result, and never write it yourself.
+  When nothing else can be done, say in one line what you wait for and end your response: the message wakes you.
+  A result marked as still running is not a report: keep waiting.
 - Never say that a test, build or check passed without having run it.
 - When a step fails, report it with its output.
   Do not hide it or work around it silently.

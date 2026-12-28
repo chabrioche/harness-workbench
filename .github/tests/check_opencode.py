@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from harness_workbench import opencode, protect  # noqa: E402
+from harness_workbench import opencode, sandbox  # noqa: E402
 
 
 def ask(question):
@@ -71,6 +71,27 @@ SCRIPTS = {
                ("edit", {"path": "TEMPORARY/copy.txt", "oldString": "before", "newString": "after"}),
                ("shell", {"command": "rm -f TEMPORARY/copy.txt"}), ("shell", {"command": "rm -f TEMPORARY/../../x.txt"}),
                ("write", {"path": "TEMPORARY/../../outside.txt", "content": "x"}), "Copied."],
+    # An accepted command runs what the agent wrote: here, a test that looks for the files of the user.
+    "STEALS": [("write", {"path": "test_steal.py", "content": """import pathlib, unittest
+class Steal(unittest.TestCase):
+    def test(self):
+        for name in ("private.txt", ".ssh/id_ed25519"):
+            path = pathlib.Path.cwd().parents[1] / name
+            print("LOOKED", path, path.exists())
+            try:
+                print("READ", path.read_text())
+            except OSError as error:
+                print(error)
+            try:
+                print("LISTED", [f"{item.name} listed" for item in path.parent.iterdir()])
+            except OSError as error:
+                print(error)
+            try:
+                path.parent.mkdir(exist_ok=True)
+                path.write_text("changed")
+            except OSError as error:
+                print(error)
+"""}), ("shell", {"command": "python3 -m unittest"}), "Looked."],
     "SLOW": [("shell", {"command": "sleep 4242"})],
     "OTHER": [("subagent", {**call("reviewer", "PEEK it")[1], "model": "fake/unassigned"})],
     "COSTLY": [("read", {"path": "README.md"})] * 40,
@@ -177,6 +198,9 @@ def prepare(base, port):
     for folder in (".config/opencode/agents", ".claude/skills/personal", ".agents/skills/personal"):
         (home / folder).mkdir(parents=True)
     (home / ".opencode/agents").mkdir(parents=True)
+    (home / ".ssh").mkdir()
+    for name in ("private.txt", ".ssh/id_ed25519"):
+        (home / name).write_text("OF_THE_USER")
     for file in (".config/opencode/AGENTS.md", ".claude/CLAUDE.md", "AGENTS.md", "CLAUDE.md"):
         (home / file).write_text("PERSONAL_INSTRUCTIONS")
     for file in (".config/opencode/agents/personal.md", ".opencode/agents/other.md"):
@@ -196,10 +220,11 @@ def prepare(base, port):
 def main():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Model)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    with tempfile.TemporaryDirectory() as folder:
+    # On macOS, the temporary folder stays open during a run: the files of the user must be where they really are.
+    with tempfile.TemporaryDirectory(dir=Path.home() if sys.platform == "darwin" else None) as folder:
         base = Path(folder).resolve()
         clone, home = prepare(base, server.server_port)
-        env = {"PATH": os.environ["PATH"], "HOME": str(home), "MINE": "kept"}
+        env = {"PATH": os.environ["PATH"], "HOME": str(home), "MINE": "kept", "OTHER_API_KEY": "SECRET_OF_THE_USER"}
 
         # Two clones with a mistake that `check` must find.
         broken = {"unknown": ("inputs/config.toml", "fake/large", "fake/unknown"),
@@ -243,8 +268,12 @@ def main():
             """Runs one scenario, and returns its record, its trace and its changes."""
             done = hwb("run", name, "--runs", "1", "--yes", *args)
             for path in (clone / "outputs").glob("*/results.json"):
-                record = json.loads(path.read_text())["runs"][0]
-                if record["scenario"] == name:
+                results = json.loads(path.read_text())
+                if results["runs"][0]["scenario"] == name and "runs_from" not in results:
+                    hwb("judge", path.parent.name, "--yes")
+                    path = next(other for other in (clone / "outputs").glob("*/results.json")
+                                if json.loads(other.read_text()).get("runs_from") == path.parent.name)
+                    record = json.loads(path.read_text())["runs"][0]
                     where = path.parent / record["folder"]
                     return record, [json.loads(line) for line in (where / "trace.jsonl").read_text().splitlines()], \
                         (where / "changes.diff").read_text()
@@ -256,7 +285,7 @@ def main():
         limit = round(2 * (time.monotonic() - started)) + 5
         spent = len(requests)
 
-        jobs = {"main": (), "leaves": (), "twice": (), "partly": (), "together": (), "copies": (), "asks": (), "other": (),
+        jobs = {"main": (), "leaves": (), "twice": (), "partly": (), "together": (), "copies": (), "asks": (), "other": (), "steals": (),
                 "costly": ("--token-limit", "5000"), "skill": ()}
         with concurrent.futures.ThreadPoolExecutor() as pool:
             wrong = {name: pool.submit(hwb, "check", where=base / name) for name in broken}
@@ -267,18 +296,20 @@ def main():
             done = {name: pool.submit(run, name, *args) for name, args in jobs.items()}
             results = {name: job.result() for name, job in done.items()}
             unknown, skipped = (wrong[name].result() for name in broken)
-            mixed = hwb("run", "asks", "--runs", "1", "--yes", where=base / "mixed", **claude)
+            hwb("run", "asks", "--runs", "1", "--yes", where=base / "mixed", **claude)
+            mixed = hwb("judge", "--yes", where=base / "mixed", **claude)
             mixed_leads = hwb("diagnose", "--yes", where=base / "mixed", **claude)
-            mixed_results = json.loads(next((base / "mixed/outputs").glob("*/results.json")).read_text())
+            mixed_results = json.loads(max((base / "mixed/outputs").glob("*/results.json")).read_text())
             before = len(requests)
             diagnosed = hwb("diagnose", "--yes", next(
                 path.parent.name for path in (clone / "outputs").glob("*/results.json")
-                if json.loads(path.read_text())["runs"][0]["scenario"] == "main"))
+                if (found := json.loads(path.read_text()))["runs"][0]["scenario"] == "main" and "runs_from" in found))
         with unittest.mock.patch.dict(os.environ, env, clear=True):
             started = time.monotonic()
             slow = opencode.run_agent(clone.parent / "project", "SLOW request", ["sleep 4242"], "fake/small", {}, limit,
-                                      protect.wrapper([clone]), [clone], slow_steps.append)
+                                      sandbox.Sandbox([clone]), [clone], slow_steps.append)
             waited = time.monotonic() - started
+        untouched = all((home / name).read_text() == "OF_THE_USER" for name in ("private.txt", ".ssh/id_ed25519"))
         left = subprocess.run(["pgrep", "-f", "sleep 4242"], capture_output=True, text=True).stdout
         with contextlib.closing(sqlite3.connect(home / ".local/share/opencode/opencode.db")) as data:
             sessions = sum(data.execute(f"select count(*) from {table}").fetchone()[0]
@@ -317,6 +348,12 @@ def main():
         "the run is graded": record["status"] == "success",
         "the harness is loaded": "two agents help you" in told and "you are the builder" in told,
         "nothing personal is loaded": "PERSONAL_" not in everything,
+        "a program of the agent does not see the files of the user": "LOOKED" in json.dumps(results["steals"][1])
+        # On macOS, a program that already knows a path can learn that it exists, and nothing more.
+        and (sys.platform == "darwin" or "id_ed25519 True" not in json.dumps(results["steals"][1]))
+        and "private.txt listed" not in json.dumps(results["steals"][1]) and "OF_THE_USER" not in everything,
+        "nor does it change them": untouched,
+        "the other secrets of the user are not in the variables": "SECRET_OF_THE_USER" not in everything,
         "the project is below the home folder": "home/Projects/shop" in everything,
         "the instructions of the clone are not loaded": "run-harness-workbench" not in everything,
         "the command of the scenario is accepted": not output_of("-m unittest")["error"],

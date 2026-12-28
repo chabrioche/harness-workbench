@@ -171,8 +171,8 @@ def _clear_loss(before, after):
 
 def _judge(old_name, old, new_name, new, common):
     """How often the judge gave the same grade, when both campaigns graded the same runs with the same rubric."""
-    source = old.get("graded_again_from", old_name)
-    if source != new.get("graded_again_from", new_name) or other_changes(old["versions"], new["versions"], common):
+    source = old.get("runs_from", old_name)
+    if source != new.get("runs_from", new_name) or other_changes(old["versions"], new["versions"], common):
         return []
     before, after = ({(run["scenario"], run["number"], item["level"], item["criterion"]): item["grade"]
                       for run in campaign["runs"] for item in run["grades"]} for campaign in (old, new))
@@ -185,7 +185,7 @@ def _judge(old_name, old, new_name, new, common):
 
 
 def tokens(campaign, scenario):
-    # A campaign that was only graded again did not run the agent.
+    # A campaign graded by an older version does not have them.
     counts = [run["tokens"] for run in campaign["runs"]
               if run["scenario"] == scenario and run["status"] != "unusable" and run["tokens"]]
     return f"{round(sum(counts) / len(counts)):,}" if counts else "?"
@@ -197,7 +197,7 @@ def other_changes(old, new, scenarios):
     for key, label in (("main_model", "the model of the main agent"), ("judge_model", "the model of the judge"),
                        ("judge_count", "the number of judges"), 
                        ("harness_workbench", "Harness Workbench")):
-        if old[key] != new[key]:
+        if old.get(key) != new.get(key):
             changes.append(f"{label}: {old[key]} → {new[key]}")
     before, after = (f"{versions['tool']} {versions['tool_version']}" for versions in (old, new))
     if before != after:
@@ -211,7 +211,7 @@ def other_changes(old, new, scenarios):
         if new["agent_models"].get(name, model) != model:
             changes.append(f"the model of {name}: {model} → {new['agent_models'][name]}")
     changes += [label for key, label in (("judge", "the instructions of the judge"),
-                                         ("workspace", "the workspace")) if old[key] != new[key]]
+                                         ("workspace", "the workspace")) if old.get(key) != new.get(key)]
     changes += [f"the workspace of {name}" for name in scenarios
                 if old.get("workspaces", {}).get(name) != new.get("workspaces", {}).get(name)]
     changes += [f"the scenario {name}" for name in scenarios

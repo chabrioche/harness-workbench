@@ -12,7 +12,7 @@ Each step is one pull request or one trial, and starts when the previous one is 
 
 | Step | What we get | Agent tokens |
 | --- | --- | --- |
-| 1. The whole chain | `./hwb check`, `run` and `judge`: recorded runs, grades with evidence, verdict, report, cost and budget | 0 |
+| 1. The whole chain | `./hwb check`, `run` and `judge`: recorded runs, then grades with evidence, verdict, report, cost and budget | 0 |
 | 2. The two skills | An agent fills in the project and the scenarios for a new harness | One session to try them, not measured yet |
 | 3. First real run | Proof that the whole chain works, with one run | 9,304, plus 3,841 for the judge (done) |
 | 4. The comparison | A copy of the harness in each campaign, and `./hwb compare` | 0 |

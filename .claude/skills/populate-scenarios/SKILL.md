@@ -71,5 +71,5 @@ When an agent understood that it was being tested, correct the scenario or the p
 its runs say nothing about the harness.
 
 Fix a scenario or a rubric when the evidence shows that it is unclear, never to get a better verdict.
-After a change in a rubric only, `./hwb judge` grades the recorded runs again without running the
+After a change in a rubric only, `./hwb judge` grades the recorded runs without running the
 agent. It refuses when the request or the `answers` changed.

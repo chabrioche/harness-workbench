@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import (
     INPUTS, OUTPUTS, ROOT, UserError, __version__, card, compare, config, cost, diagnose, judge, leaks,
-    protect, report, runner, scenario, terminal,
+    protect, report, runner, sandbox, scenario, terminal,
 )
 from .shared import PERSONAL_FILES, remove_skills
 from .tools import TOOLS
@@ -40,29 +40,26 @@ def _parser():
     check = commands.add_parser("check", help="validate the settings, the scenarios, the harness and the setup")
     check.set_defaults(action=_check)
 
-    run = commands.add_parser("run", help="run the agent, grade the runs and write the report")
+    run = commands.add_parser("run", help="run the agent and record the runs, without grading them")
     run.add_argument("--baseline", action="store_true",
                      help="run without the harness, to see what the harness brings")
     run.add_argument("--without-skill", action="append", metavar="skill",
                      help="run with the harness, except this skill, to see what it brings. Can be repeated")
     run.set_defaults(action=_run)
 
-    page = commands.add_parser("card", help="run the scenarios, then write the card of the harness")
-    page.add_argument("--from", dest="source", nargs="?", const="", metavar="campaign",
-                      help="run nothing: use a finished campaign of outputs/ (default: the latest)")
-    page.set_defaults(action=_card, resume=None, baseline=False, without_skill=None)
+    run.add_argument("scenarios", nargs="*", help="names of scenarios (default: all)")
+    run.add_argument("--runs", type=int, help="runs per scenario")
+    run.add_argument("--target", type=int, help="success rate to prove, in %%")
+    run.add_argument("--model", help="model of the main agent, and of the subagents without their own")
 
-    for command in (run, page):
-        command.add_argument("scenarios", nargs="*", help="names of scenarios (default: all)")
-        command.add_argument("--runs", type=int, help="runs per scenario")
-        command.add_argument("--target", type=int, help="success rate to prove, in %%")
-        command.add_argument("--budget", type=int, help="limit for the whole campaign, in tokens")
-        command.add_argument("--model",
-                             help="model of the main agent, and of the subagents without their own")
-
-    judge = commands.add_parser("judge", help="grade recorded runs again, without running the agent")
-    judge.add_argument("results", nargs="?", help="folder in outputs/ (default: the latest)")
+    judge = commands.add_parser("judge", help="grade recorded runs and write the report, without running the agent")
+    judge.add_argument("results", nargs="?", help="folder in outputs/ (default: the latest one made by `run`)")
+    judge.add_argument("--judges", type=int, help="number of judges")
     judge.set_defaults(action=_judge)
+
+    page = commands.add_parser("card", help="write the card of the harness, from a graded campaign")
+    page.add_argument("results", nargs="?", help="folder in outputs/ (default: the latest graded one)")
+    page.set_defaults(action=_card)
 
     comparison = commands.add_parser("compare", help="show what changed between two campaigns")
     comparison.add_argument("before", nargs="?", help="folder in outputs/ (default: the one before the latest)")
@@ -79,13 +76,10 @@ def _parser():
     diagnosis.add_argument("--yes", action="store_true", help="accept the cost that is shown")
     diagnosis.set_defaults(action=_diagnose, accept_any_cost=False)
 
-    for command in (run, page):
-        command.add_argument("--judge-token-limit", type=int, help="tokens that the judges of a run cannot exceed")
     for command in (run, judge):
+        command.add_argument("--budget", type=int, help="limit for the whole campaign, in tokens")
         command.add_argument("--continue", dest="resume", nargs="?", const="", metavar="campaign",
                              help="go on with a campaign that was stopped (default: the latest)")
-    for command in (run, page, judge):
-        command.add_argument("--judges", type=int, help="number of judges")
         command.add_argument("--token-limit", type=int,
                              help="tokens that the judges of a run cannot exceed" if command is judge
                              else "tokens after which the agent is stopped")
@@ -100,7 +94,9 @@ def _parser():
 class Setup:
     """What every command needs, checked before any model is called."""
 
-    def __init__(self, names=(), baseline=False, without_skills=(), **options):
+    def __init__(self, names=(), baseline=False, without_skills=(), uses=("agent", "judge", "diagnosis"), **options):
+        """`uses` names the models that the command calls. The others can be missing on this computer."""
+        self.uses = uses
         self.tool = TOOLS[config.tool(INPUTS)]
         self.declared = self.tool.agents(INPUTS / "harness")
         self.settings = config.load(INPUTS, tuple(self.declared), **options)
@@ -117,27 +113,33 @@ class Setup:
         self.hidden = protect.hidden_paths(ROOT)
         place = runner.place(self.settings, self.settings.workspace)
         above = protect.personal_paths(place) if place else []
-        self.wrap = protect.wrapper([*self.hidden, *above])
-        protect.check(ROOT, self.hidden)
+        self.wrap = sandbox.Sandbox([*self.hidden, *above], self.settings.isolation == "machine")
+        protect.check(ROOT, self.wrap)
         # The models that each tool has to know: the agent, the judge and the diagnosis can use different ones.
-        models = {self.settings.tool: {self.settings.main_model, *self.settings.agent_models.values()}}
-        models.setdefault(self.settings.judge_tool, set()).add(self.settings.judge_model)
-        models.setdefault(self.settings.diagnosis_tool, set()).add(self.settings.diagnosis_model)
+        models, found = {}, []
+        for part, name, wanted in (
+                ("agent", self.settings.tool, {self.settings.main_model, *self.settings.agent_models.values()}),
+                ("judge", self.settings.judge_tool, {self.settings.judge_model}),
+                ("diagnosis", self.settings.diagnosis_tool, {self.settings.diagnosis_model})):
+            if part in uses:
+                models.setdefault(name, set()).update(wanted)
         self.versions = {name: TOOLS[name].version() for name in models}
-        self.version = self.versions[self.settings.tool]
-        with runner.project(INPUTS, self.tool, self.settings, self.hidden) as copy:
-            found = self.tool.check(
-                copy, models.pop(self.settings.tool), self.settings.agent_models, self.wrap, self.hidden)
-        for name in sorted({item.workspace for item in self.scenarios} - {""}):
-            with runner.project(INPUTS, self.tool, self.settings, self.hidden, name=name):
-                pass  # it can be prepared
+        if "agent" in uses:
+            self._check_projects(models.pop(self.settings.tool), found)
         for name, wanted in models.items():
             with tempfile.TemporaryDirectory() as empty:
                 TOOLS[name].check_account(Path(empty).resolve(), wanted, self.wrap, self.hidden)
         # Without the harness, its problems do not matter.
-        self.warnings = [] if baseline else [
+        self.warnings = [] if baseline or "agent" not in uses else [
             *leaks.warnings(self.tool.HARNESS_FILES, INPUTS / "harness"),
             *self.tool.warnings(INPUTS / "harness"), *found]
+
+    def _check_projects(self, models, found):
+        with runner.project(INPUTS, self.tool, self.settings, self.hidden) as copy:
+            found += self.tool.check(copy, models, self.settings.agent_models, self.wrap, self.hidden)
+        for name in sorted({item.workspace for item in self.scenarios} - {""}):
+            with runner.project(INPUTS, self.tool, self.settings, self.hidden, name=name):
+                pass  # it can be prepared
 
     def leave_out(self, names):
         """Prepares runs without some skills of the harness."""
@@ -167,11 +169,14 @@ class Setup:
 
     def show_models(self):
         terminal.title("Models")
-        print(f"  main agent: {self.settings.main_model}{self.with_tool(self.settings.tool)}")
-        for name, model in self.settings.agent_models.items():
+        if "agent" in self.uses:
+            print(f"  main agent: {self.settings.main_model}{self.with_tool(self.settings.tool)}")
+        for name, model in self.settings.agent_models.items() if "agent" in self.uses else ():
             asked = self.declared[name]
             replaced = f" instead of {asked}" if asked and asked not in ("inherit", model) else ""
             print(f"  {name}: {model}{replaced}")
+        if "judge" not in self.uses:
+            return
         judges = f"{self.settings.judge_count} × " if self.settings.judge_count > 1 else ""
         print(f"  judge: {judges}{self.settings.judge_model}{self.with_tool(self.settings.judge_tool)}")
         if self.settings.judge_count % 2 == 0:
@@ -180,7 +185,8 @@ class Setup:
 
     def with_tool(self, name):
         """Names a tool after its model, when there are several."""
-        return f", with {TOOLS[name].NAME}" if len(self.versions) > 1 else ""
+        return f", with {TOOLS[name].NAME}" if len(
+            {self.settings.tool, self.settings.judge_tool, self.settings.diagnosis_tool}) > 1 else ""
 
     def show_warnings(self):
         """The problems of the harness, before anything is spent."""
@@ -240,10 +246,9 @@ def _not_copied(harness):
 
 
 def _run(options):
-    folder, old = _stopped(options, "run", ("scenarios", "runs", "target", "model", "judges", "baseline", "without_skill"))
-    setup = Setup(options.scenarios, baseline=options.baseline, without_skills=options.without_skill or (),
-                  runs=options.runs, target=options.target, budget=options.budget, model=options.model, judges=options.judges, token_limit=options.token_limit,
-                  judge_token_limit=options.judge_token_limit)
+    folder, old = _stopped(options, "run", ("scenarios", "runs", "target", "model", "baseline", "without_skill"))
+    setup = Setup(options.scenarios, baseline=options.baseline, without_skills=options.without_skill or (), uses=("agent",),
+                  runs=options.runs, target=options.target, budget=options.budget, model=options.model, token_limit=options.token_limit)
     settings = setup.settings
     total = settings.runs * len(setup.scenarios)
 
@@ -267,11 +272,12 @@ def _run(options):
     print()
     data = _data(setup)
     data["options"] = {"scenarios": [item.name for item in setup.scenarios], "runs": settings.runs,
-                       "target": settings.target, "model": options.model, "judges": settings.judge_count,
+                       "target": settings.target, "model": options.model,
                        "baseline": settings.baseline, "without_skill": list(settings.without_skills)}
     if old:
         data = _same(old, data)
     before = {}
+    at_start = {path for tool in TOOLS.values() for path in tool.startup_files()}
 
     def known(campaigns):
         return {item.name: cost.of_runs(campaigns, item.name, item.request, data["versions"])
@@ -292,6 +298,10 @@ def _run(options):
         if changed := protect.changed(before, protect.protected(ROOT)):
             run["status"], run["reason"] = "unusable", "A protected file changed."
             raise _Stop(f"Protected files changed: {', '.join(changed)}")
+        if left := sorted(str(path) for tool in TOOLS.values() for path in tool.startup_files() - at_start):
+            run["status"], run["reason"] = "unusable", "A file was added to the personal settings of the user."
+            raise _Stop(f"Something added {', '.join(left)}, which the tool loads each time you start it. If it was not you, "
+                        "it was this run: read it, then remove it.")
 
     jobs = {item.name: list(range(1, settings.runs + 1)) for item in setup.scenarios}
     return _spend(options, settings, data, jobs, known, begin, one, folder)
@@ -307,16 +317,16 @@ def _stopped(options, command, fixed):
     if given := [name for name in fixed if getattr(options, name)]:
         names = ", ".join(name if name in ("scenarios", "results") else f"--{name.replace('_', '-')}" for name in given)
         raise UserError(f"A campaign continues with its own options. Remove: {names}.")
-    if not options.resume and not _recorded():
+    if not options.resume and not _made_by(command):
         raise UserError("There is no campaign to continue.")
-    folder = _campaign(options.resume) if options.resume else _recorded()[-1]
+    folder = _campaign(options.resume) if options.resume else _made_by(command)[-1]
     old = report.read(folder)
-    made_by = "judge" if "graded_again_from" in old else "run"
+    made_by = "judge" if "runs_from" in old else "run"
     if made_by != command:
         raise UserError(f"{folder.name} was made by `{made_by}`: use ./hwb {made_by} --continue.")
     if not old["stopped"]:
         raise UserError(f"{folder.name} is finished: there is nothing to continue.")
-    if "options" not in old:
+    if "options" not in old or command == "run" and report.is_graded(old):
         raise UserError(f"{folder.name} was made by an older version, and cannot be continued.")
     for name, value in old["options"].items():
         setattr(options, name, value)
@@ -368,7 +378,7 @@ def _spend(options, settings, data, jobs, known, begin, one, folder=None):
     begin(folder)
     for path in (folder / "runs").glob("*"):
         # What is left of a run that was interrupted.
-        if "graded_again_from" not in data and f"runs/{path.name}" not in {run["folder"] for run in data["runs"]}:
+        if "runs_from" not in data and f"runs/{path.name}" not in {run["folder"] for run in data["runs"]}:
             shutil.rmtree(path)
     try:
         if first and rest:
@@ -382,7 +392,7 @@ def _spend(options, settings, data, jobs, known, begin, one, folder=None):
             _show_limit(settings, data, sum(counts.values()))
             if _spent(data) + _most(costs, counts) > (settings.budget or math.inf):
                 raise _Stop(f"The other runs can exceed the budget of {settings.budget:,} tokens.")
-            _agree_again(options, "judge" if "graded_again_from" in data else "run")
+            _agree_again(options, "judge" if "runs_from" in data else "run")
             _do(settings, data, folder, rest, costs, one)
         else:
             _do(settings, data, folder, jobs, costs, one)
@@ -397,7 +407,7 @@ def _spend(options, settings, data, jobs, known, begin, one, folder=None):
 def _do(settings, data, folder, jobs, costs, one, measuring=False):
     """Does the jobs within the budget, and shows them."""
     unusable = 0
-    with terminal.Progress(list(jobs)) as progress:
+    with terminal.Progress(list(jobs), "judge_tokens" if "runs_from" in data else "tokens") as progress:
         for name, todo in jobs.items():
             earlier = [run for run in data["runs"] if run["scenario"] == name]
             progress.scenario(name, len(earlier) + len(todo), earlier)
@@ -406,7 +416,11 @@ def _do(settings, data, folder, jobs, costs, one, measuring=False):
                     left = (settings.budget or math.inf) - _spent(data)
                     if left <= (costs[name].high if costs[name] else 0):
                         raise _Stop("The next run could exceed the budget.")
-                    one(folder, name, job, left, progress)
+                    try:
+                        one(folder, name, job, left, progress)
+                    except _Stop:
+                        progress.run_done(data["runs"][-1])  # the run that made it stop is shown too
+                        raise
                     run = data["runs"][-1]
                     progress.run_done(run)
                     unusable = unusable + 1 if run["status"] == "unusable" else 0
@@ -417,21 +431,19 @@ def _do(settings, data, folder, jobs, costs, one, measuring=False):
                 if done and measuring:
                     progress.measured()
                 elif done:
-                    progress.scenario_done(report.summarize(done, data["target"]))
+                    progress.scenario_done(report.summarize(done, data["target"]) if report.is_graded(data) else None)
 
 
 def _show_limit(settings, data, runs):
-    limits = {"agent": settings.token_limit, "judge": settings.judge_token_limit}
-    if "graded_again_from" in data:
-        del limits["agent"]
-    most = min(sum(limits.values()) * runs, settings.budget or math.inf)
-    parts = " and ".join(f"{limit:,} for the {part}" for part, limit in limits.items())
-    print(f"  At most about {most:,} tokens: each run is stopped at about {parts}.")
+    limit, what = (settings.judge_token_limit, "each grading") if "runs_from" in data else (
+        settings.token_limit, "each run")
+    print(f"  At most about {min(limit * runs, settings.budget or math.inf):,} tokens: {what} is stopped at about {limit:,}.")
     print()
 
 
 def _spent(data):
-    return sum(run["tokens"] + run["judge_tokens"] for run in data["runs"])
+    """What this campaign cost. The runs that it grades were paid for by another one."""
+    return sum(run["judge_tokens" if "runs_from" in data else "tokens"] for run in data["runs"])
 
 
 def _most(costs, counts):
@@ -443,25 +455,23 @@ class _Stop(Exception):
 
 
 def _one_run(setup, item, number, folder, left, progress):
-    """`left` is what the budget leaves. The agent and the judge also have their own limit."""
+    """`left` is what the budget leaves. The agent also has its own limit."""
     name = f"runs/{item.name}-{number:02}"
     progress.step("the agent works")
     run = runner.run_once(INPUTS, item, setup.settings, folder / name, setup.wrap, setup.hidden,
                           min(setup.settings.token_limit, left))
-    if not run["status"]:
-        progress.step("the judge grades")
-        run.update(runner.grade(item, setup.settings, folder / name, setup.wrap, setup.hidden,
-                                min(setup.settings.judge_token_limit, left - run["tokens"]), setup.tool.NAME))
     return {"number": number, "folder": name, **run}
 
 
 def _judge(options):
     folder, stopped = _stopped(options, "judge", ("results", "judges"))
-    if not (recorded := _recorded()):
-        raise UserError("There is no recorded run to grade.")
-    source = _campaign(options.results) if options.results else recorded[-1]
+    if not options.results and not _made_by("run"):
+        raise UserError("There is no recorded run to grade. Start with ./hwb run.")
+    source = _campaign(options.results) if options.results else _made_by("run")[-1]
     old = report.read(source)
-    setup = Setup(judges=options.judges, judge_token_limit=options.token_limit)
+    if old["stopped"]:
+        print(terminal.paint(f"{source.name} was stopped before the end: only its {len(old['runs'])} runs are graded.\n", terminal.YELLOW))
+    setup = Setup(uses=("judge",), judges=options.judges, judge_token_limit=options.token_limit, budget=options.budget)
     settings = setup.settings
     # The runs are graded with the rubric of today: this is how a rubric is improved.
     left_out = None if old["versions"].get("baseline") else old["versions"].get("without_skills", [])
@@ -478,7 +488,10 @@ def _judge(options):
     terminal.title(f"{terminal.plural(len(usable), 'recorded run')} from {source.name}, "
                    f"{terminal.plural(settings.judge_count, 'judge')}")
     print()
-    data = {**_data(setup), "graded_again_from": source.name, "target": old["target"]}
+    setup.show_models()
+    print()
+    # Grading a graded campaign is grading its runs, which come from an earlier one.
+    data = {**_data(setup), "runs_from": old.get("runs_from", source.name), "target": old["target"]}
     for name in ("main_model", "agent_models", "tool", "tool_version", "harness", "workspace"):
         data["versions"][name] = old["versions"][name]
     data["versions"]["workspaces"] = old["versions"].get("workspaces", {})
@@ -498,12 +511,12 @@ def _judge(options):
             if (source / name).is_dir():
                 shutil.copytree(source / name, folder / name)
         # There is nothing to grade in these runs, but the report still shows them.
-        data["runs"] += [{**run, "tokens": 0, "cache_reads": 0, "judge_tokens": 0}
+        data["runs"] += [{**run, "judge_tokens": 0}
                          for run in old["runs"] if run["status"] == "unusable"]
 
     def one(folder, name, run, left, progress):
-        # The agent already ran: only the judge costs something here.
-        run = {**run, "tokens": 0, "cache_reads": 0, "judge_tokens": 0}
+        # The tokens of the agent stay, to compare campaigns: only the judge costs something here.
+        run = {**run, "judge_tokens": 0}
         progress.step("the judge grades")
         run.update(runner.grade(known[name], settings, folder / run["folder"], setup.wrap, setup.hidden,
                                 min(settings.judge_token_limit, left),
@@ -525,19 +538,19 @@ def _compare(options):
         if options.after:
             raise UserError(f"With {option.split()[0]}, name one campaign only: the one with the harness.")
         if not recorded:
-            raise UserError("There is no campaign with the harness to compare.")
-        after = _campaign(options.before) if options.before else recorded[-1]
+            raise UserError("There is no graded campaign with the harness to compare.")
+        after = _graded(options.before) if options.before else recorded[-1]
         found = compare.find_baseline(_partial(), report.read(after), skills)
         if not found:
             raise UserError(f"No finished run without {' and '.join(skills) or 'the harness'} matches {after.name}: same "
                             f"scenarios, project, {'harness, ' if skills else ''}models and judge. "
-                            f"Start with ./hwb run {option}.")
+                            f"Start with ./hwb run {option}, then ./hwb judge.")
         before = found[0]
     else:
         if len(recorded) < 2 and not options.after:
-            raise UserError("It takes two recorded campaigns to compare them.")
-        before = _campaign(options.before) if options.before else recorded[-2]
-        after = _campaign(options.after) if options.after else recorded[-1]
+            raise UserError("It takes two graded campaigns to compare them.")
+        before = _graded(options.before) if options.before else recorded[-2]
+        after = _graded(options.after) if options.after else recorded[-1]
     if before == after:
         raise UserError(f"Choose two different campaigns: {before.name} is the latest.")
     text, worse = compare.write_markdown(before, report.read(before), after, report.read(after))
@@ -547,30 +560,17 @@ def _compare(options):
 
 def _card(options):
     told = card.author(INPUTS / "card.toml")
-    code = 0
-    if options.source is None:
-        code = _run(options)
-        folder = _with_harness()[-1]
-        print()
-    else:
-        given = [name for name in ("scenarios", "runs", "target", "budget", "model", "judges", "token_limit",
-                                 "judge_token_limit")
-                 if getattr(options, name)]
-        if given:
-            names = ", ".join(name if name == "scenarios" else f"--{name.replace('_', '-')}" for name in given)
-            raise UserError(f"--from runs nothing. Remove: {names}.")
-        if not _with_harness():
-            raise UserError("There is no campaign to make a card from.")
-        folder = _campaign(options.source) if options.source else _with_harness()[-1]
+    if not options.results and not _with_harness():
+        raise UserError("There is no graded campaign to make a card from. Use ./hwb run, then ./hwb judge.")
+    folder = _graded(options.results) if options.results else _with_harness()[-1]
     data = report.read(folder)
     if data["versions"].get("baseline"):
         raise UserError(f"{folder.name} ran without the harness: it has no card.")
     if data["versions"].get("without_skills"):
         raise UserError(f"{folder.name} ran without a part of the harness: it has no card.")
     if data["stopped"]:
-        command = "judge" if "graded_again_from" in data else "run"
         raise UserError(f"No card was written, because {folder.name} is not finished. Finish it with "
-                        f"./hwb {command} --continue {folder.name}, then use ./hwb card --from {folder.name}.")
+                        f"./hwb judge --continue {folder.name}, then use ./hwb card {folder.name}.")
     if not (folder / "harness").is_dir():
         raise UserError(f"{folder.name} has no copy of its harness.")
     path = folder / "harness-card.md"
@@ -580,15 +580,15 @@ def _card(options):
     if missing := card.missing(told):
         print(terminal.paint(f"  To fill in, in inputs/card.toml: {', '.join(missing)}", terminal.YELLOW))
     if not baseline:
-        print("  To also show the results without the harness: ./hwb run --baseline, then ./hwb card --from")
+        print(f"  To also show the results without the harness: ./hwb run --baseline, ./hwb judge, then ./hwb card {folder.name}")
     print("  Check that inputs/card.toml describes this harness before you share the card.")
-    return code
+    return 0
 
 
 def _diagnose(options):
-    if not (recorded := _with_harness()):
-        raise UserError("There is no campaign to diagnose.")
-    folder = _campaign(options.results) if options.results else recorded[-1]
+    if not (recorded := _with_harness()) and not options.results:
+        raise UserError("There is no graded campaign to diagnose. Use ./hwb run, then ./hwb judge.")
+    folder = _graded(options.results) if options.results else recorded[-1]
     data = report.read(folder)
     findings = [{**item, "request": data["prompts"][item["scenario"]]} for item in report.findings(data["runs"])]
     if not findings:
@@ -598,7 +598,7 @@ def _diagnose(options):
     harness = diagnose.instructions(folder / "harness")
     if not harness and not (folder / "harness").is_dir():
         raise UserError(f"{folder.name} has no copy of the instructions of its harness.")
-    setup = Setup(judge_token_limit=options.token_limit)
+    setup = Setup(uses=("diagnosis",), judge_token_limit=options.token_limit)
     settings, model = setup.settings, setup.settings.diagnosis_model
     told = settings.diagnosis_file.read_text(encoding="utf-8") + diagnose.FORMAT
     tested = {name: data["versions"][name] for name in ("tool", "main_model", "agent_models")}
@@ -630,23 +630,39 @@ def _recorded():
     return sorted(path.parent for path in OUTPUTS.glob("*/results.json"))
 
 
+def _made_by(command):
+    """The campaigns that `run` recorded, or those that `judge` graded."""
+    return [folder for folder, data in _readable() if ("runs_from" in data) == (command == "judge")]
+
+
 def _with_harness():
-    """The campaigns that tested the whole harness. The others are only taken when they are named, or for a comparison."""
+    """The graded campaigns that tested the whole harness. The others are only taken when they are named, or for a comparison."""
     partial = [folder for folder, _ in _partial()]
-    return [folder for folder in _recorded() if folder not in partial]
+    return [folder for folder, data in _readable() if report.is_graded(data) and folder not in partial]
 
 
 def _partial():
-    """The campaigns without the harness or without a skill, with their content. A file that cannot be read is left out."""
+    """The graded campaigns without the harness or without a skill, with their content."""
+    return [(folder, data) for folder, data in _readable()
+            if report.is_graded(data) and (data["versions"].get("baseline") or data["versions"].get("without_skills"))]
+
+
+def _readable():
+    """Every campaign, with its content. A file that cannot be read is left out."""
     found = []
     for folder in _recorded():
         try:
-            data = report.read(folder)
+            found.append((folder, report.read(folder)))
         except (OSError, ValueError, KeyError):
             continue
-        if data["versions"].get("baseline") or data["versions"].get("without_skills"):
-            found.append((folder, data))
     return found
+
+
+def _graded(name):
+    folder = _campaign(name)
+    if not report.is_graded(report.read(folder)):
+        raise UserError(f"{folder.name} is not graded yet. Use ./hwb judge {folder.name}, then the folder that it writes.")
+    return folder
 
 
 def _campaign(name):
@@ -711,17 +727,12 @@ def _data(setup):
         "versions": {
             "harness_workbench": __version__,
             "tool": setup.tool.NAME,
-            "tool_version": setup.version,
-            "judge_tool": TOOLS[settings.judge_tool].NAME,
-            "judge_tool_version": setup.versions[settings.judge_tool],
+            "tool_version": setup.versions.get(settings.tool, ""),
             "main_model": settings.main_model,
             "agent_models": settings.agent_models,
             "baseline": settings.baseline,
             "without_skills": list(settings.without_skills),
-            "judge_model": settings.judge_model,
-            "judge_count": settings.judge_count,
-            # The script adds its own instructions to those of the file.
-            "judge": hashlib.sha256((_fingerprint(settings.judge_file) + judge.FORMAT).encode()).hexdigest(),
+            **(_judge_versions(setup) if "judge" in setup.uses else {}),
             "harness": "" if settings.baseline else _fingerprint(INPUTS / "harness"),
             "workspace": _workspace(settings, settings.workspace),
             # The other projects, for the scenarios that name one.
@@ -733,6 +744,18 @@ def _data(setup):
         "stopped": "",
         "scenarios": {},
         "runs": [],
+    }
+
+
+def _judge_versions(setup):
+    settings = setup.settings
+    return {
+        "judge_tool": TOOLS[settings.judge_tool].NAME,
+        "judge_tool_version": setup.versions[settings.judge_tool],
+        "judge_model": settings.judge_model,
+        "judge_count": settings.judge_count,
+        # The script adds its own instructions to those of the file.
+        "judge": hashlib.sha256((_fingerprint(settings.judge_file) + judge.FORMAT).encode()).hexdigest(),
     }
 
 
@@ -748,6 +771,10 @@ def _finish(folder, data, target):
     # The first runs of all the scenarios may come before the others.
     names = list(dict.fromkeys(run["scenario"] for run in data["runs"]))
     data["runs"].sort(key=lambda run: (names.index(run["scenario"]), run["number"]))
+    if not report.is_graded(data):
+        report.write(folder, data)
+        terminal.recorded(data, folder.relative_to(ROOT))
+        return 1 if data["stopped"] or any(run["status"] == "unusable" for run in data["runs"]) else 0
     data["scenarios"] = {
         name: report.summarize([run for run in data["runs"] if run["scenario"] == name], target)
         for name in names}

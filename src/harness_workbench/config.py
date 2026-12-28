@@ -11,7 +11,7 @@ from .tools import TOOLS
 
 DEFAULT_MODEL = "claude-sonnet-5-6"
 KNOWN = {
-    "": {"tool", "runs", "target", "time_limit", "token_limit", "budget", "workspace", "projects_folder", "models", "judge", "diagnosis"},
+    "": {"tool", "runs", "target", "time_limit", "token_limit", "budget", "workspace", "projects_folder", "isolation", "models", "judge", "diagnosis"},
     "models": {"default", "main", "agents"},
     "judge": {"tool", "file", "model", "count", "token_limit"},
     "diagnosis": {"tool", "file", "model"},
@@ -40,6 +40,7 @@ class Settings:
     baseline: bool = False  # the agent works without the harness
     workspace: str = ""  # the project of workspaces/ for the scenarios that do not name one
     projects_folder: str | None = None  # where the folder of each project goes, or None for a temporary one
+    isolation: str = "machine"  # what the agent cannot reach: "machine", or only the "clone"
     without_skills: tuple[str, ...] = ()  # the agent works with the harness, except these skills
 
 
@@ -103,6 +104,9 @@ def load(inputs, agents, runs=None, target=None, budget=None, model=None, judges
     if folder is not None and not (isinstance(folder, str) and folder.startswith(("/", "~/")) and ".." not in Path(folder).parts
                                    and len(Path(folder).parts) > 1):
         raise UserError(f"`projects_folder` must be a full path, such as \"~/Projects\", not {folder!r}.")
+    isolation = data.get("isolation", "machine")
+    if isolation not in ("machine", "clone"):
+        raise UserError(f'`isolation` must be "machine" or "clone", not {isolation!r}.')
     return Settings(
         tool=name_of_tool,
         runs=_number("runs", data.get("runs", 4) if runs is None else runs, 1, 1000),
@@ -112,6 +116,7 @@ def load(inputs, agents, runs=None, target=None, budget=None, model=None, judges
                             else token_limit, 1, 10**12),
         workspace=workspace,
         projects_folder=folder,
+        isolation=isolation,
         budget=None if budget is None else _number("budget", budget, 1, 10**12),
         main_model=chosen("models.main", model or models.get("main", default)),
         default_model=default,

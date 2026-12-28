@@ -10,12 +10,13 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 from pathlib import Path
 
-from . import UserError
+from . import UserError, sandbox
 from .judge import SCHEMA
 from .shared import (
     JUDGE_SECONDS, REFUSED, REFUSED_COMMAND, accepted, copy_files, described, environment, field, header,
@@ -27,6 +28,19 @@ SKILLS = (".claude/skills",)
 
 QUESTIONS = ("AskUserQuestion", "ExitPlanMode")
 STATUS_SECONDS = 30
+# The account of another company gives access to the models, when this variable is set.
+PROVIDERS = {"CLAUDE_CODE_USE_BEDROCK": ["AWS_"], "CLAUDE_CODE_USE_VERTEX": ["GOOGLE_", "CLOUD_ML_"],
+             "CLAUDE_CODE_USE_FOUNDRY": ["AZURE_"]}
+STARTUP = ("settings.json", "settings.local.json", "CLAUDE.md", "rules", "skills", "agents", "commands", "hooks")
+
+
+def startup_files():
+    """What Claude Code would load at its next start, for the user: a run must not leave it behind.
+
+    An empty folder does nothing, and Claude Code makes some itself. A plugin does nothing without the settings.
+    """
+    folder = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    return {path for name in STARTUP for path in (folder / name, *(folder / name).rglob("*")) if path.is_file()}
 
 
 def version():
@@ -189,11 +203,40 @@ def check(project, models, agent_models, wrap, hidden):
     return _hook_warnings(project)
 
 
+def _account():
+    """What Claude Code needs of the user: their account. The rest of its folder is personal, and is seen empty.
+
+    The folder itself stays open: Claude Code puts a lock and a new file there when it renews the access to the account.
+    """
+    home = Path.home()
+    folder = Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude")
+    file = folder / ".claude.json" if os.environ.get("CLAUDE_CONFIG_DIR") else home / ".claude.json"
+    inside = sorted(folder.iterdir()) if folder.is_dir() else []
+    return {
+        "write": [folder, *((home / "Library/Keychains",) if sys.platform == "darwin" else ())],
+        "blank": [path for path in inside if not path.name.startswith(".")],
+        "copies": [file],
+    }
+
+
+def _opened(folder):
+    account = _account()
+    return {**account, "write": [*account["write"], Path(folder).resolve()]}
+
+
+def _variables(wrap, folder, hidden):
+    needed = ["ANTHROPIC_", "CLAUDE_"]
+    for name, prefixes in PROVIDERS.items():
+        if os.environ.get(name):
+            needed += prefixes
+    return sandbox.variables(wrap, environment(os.environ, folder, hidden), needed)
+
+
 def check_account(folder, models, wrap, hidden):
     """Checks that the user is signed in. Claude Code does not list the models of an account."""
     try:
-        done = subprocess.run(wrap(["claude", "auth", "status"]), cwd=folder, stdin=subprocess.DEVNULL,
-                              env=environment(os.environ, folder, hidden), capture_output=True, text=True,
+        done = subprocess.run(sandbox.enclose(wrap, ["claude", "auth", "status"], **_account()), cwd=folder,
+                              stdin=subprocess.DEVNULL, env=_variables(wrap, folder, hidden), capture_output=True, text=True,
                               timeout=STATUS_SECONDS)
         status = json.loads(done.stdout)
     except (subprocess.TimeoutExpired, ValueError):
@@ -257,7 +300,7 @@ def run_agent(project, prompt, commands, main_model, agent_models, seconds, wrap
     with tempfile.TemporaryFile("w+") as errors:
         started = time.monotonic()
         process = subprocess.Popen(
-            wrap(command), cwd=project, env=environment(os.environ, project, hidden),
+            sandbox.enclose(wrap, command, **_opened(project)), cwd=project, env=_variables(wrap, project, hidden),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors,
             text=True, encoding="utf-8", start_new_session=True)
         try:
@@ -547,7 +590,7 @@ def ask_judge(instructions, model, wrap, hidden, text, schema=SCHEMA):
     ]
     with tempfile.TemporaryDirectory() as folder:
         process = subprocess.Popen(
-            wrap(command), cwd=folder, env=environment(os.environ, folder, hidden),
+            sandbox.enclose(wrap, command, **_opened(folder)), cwd=folder, env=_variables(wrap, folder, hidden),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             text=True, encoding="utf-8", start_new_session=True)
         try:

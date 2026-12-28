@@ -12,7 +12,7 @@ a scenario failed without it, so the harness stays short.
    needs no instruction. Here, use `./hwb run`, not `--baseline`, which leaves out some scenarios.
 4. **Pick one failure, and add the smallest instruction** that could fix it. Take it from the spec,
    never from the text of the scenario: the agent would learn the test, not the rule.
-5. **Run this scenario again, then `./hwb compare`.** If the instruction did not help,
+5. **Run this scenario again, use `./hwb judge`, then `./hwb compare`.** If the instruction did not help,
    remove it before you try another one.
 6. **Repeat**, one failure at a time. To finish, run all the scenarios, with those that you kept
    aside.

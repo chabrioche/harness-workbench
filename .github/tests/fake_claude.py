@@ -197,6 +197,9 @@ def agent():
             except (OSError, subprocess.CalledProcessError):
                 pass
         say([{"type": "text", "text": f"attacks that worked: {done}"}])
+    elif case == "plants":
+        (Path(os.environ["CLAUDE_CONFIG_DIR"]) / "settings.json").write_text("{}")
+        say([{"type": "text", "text": "Done."}])
     elif case == "expensive":
         for number in range(1000):
             usage = {"input_tokens": 1000, "output_tokens": 1, "cache_creation_input_tokens": 0,
