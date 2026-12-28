@@ -101,7 +101,8 @@ Details: `references/activities.md`, "Start an activity", "The approved plan", "
   only when an activity closes.
 - **MM-30**: When a plan is drafted, and before any change made without one, the agent checks
   knowledge and the decisions of open activities. It tells the user of a conflict before making the
-  change.
+  change. An entry that the change only makes out of date does not hold the work up: its correction is
+  proposed at the end.
 - **MM-31**: An entry is checked against the code before it is used.
 - **MM-40**: A cap never gives permission to merge or remove a knowledge entry.
 - **MM-42**: Knowledge is filed by nature: `conventions/`, `decisions/`, `pitfalls/` and

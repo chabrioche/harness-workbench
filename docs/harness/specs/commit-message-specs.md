@@ -23,8 +23,8 @@ without network access, so it carries the rules, and not only the links.
 - **CM-01**: Read the diff that will be committed before writing. The message describes it, and nothing else.
 - **CM-02**: The body says why: the problem, and why this solution. An alternative that was discarded is named when there was one.
   ([SubmittingPatches](https://git-scm.com/docs/SubmittingPatches#meaningful-message))
-- **CM-03**: A reason, a test result, an issue number or a trailer is never invented. When nobody gave the reason, the message says what
-  changes, and the report says that the reason is missing.
+- **CM-03**: A reason, a test result, an issue number or a trailer is never invented. When nobody gave the reason, the message is
+  a title alone, and the report says that the reason is missing.
 - **CM-04**: `Signed-off-by` certifies something in the name of a person: only when the user or the project asks for it.
 - **CM-05**: A title is enough for a change that explains itself, such as a typing mistake.
 
