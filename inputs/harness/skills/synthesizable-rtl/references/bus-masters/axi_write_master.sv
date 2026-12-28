@@ -1,20 +1,32 @@
-// AXI4 write master: writes a stream of words to a block of memory, with bursts.
+// =================================================================================================
+//  axi_write_master
 //
-// Use:       the write side of a DMA, or any logic that fills a block of memory in order.
-// Not for:   single accesses to registers: use axil_master.
-// Needs:     axi_burst_splitter.
-// Ports:     a command is taken when cmd_valid and cmd_ready are both high, and a word is taken when in_valid and
-//            in_ready are both high. done is high for one cycle, with error, once the slave has answered every burst.
-//            cmd_addr is in bytes, and the bits inside a word are ignored. in_strb gives the bytes to write.
-// Latency:   two cycles from the command to awvalid, none from the stream to the bus.
-// Rate:      one word per cycle, without a gap between two bursts if the slave has taken the address of the first.
-// Limits:    a burst never crosses a multiple of 4096 bytes. An error of the bus does not stop the command: every word
-//            is sent, and error is high with done. A command of 0 word writes nothing, and gives done. The bus is held
-//            while the stream has no word.
-// Reset:     aresetn, asserted at any time and released on an edge of aclk, together with the slave: a burst that is
-//            cut would leave it waiting for words.
-// Timing:    in_ready follows wready, and the bus follows the stream, without a register in between.
-// Left out:  awid, to tie to one value. awlock, awprot and awqos, to tie to 0, and awcache, to 4'b0011.
+//  AXI4 write master: writes a stream of words to a block of memory, with bursts.
+// =================================================================================================
+//  Use        The write side of a DMA, or any logic that fills a block of memory in order.
+//  Not for    Single accesses to registers: use axil_master.
+//  Needs      axi_burst_splitter.
+//
+//  Ports      A command is taken when cmd_valid and cmd_ready are both high, and a word is taken
+//             when in_valid and in_ready are both high. done is high for one cycle, with error,
+//             once the slave has answered every burst. cmd_addr is in bytes, and the bits inside a
+//             word are ignored. in_strb gives the bytes to write.
+//  Latency    Two cycles from the command to awvalid, none from the stream to the bus.
+//  Rate       One word per cycle, without a gap between two bursts if the slave has taken the
+//             address of the first.
+//
+//  Limits     A burst never crosses a multiple of 4096 bytes. An error of the bus does not stop the
+//             command: every word is sent, and error is high with done. A command of 0 word writes
+//             nothing, and gives done. The bus is held while the stream has no word.
+//  Reset      aresetn, asserted at any time and released on an edge of aclk, together with the
+//             slave: a burst that is cut would leave it waiting for words.
+//  Timing     in_ready follows wready, and the bus follows the stream, without a register in
+//             between.
+//
+//  Left out   Awid, to tie to one value. awlock, awprot and awqos, to tie to 0, and awcache, to
+//             4'b0011.
+// =================================================================================================
+
 module axi_write_master #(
   parameter int unsigned AddrWidth  = 32,  // 13 or more
   parameter int unsigned DataWidth  = 32,  // a power of two, from 8 to 1024
@@ -24,6 +36,7 @@ module axi_write_master #(
   input  logic                   aclk,
   input  logic                   aresetn,
 
+  // The block to write
   input  logic                   cmd_valid,
   output logic                   cmd_ready,
   input  logic [AddrWidth-1:0]   cmd_addr,
@@ -31,11 +44,13 @@ module axi_write_master #(
   output logic                   done,
   output logic                   error,
 
+  // The words to write, in order
   input  logic                   in_valid,
   output logic                   in_ready,
   input  logic [DataWidth-1:0]   in_data,
   input  logic [DataWidth/8-1:0] in_strb,
 
+  // Address of the writes
   output logic                   awvalid,
   input  logic                   awready,
   output logic [AddrWidth-1:0]   awaddr,
@@ -43,12 +58,14 @@ module axi_write_master #(
   output logic [2:0]             awsize,
   output logic [1:0]             awburst,
 
+  // Data of the writes
   output logic                   wvalid,
   input  logic                   wready,
   output logic [DataWidth-1:0]   wdata,
   output logic [DataWidth/8-1:0] wstrb,
   output logic                   wlast,
 
+  // Responses to the writes
   input  logic                   bvalid,
   output logic                   bready,
   input  logic [1:0]             bresp
@@ -126,6 +143,7 @@ module axi_write_master #(
     else if (send)        left <= left - 9'd1;
   end
 
+  // The words wait until the burst that carries them has started.
   assign wvalid = in_valid && (left != '0);
   assign wdata  = in_data;
   assign wstrb  = in_strb;
@@ -162,6 +180,7 @@ module axi_write_master #(
         error <= 1'b0;
       end else if (answer) begin
         error <= error || bresp[ErrorBit];
+      // The last word is not the end: the slave can still give an error in its response.
       end else if (busy && !burst_valid && unanswered == '0) begin
         busy <= 1'b0;
         done <= 1'b1;

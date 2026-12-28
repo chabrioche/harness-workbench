@@ -1,26 +1,38 @@
-// Gathers the events of several sources into one interrupt line, with registers to see, enable and clear them.
+// =================================================================================================
+//  irq_controller
 //
-// Use:       a block or a small system with several events and one interrupt line. Behind apb_slave, axil_slave or
-//            ahbl_slave.
-// Not for:   a processor that already has a controller with a line per source.
-// Needs:     irq_controller_pkg, that has the addresses of the registers.
-// Ports:     source is on clk, and each bit is high for one cycle or more. For the register port, the access takes
-//            place in the cycle where reg_req and reg_ready are both high.
-// Latency:   two cycles from source to irq.
-// Rate:      one access per cycle. reg_ready is always high.
-// Limits:    an event that comes in the cycle where software clears it is not lost. A source that stays high cannot be
-//            cleared: remove its cause first. Two events of one source before the clear count as one. An unknown
-//            address gives an error and changes nothing. A write to active is ignored, without an error.
-// Reset:     rst_n, asserted at any time and released on an edge of clk. Nothing is pending nor enabled.
-// Timing:    irq comes from a register, so it has no glitch. From another clock, cross each source with cdc_pulse, or
-//            with cdc_sync_bit if it is a level.
-// Left out:  priorities, and the number of the first event: software reads active.
+//  Gathers the events of several sources into one interrupt line, with registers to see, enable and
+//  clear them.
+// =================================================================================================
+//  Use        A block or a small system with several events and one interrupt line. Behind
+//             apb_slave, axil_slave or ahbl_slave.
+//  Not for    A processor that already has a controller with a line per source.
+//  Needs      irq_controller_pkg, that has the addresses of the registers.
+//
+//  Ports      source is on clk, and each bit is high for one cycle or more. For the register port,
+//             the access takes place in the cycle where reg_req and reg_ready are both high.
+//  Latency    Two cycles from source to irq.
+//  Rate       One access per cycle. reg_ready is always high.
+//
+//  Limits     An event that comes in the cycle where software clears it is not lost. A source that
+//             stays high cannot be cleared: remove its cause first. Two events of one source before
+//             the clear count as one. An unknown address gives an error and changes nothing. A
+//             write to active is ignored, without an error.
+//  Reset      rst_n, asserted at any time and released on an edge of clk. Nothing is pending nor
+//             enabled.
+//  Timing     irq comes from a register, so it has no glitch. From another clock, cross each source
+//             with cdc_pulse, or with cdc_sync_bit if it is a level.
+//
+//  Left out   Priorities, and the number of the first event: software reads active.
+// =================================================================================================
+
 module irq_controller #(
   parameter int unsigned Sources = 8  // from 1 to 32
 ) (
   input  logic                                      clk,
   input  logic                                      rst_n,
 
+  // Register port: an access takes place in the cycle where reg_req and reg_ready are both high
   input  logic                                      reg_req,
   input  logic                                      reg_write,
   input  logic [11:0]                               reg_addr,
@@ -30,6 +42,7 @@ module irq_controller #(
   output logic [irq_controller_pkg::RegWidth-1:0]   reg_rdata,
   output logic                                      reg_error,
 
+  // The events, and the line that they raise
   input  logic [Sources-1:0]                        source,
   output logic                                      irq
 );
@@ -56,6 +69,7 @@ module irq_controller #(
   logic [Width-1:0] cleared;  // the events that it clears
   logic [Width-1:0] forced;   // the events that it sets
 
+  // The registers always answer in the same cycle.
   assign reg_ready = 1'b1;
 
   assign write = reg_req && reg_write;
@@ -89,6 +103,7 @@ module irq_controller #(
       irq     <= 1'b0;
     end else begin
       pending <= (pending & ~cleared) | Width'(source) | forced;  // source comes after cleared, so that it wins
+      // From a register: the line that goes to the processor has no glitch.
       irq     <= (active != '0);
     end
   end
@@ -97,6 +112,7 @@ module irq_controller #(
     if (!rst_n) begin
       enable <= '0;
     end else if (write && reg_addr == irq_controller_pkg::EnableAddr) begin
+      // The bytes that software does not write keep their value.
       enable <= (enable & ~wmask) | ones;
     end
   end

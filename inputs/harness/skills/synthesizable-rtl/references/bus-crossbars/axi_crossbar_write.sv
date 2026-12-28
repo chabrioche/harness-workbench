@@ -1,17 +1,26 @@
-// Write half of axi_crossbar: carries the addresses, the data and the responses of the writes.
+// =================================================================================================
+//  axi_crossbar_write
 //
-// Use:       inside axi_crossbar.
-// Not for:   use alone: nothing answers on the line number Slaves, where the addresses without a slave go.
-// Needs:     crossbar_grant, round_robin_arbiter.
-// Ports:     mst_ is the side of the masters, and slv_ the side of the slaves, with one line more than there are
-//            slaves. aw holds every field of an address, in the order of axi_crossbar. aw_addr repeats the address
-//            alone.
-// Latency:   one cycle to give the slave to the master, then none on each channel.
-// Rate:      one word per cycle inside a burst. One cycle is lost between two bursts of the same slave.
-// Limits:    a master and a slave have one burst at a time, from the address to the response.
-// Reset:     aresetn, asserted at any time and released on an edge of aclk, together with the masters and the slaves.
-// Timing:    each channel crosses from one side to the other without a register.
-// Left out:  none.
+//  Write half of axi_crossbar: carries the addresses, the data and the responses of the writes.
+// =================================================================================================
+//  Use        Inside axi_crossbar.
+//  Not for    Use alone: nothing answers on the line number Slaves, where the addresses without a
+//             slave go.
+//  Needs      crossbar_grant, round_robin_arbiter.
+//
+//  Ports      mst_ is the side of the masters, and slv_ the side of the slaves, with one line more
+//             than there are slaves. aw holds every field of an address, in the order of
+//             axi_crossbar. aw_addr repeats the address alone.
+//  Latency    One cycle to give the slave to the master, then none on each channel.
+//  Rate       One word per cycle inside a burst. One cycle is lost between two bursts of the same
+//             slave.
+//
+//  Limits     A master and a slave have one burst at a time, from the address to the response.
+//  Reset      aresetn, asserted at any time and released on an edge of aclk, together with the
+//             masters and the slaves.
+//  Timing     Each channel crosses from one side to the other without a register.
+// =================================================================================================
+
 module axi_crossbar_write #(
   parameter int unsigned                 Masters   = 2,
   parameter int unsigned                 Slaves    = 2,
@@ -25,32 +34,38 @@ module axi_crossbar_write #(
   input  logic                                aclk,
   input  logic                                aresetn,
 
+  // Address of the writes
   input  logic [Masters-1:0]                  mst_awvalid,
   output logic [Masters-1:0]                  mst_awready,
   input  logic [Masters-1:0][AddrWidth-1:0]   mst_aw_addr,
   input  logic [Masters-1:0][AwWidth-1:0]     mst_aw,
 
+  // Data of the writes
   input  logic [Masters-1:0]                  mst_wvalid,
   output logic [Masters-1:0]                  mst_wready,
   input  logic [Masters-1:0][DataWidth-1:0]   mst_wdata,
   input  logic [Masters-1:0][DataWidth/8-1:0] mst_wstrb,
   input  logic [Masters-1:0]                  mst_wlast,
 
+  // Responses to the writes
   output logic [Masters-1:0]                  mst_bvalid,
   input  logic [Masters-1:0]                  mst_bready,
   output logic [Masters-1:0][IdWidth-1:0]     mst_bid,
   output logic [Masters-1:0][1:0]             mst_bresp,
 
+  // Address of the writes
   output logic [Slaves:0]                     slv_awvalid,
   input  logic [Slaves:0]                     slv_awready,
   output logic [Slaves:0][AwWidth-1:0]        slv_aw,
 
+  // Data of the writes
   output logic [Slaves:0]                     slv_wvalid,
   input  logic [Slaves:0]                     slv_wready,
   output logic [Slaves:0][DataWidth-1:0]      slv_wdata,
   output logic [Slaves:0][DataWidth/8-1:0]    slv_wstrb,
   output logic [Slaves:0]                     slv_wlast,
 
+  // Responses to the writes
   input  logic [Slaves:0]                     slv_bvalid,
   output logic [Slaves:0]                     slv_bready,
   input  logic [Slaves:0][IdWidth-1:0]        slv_bid,
@@ -81,6 +96,7 @@ module axi_crossbar_write #(
   logic [Slaves:0] aw_done;  // the slave has taken the address
   logic [Slaves:0] w_done;   // the slave has taken the last word
 
+  // The response ends the burst: the slave is free for another master.
   assign finish = slv_bvalid & slv_bready;
 
   always_ff @(posedge aclk or negedge aresetn) begin

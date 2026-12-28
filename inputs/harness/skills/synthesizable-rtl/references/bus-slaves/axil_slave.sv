@@ -1,19 +1,30 @@
-// AXI4-Lite slave: turns the reads and the writes of the bus into accesses on one register port.
+// =================================================================================================
+//  axil_slave
 //
-// Use:       the registers of a block on an AXI4-Lite bus. Connect block_regs, an AXI4-Lite, AHB-Lite or APB master to
-//            make a bridge, or your own logic to the register port.
-// Not for:   AXI4 with bursts or identifiers: use axi_slave.
-// Needs:     none.
-// Ports:     reg_req stays high, with the rest stable, until reg_ready. The access takes place in that cycle, and only
-//            then: reg_rdata and reg_error are read in it. The addresses are in bytes, and the bits inside a word are
-//            ignored. The address and the data of a write come in any order.
-// Latency:   without wait, the response is valid two edges after the address.
-// Rate:      one write and one read every two cycles at best, on a port that they share.
-// Limits:    reg_error gives SLVERR, and OKAY otherwise. When a read and a write wait together, they take turns. As AXI
-//            allows, a read can pass a write whose response has not been given.
-// Reset:     aresetn, asserted at any time and released on an edge of aclk. Transfers under way are dropped.
-// Timing:    every output of the bus comes from a register. The register port goes through one choice after them.
-// Left out:  awprot and arprot. Check them here if the block has protected registers.
+//  AXI4-Lite slave: turns the reads and the writes of the bus into accesses on one register port.
+// =================================================================================================
+//  Use        The registers of a block on an AXI4-Lite bus. Connect block_regs, an AXI4-Lite,
+//             AHB-Lite or APB master to make a bridge, or your own logic to the register port.
+//  Not for    AXI4 with bursts or identifiers: use axi_slave.
+//
+//  Ports      reg_req stays high, with the rest stable, until reg_ready. The access takes place in
+//             that cycle, and only then: reg_rdata and reg_error are read in it. The addresses are
+//             in bytes, and the bits inside a word are ignored. The address and the data of a write
+//             come in any order.
+//  Latency    Without wait, the response is valid two edges after the address.
+//  Rate       One write and one read every two cycles at best, on a port that they share.
+//
+//  Limits     reg_error gives SLVERR, and OKAY otherwise. When a read and a write wait together,
+//             they take turns. As AXI allows, a read can pass a write whose response has not been
+//             given.
+//  Reset      aresetn, asserted at any time and released on an edge of aclk. Transfers under way
+//             are dropped.
+//  Timing     Every output of the bus comes from a register. The register port goes through one
+//             choice after them.
+//
+//  Left out   Awprot and arprot. Check them here if the block has protected registers.
+// =================================================================================================
+
 module axil_slave #(
   parameter int unsigned AddrWidth = 12,  // 4 or more
   parameter int unsigned DataWidth = 32   // 32 or 64
@@ -21,28 +32,34 @@ module axil_slave #(
   input  logic                   aclk,
   input  logic                   aresetn,
 
+  // Address of the writes
   input  logic                   awvalid,
   output logic                   awready,
   input  logic [AddrWidth-1:0]   awaddr,
 
+  // Data of the writes
   input  logic                   wvalid,
   output logic                   wready,
   input  logic [DataWidth-1:0]   wdata,
   input  logic [DataWidth/8-1:0] wstrb,
 
+  // Responses to the writes
   output logic                   bvalid,
   input  logic                   bready,
   output logic [1:0]             bresp,
 
+  // Address of the reads
   input  logic                   arvalid,
   output logic                   arready,
   input  logic [AddrWidth-1:0]   araddr,
 
+  // Data of the reads
   output logic                   rvalid,
   input  logic                   rready,
   output logic [DataWidth-1:0]   rdata,
   output logic [1:0]             rresp,
 
+  // Register port: an access takes place in the cycle where reg_req and reg_ready are both high
   output logic                   reg_req,
   output logic                   reg_write,
   output logic [AddrWidth-1:0]   reg_addr,

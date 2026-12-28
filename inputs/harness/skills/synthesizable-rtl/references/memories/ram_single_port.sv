@@ -1,17 +1,28 @@
-// Memory with one port, which writes or reads one word per cycle.
+// =================================================================================================
+//  ram_single_port
 //
-// Use:       a table, a buffer or a small program memory that one block uses alone.
-// Not for:   a write and a read in the same cycle: use ram_dual_port. A few words that are all read at once: use
-//            registers.
-// Needs:     none. If the project has its own memory cell, it goes here.
-// Ports:     enable starts an access, and write says which one. addr is the number of a word, not of a byte. wstrb has
-//            one bit per lane of LaneWidth bits, and only the lanes at 1 are written.
-// Latency:   one cycle from a read to rdata, which then keeps its value until the next read.
-// Rate:      one access per cycle.
-// Limits:    addr stays below Depth: above, a write can reach another word. A write does not change rdata.
-// Reset:     none: a memory that has one cannot become block RAM. The content is unknown until it is written.
-// Timing:    rdata comes from the register of the memory. Nothing else is in between.
-// Left out:  a content at the start, and any check or correction of errors.
+//  Memory with one port, which writes or reads one word per cycle.
+// =================================================================================================
+//  Use        A table, a buffer or a small program memory that one block uses alone.
+//  Not for    A write and a read in the same cycle: use ram_dual_port. A few words that are all
+//             read at once: use registers.
+//  Needs      None. If the project has its own memory cell, it goes here.
+//
+//  Ports      enable starts an access, and write says which one. addr is the number of a word, not
+//             of a byte. wstrb has one bit per lane of LaneWidth bits, and only the lanes at 1 are
+//             written.
+//  Latency    One cycle from a read to rdata, which then keeps its value until the next read.
+//  Rate       One access per cycle.
+//
+//  Limits     addr stays below Depth: above, a write can reach another word. A write does not
+//             change rdata.
+//  Reset      None: a memory that has one cannot become block RAM. The content is unknown until it
+//             is written.
+//  Timing     rdata comes from the register of the memory. Nothing else is in between.
+//
+//  Left out   A content at the start, and any check or correction of errors.
+// =================================================================================================
+
 module ram_single_port #(
   parameter int unsigned Width     = 32,    // a multiple of LaneWidth
   parameter int unsigned Depth     = 1024,  // in words, 2 or more
@@ -37,6 +48,7 @@ module ram_single_port #(
     $error("Depth must be 2 or more");
   end
 
+  // No reset, neither here nor on rdata: a memory that has one cannot become block RAM.
   logic [Width-1:0] mem [Depth];
 
   always_ff @(posedge clk) begin

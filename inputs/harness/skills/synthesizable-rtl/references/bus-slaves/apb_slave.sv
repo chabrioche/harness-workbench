@@ -1,22 +1,32 @@
-// APB slave (APB3 and APB4): turns the transfers of the bus into accesses on a register port.
+// =================================================================================================
+//  apb_slave
 //
-// Use:       the registers of a block on an APB bus. Connect block_regs, an AXI4-Lite, AHB-Lite or APB master to make a
-//            bridge, or your own logic to the register port.
-// Not for:   a memory that takes bursts: APB has none.
-// Needs:     none.
-// Ports:     reg_req stays high, with the rest stable, until reg_ready. The access takes place in that cycle, and only
-//            then: reg_rdata and reg_error are read in it. The addresses are in bytes, and the bits inside a word are
-//            ignored. On APB3, tie pstrb to ones.
-// Latency:   none added. An access without wait takes the two cycles of APB.
-// Rate:      one access every two cycles at best, as APB allows.
-// Limits:    reg_error gives pslverr.
-// Reset:     none, nor a clock, as there is no register. The register port is on the clock of the bus.
-// Timing:    the register port follows the bus, and the bus follows the register port, without a register in between.
-// Left out:  pprot. Check it here if the block has protected registers.
+//  APB slave (APB3 and APB4): turns the transfers of the bus into accesses on a register port.
+// =================================================================================================
+//  Use        The registers of a block on an APB bus. Connect block_regs, an AXI4-Lite, AHB-Lite or
+//             APB master to make a bridge, or your own logic to the register port.
+//  Not for    A memory that takes bursts: APB has none.
+//
+//  Ports      reg_req stays high, with the rest stable, until reg_ready. The access takes place in
+//             that cycle, and only then: reg_rdata and reg_error are read in it. The addresses are
+//             in bytes, and the bits inside a word are ignored. On APB3, tie pstrb to ones.
+//  Latency    None added. An access without wait takes the two cycles of APB.
+//  Rate       One access every two cycles at best, as APB allows.
+//
+//  Limits     reg_error gives pslverr.
+//  Reset      None, nor a clock, as there is no register. The register port is on the clock of the
+//             bus.
+//  Timing     The register port follows the bus, and the bus follows the register port, without a
+//             register in between.
+//
+//  Left out   Pprot. Check it here if the block has protected registers.
+// =================================================================================================
+
 module apb_slave #(
   parameter int unsigned AddrWidth = 12,  // up to 32
   parameter int unsigned DataWidth = 32   // 8, 16 or 32
 ) (
+  // APB
   input  logic                   psel,
   input  logic                   penable,
   input  logic                   pwrite,
@@ -27,6 +37,7 @@ module apb_slave #(
   output logic [DataWidth-1:0]   prdata,
   output logic                   pslverr,
 
+  // Register port: an access takes place in the cycle where reg_req and reg_ready are both high
   output logic                   reg_req,
   output logic                   reg_write,
   output logic [AddrWidth-1:0]   reg_addr,
@@ -52,6 +63,7 @@ module apb_slave #(
   assign reg_write = pwrite;
   assign reg_addr  = paddr & ~ByteMask;
   assign reg_wdata = pwdata;
+  // A read writes no byte, whatever the master puts on pstrb.
   assign reg_wstrb = pwrite ? pstrb : '0;
 
   // reg_error can be high without an access, while APB asks for pslverr at 0 outside of a transfer.

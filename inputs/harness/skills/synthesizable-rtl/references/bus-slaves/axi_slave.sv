@@ -1,21 +1,32 @@
-// AXI4 slave: turns the bursts of the bus into accesses to a memory with one write port and one read port.
+// =================================================================================================
+//  axi_slave
 //
-// Use:       a memory or a buffer on an AXI4 bus.
-// Not for:   the registers of a block: AXI4-Lite is enough, with axil_slave.
-// Needs:     none.
-// Ports:     a word is written when mem_write is high. mem_rdata gives the word of mem_raddr one cycle after mem_read,
-//            and keeps it until the next mem_read, as a block RAM with an enable does. The addresses are in bytes, and
-//            are the ones of a word.
-// Latency:   without wait, the first word of a read is valid two edges after its address, and the response of a write
-//            one edge after its last word.
-// Rate:      one word per cycle inside a burst. Between two bursts, one cycle is lost in reads, and two in writes.
-// Limits:    all the bursts of AXI4 are accepted: fixed, incrementing and wrapping, with words or fewer bytes. The
-//            response is always OKAY: an address out of the memory must be refused before this module.
-// Reset:     aresetn, asserted at any time and released on an edge of aclk. Bursts under way are dropped.
-// Timing:    mem_read follows rready, and mem_write follows wvalid, without a register in between.
-// Left out:  awlock and arlock: an exclusive access gets OKAY, which tells the master that it is not supported. The
-//            order between reads and writes: as AXI allows, a read can pass a write that has no response yet. awcache,
-//            awprot, awqos and the same for reads.
+//  AXI4 slave: turns the bursts of the bus into accesses to a memory with one write port and one
+//  read port.
+// =================================================================================================
+//  Use        A memory or a buffer on an AXI4 bus.
+//  Not for    The registers of a block: AXI4-Lite is enough, with axil_slave.
+//
+//  Ports      A word is written when mem_write is high. mem_rdata gives the word of mem_raddr one
+//             cycle after mem_read, and keeps it until the next mem_read, as a block RAM with an
+//             enable does. The addresses are in bytes, and are the ones of a word.
+//  Latency    Without wait, the first word of a read is valid two edges after its address, and the
+//             response of a write one edge after its last word.
+//  Rate       One word per cycle inside a burst. Between two bursts, one cycle is lost in reads,
+//             and two in writes.
+//
+//  Limits     All the bursts of AXI4 are accepted: fixed, incrementing and wrapping, with words or
+//             fewer bytes. The response is always OKAY: an address out of the memory must be
+//             refused before this module.
+//  Reset      aresetn, asserted at any time and released on an edge of aclk. Bursts under way are
+//             dropped.
+//  Timing     mem_read follows rready, and mem_write follows wvalid, without a register in between.
+//
+//  Left out   Awlock and arlock: an exclusive access gets OKAY, which tells the master that it is
+//             not supported. The order between reads and writes: as AXI allows, a read can pass a
+//             write that has no response yet. awcache, awprot, awqos and the same for reads.
+// =================================================================================================
+
 module axi_slave #(
   parameter int unsigned AddrWidth = 16,  // from 12 to 64
   parameter int unsigned DataWidth = 32,  // a power of two, from 8 to 1024
@@ -24,6 +35,7 @@ module axi_slave #(
   input  logic                   aclk,
   input  logic                   aresetn,
 
+  // Address of the writes
   input  logic                   awvalid,
   output logic                   awready,
   input  logic [IdWidth-1:0]     awid,
@@ -32,17 +44,20 @@ module axi_slave #(
   input  logic [2:0]             awsize,
   input  logic [1:0]             awburst,
 
+  // Data of the writes
   input  logic                   wvalid,
   output logic                   wready,
   input  logic [DataWidth-1:0]   wdata,
   input  logic [DataWidth/8-1:0] wstrb,
   input  logic                   wlast,
 
+  // Responses to the writes
   output logic                   bvalid,
   input  logic                   bready,
   output logic [IdWidth-1:0]     bid,
   output logic [1:0]             bresp,
 
+  // Address of the reads
   input  logic                   arvalid,
   output logic                   arready,
   input  logic [IdWidth-1:0]     arid,
@@ -51,6 +66,7 @@ module axi_slave #(
   input  logic [2:0]             arsize,
   input  logic [1:0]             arburst,
 
+  // Data of the reads
   output logic                   rvalid,
   input  logic                   rready,
   output logic [IdWidth-1:0]     rid,
@@ -58,11 +74,13 @@ module axi_slave #(
   output logic [1:0]             rresp,
   output logic                   rlast,
 
+  // Write port of the memory
   output logic                   mem_write,
   output logic [AddrWidth-1:0]   mem_waddr,
   output logic [DataWidth-1:0]   mem_wdata,
   output logic [DataWidth/8-1:0] mem_wstrb,
 
+  // Read port of the memory, which answers one cycle later
   output logic                   mem_read,
   output logic [AddrWidth-1:0]   mem_raddr,
   input  logic [DataWidth-1:0]   mem_rdata
@@ -98,6 +116,7 @@ module axi_slave #(
     logic [AddrWidth-1:0] next;
 
     step  = AddrWidth'(1) << size;
+    // For a wrapping burst, AXI only allows 2, 4, 8 or 16 words, so that this is a mask.
     block = ((AddrWidth'(len) + AddrWidth'(1)) << size) - AddrWidth'(1);
     next  = addr + step;
 
@@ -146,6 +165,7 @@ module axi_slave #(
     end
   end
 
+  // A memory accepts every address, so there is no error to give.
   assign bresp = Okay;
 
   assign mem_write = wvalid && wready;

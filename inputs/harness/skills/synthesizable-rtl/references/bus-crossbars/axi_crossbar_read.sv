@@ -1,17 +1,26 @@
-// Read half of axi_crossbar: carries the addresses and the data of the reads.
+// =================================================================================================
+//  axi_crossbar_read
 //
-// Use:       inside axi_crossbar.
-// Not for:   use alone: nothing answers on the line number Slaves, where the addresses without a slave go.
-// Needs:     crossbar_grant, round_robin_arbiter.
-// Ports:     mst_ is the side of the masters, and slv_ the side of the slaves, with one line more than there are
-//            slaves. ar holds every field of an address, in the order of axi_crossbar. ar_addr repeats the address
-//            alone.
-// Latency:   one cycle to give the slave to the master, then none on each channel.
-// Rate:      one word per cycle inside a burst. One cycle is lost between two bursts of the same slave.
-// Limits:    a master and a slave have one burst at a time, from the address to the last word.
-// Reset:     aresetn, asserted at any time and released on an edge of aclk, together with the masters and the slaves.
-// Timing:    each channel crosses from one side to the other without a register.
-// Left out:  none.
+//  Read half of axi_crossbar: carries the addresses and the data of the reads.
+// =================================================================================================
+//  Use        Inside axi_crossbar.
+//  Not for    Use alone: nothing answers on the line number Slaves, where the addresses without a
+//             slave go.
+//  Needs      crossbar_grant, round_robin_arbiter.
+//
+//  Ports      mst_ is the side of the masters, and slv_ the side of the slaves, with one line more
+//             than there are slaves. ar holds every field of an address, in the order of
+//             axi_crossbar. ar_addr repeats the address alone.
+//  Latency    One cycle to give the slave to the master, then none on each channel.
+//  Rate       One word per cycle inside a burst. One cycle is lost between two bursts of the same
+//             slave.
+//
+//  Limits     A master and a slave have one burst at a time, from the address to the last word.
+//  Reset      aresetn, asserted at any time and released on an edge of aclk, together with the
+//             masters and the slaves.
+//  Timing     Each channel crosses from one side to the other without a register.
+// =================================================================================================
+
 module axi_crossbar_read #(
   parameter int unsigned                 Masters   = 2,
   parameter int unsigned                 Slaves    = 2,
@@ -25,11 +34,13 @@ module axi_crossbar_read #(
   input  logic                              aclk,
   input  logic                              aresetn,
 
+  // Address of the reads
   input  logic [Masters-1:0]                mst_arvalid,
   output logic [Masters-1:0]                mst_arready,
   input  logic [Masters-1:0][AddrWidth-1:0] mst_ar_addr,
   input  logic [Masters-1:0][ArWidth-1:0]   mst_ar,
 
+  // Data of the reads
   output logic [Masters-1:0]                mst_rvalid,
   input  logic [Masters-1:0]                mst_rready,
   output logic [Masters-1:0][IdWidth-1:0]   mst_rid,
@@ -37,10 +48,12 @@ module axi_crossbar_read #(
   output logic [Masters-1:0][1:0]           mst_rresp,
   output logic [Masters-1:0]                mst_rlast,
 
+  // Address of the reads
   output logic [Slaves:0]                   slv_arvalid,
   input  logic [Slaves:0]                   slv_arready,
   output logic [Slaves:0][ArWidth-1:0]      slv_ar,
 
+  // Data of the reads
   input  logic [Slaves:0]                   slv_rvalid,
   output logic [Slaves:0]                   slv_rready,
   input  logic [Slaves:0][IdWidth-1:0]      slv_rid,
@@ -72,6 +85,7 @@ module axi_crossbar_read #(
   // The master can show its next burst before the end of this one. Without this bit, the slave would take it too.
   logic [Slaves:0] ar_done;  // the slave has taken the address
 
+  // The last word ends the burst: the slave is free for another master.
   assign finish = slv_rvalid & slv_rready & slv_rlast;
 
   always_ff @(posedge aclk or negedge aresetn) begin

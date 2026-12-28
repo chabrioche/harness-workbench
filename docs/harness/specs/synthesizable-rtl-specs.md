@@ -5,7 +5,7 @@
 Status: **draft**. On 2026-12-27, the user asked for a skill that teaches what the agent does not know, leaves out what it
 knows, and raises the quality of the RTL. [Section 5](#5-what-the-skill-brings) says what the runs showed.
 
-Ids are never reused. SR-29 was removed, and the next is SR-37.
+Ids are never reused. SR-29 was removed, and the next is SR-38.
 
 ## 1. Why
 
@@ -84,6 +84,9 @@ when its own would be right. No failure of the model is needed for these rules.
   timing constraints. The agent reads only those that it needs, from a short index.
 - **SR-35**: Every reference is SystemVerilog in the same style, with the header of SR-30. A folder is named after what it holds, never
   after an author. When the code is based on the one of somebody else, only `THIRD_PARTY_LICENSES.md` says it.
+- **SR-37**: Each reference has a card next to it, `<module>.rtl-card.md`, asked by the user on 2026-12-28: how it works, its parameters,
+  and the results of the tools with their names, down to what was not checked. A change of the code makes the card wrong until the
+  tools have run again. The card stays in the skill: only the `.sv` goes to a project.
 
 | Folder of `references/` | Structures | Origin |
 | --- | --- | --- |
@@ -111,7 +114,8 @@ the repository, by decision of the user: a change needs new ones.
 On 2026-12-27, the user asked for rules that make the agent write clean, clear and well commented RTL. They are not based on a failure
 seen in a run. The style of the project wins over them.
 
-- **SR-30**: Each new file starts with the same header: a sentence, then ten lines in a fixed order, from its use to what it leaves out.
+- **SR-30**: Each new file starts with the same header: its name and a sentence, then up to ten lines in a fixed
+  order, from its use to what it leaves out. A line with nothing to say is left out, and a blank line comes before the module.
 - **SR-31**: A comment says why, or what the code cannot show. It is corrected with the code, and none repeats its line.
 - **SR-32**: Names say the role. The states of a machine are an `enum`, and a constant has a name.
 - **SR-33**: One block does one thing, and a condition used twice or hard to read has a name.
@@ -125,7 +129,7 @@ seen in a run. The style of the project wins over them.
 
 ### The form
 
-- **SR-18**: It names no tool, by decision of the user on 2026-12-27.
+- **SR-18**: It names no tool, by decision of the user on 2026-12-27. Only the cards of SR-37 do, to say what gave a result.
 - **SR-19**: One short `SKILL.md`. Clock domains, memories and the reference structures may go to files that are read only when
   needed.
 

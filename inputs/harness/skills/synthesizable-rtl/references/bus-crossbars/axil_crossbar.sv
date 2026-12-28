@@ -1,19 +1,30 @@
-// AXI4-Lite crossbar: connects several masters to several slaves, each one chosen by its address.
+// =================================================================================================
+//  axil_crossbar
 //
-// Use:       two or more masters, or two or more slaves, on AXI4-Lite. Different pairs of a master and a slave work at
-//            the same time, and the reads of a pair do not wait for its writes.
-// Not for:   AXI4: use axi_crossbar. Sides with different clocks or widths: convert them first.
-// Needs:     axi_crossbar, crossbar_grant, round_robin_arbiter, axi_crossbar_write, axi_crossbar_read, axi_error_slave.
-// Ports:     mst_ is the side where the masters are connected, and slv_ the side of the slaves. Each signal has one
-//            line per master or per slave, the number 0 at the bottom.
-// Latency:   one cycle to give the slave to the master, then none on each channel.
-// Rate:      one access at a time for each pair. One cycle is lost between two accesses to the same slave.
-// Limits:    a master and a slave have one read and one write at a time: the next one waits for the response. The
-//            masters that want the same slave take turns. An address that no slave has gets DECERR.
-// Reset:     aresetn, asserted at any time and released on an edge of aclk, together with the masters and the slaves.
-// Timing:    each channel crosses from one side to the other without a register. If it is too slow, put a skid_buffer
-//            on the channels of one side.
-// Left out:  none.
+//  AXI4-Lite crossbar: connects several masters to several slaves, each one chosen by its address.
+// =================================================================================================
+//  Use        Two or more masters, or two or more slaves, on AXI4-Lite. Different pairs of a master
+//             and a slave work at the same time, and the reads of a pair do not wait for its
+//             writes.
+//  Not for    AXI4: use axi_crossbar. Sides with different clocks or widths: convert them first.
+//  Needs      axi_crossbar, crossbar_grant, round_robin_arbiter, axi_crossbar_write,
+//             axi_crossbar_read, axi_error_slave.
+//
+//  Ports      mst_ is the side where the masters are connected, and slv_ the side of the slaves.
+//             Each signal has one line per master or per slave, the number 0 at the bottom.
+//  Latency    One cycle to give the slave to the master, then none on each channel.
+//  Rate       One access at a time for each pair. One cycle is lost between two accesses to the
+//             same slave.
+//
+//  Limits     A master and a slave have one read and one write at a time: the next one waits for
+//             the response. The masters that want the same slave take turns. An address that no
+//             slave has gets DECERR.
+//  Reset      aresetn, asserted at any time and released on an edge of aclk, together with the
+//             masters and the slaves.
+//  Timing     Each channel crosses from one side to the other without a register. If it is too
+//             slow, put a skid_buffer on the channels of one side.
+// =================================================================================================
+
 module axil_crossbar #(
   parameter int unsigned                 Masters   = 2,   // 1 or more
   parameter int unsigned                 Slaves    = 2,   // 1 or more
@@ -31,25 +42,30 @@ module axil_crossbar #(
 
   // ---- Masters ----
 
+  // Address of the writes
   input  logic [Masters-1:0]                  mst_awvalid,
   output logic [Masters-1:0]                  mst_awready,
   input  logic [Masters-1:0][AddrWidth-1:0]   mst_awaddr,
   input  logic [Masters-1:0][2:0]             mst_awprot,
 
+  // Data of the writes
   input  logic [Masters-1:0]                  mst_wvalid,
   output logic [Masters-1:0]                  mst_wready,
   input  logic [Masters-1:0][DataWidth-1:0]   mst_wdata,
   input  logic [Masters-1:0][DataWidth/8-1:0] mst_wstrb,
 
+  // Responses to the writes
   output logic [Masters-1:0]                  mst_bvalid,
   input  logic [Masters-1:0]                  mst_bready,
   output logic [Masters-1:0][1:0]             mst_bresp,
 
+  // Address of the reads
   input  logic [Masters-1:0]                  mst_arvalid,
   output logic [Masters-1:0]                  mst_arready,
   input  logic [Masters-1:0][AddrWidth-1:0]   mst_araddr,
   input  logic [Masters-1:0][2:0]             mst_arprot,
 
+  // Data of the reads
   output logic [Masters-1:0]                  mst_rvalid,
   input  logic [Masters-1:0]                  mst_rready,
   output logic [Masters-1:0][DataWidth-1:0]   mst_rdata,
@@ -57,25 +73,30 @@ module axil_crossbar #(
 
   // ---- Slaves ----
 
+  // Address of the writes
   output logic [Slaves-1:0]                   slv_awvalid,
   input  logic [Slaves-1:0]                   slv_awready,
   output logic [Slaves-1:0][AddrWidth-1:0]    slv_awaddr,
   output logic [Slaves-1:0][2:0]              slv_awprot,
 
+  // Data of the writes
   output logic [Slaves-1:0]                   slv_wvalid,
   input  logic [Slaves-1:0]                   slv_wready,
   output logic [Slaves-1:0][DataWidth-1:0]    slv_wdata,
   output logic [Slaves-1:0][DataWidth/8-1:0]  slv_wstrb,
 
+  // Responses to the writes
   input  logic [Slaves-1:0]                   slv_bvalid,
   output logic [Slaves-1:0]                   slv_bready,
   input  logic [Slaves-1:0][1:0]              slv_bresp,
 
+  // Address of the reads
   output logic [Slaves-1:0]                   slv_arvalid,
   input  logic [Slaves-1:0]                   slv_arready,
   output logic [Slaves-1:0][AddrWidth-1:0]    slv_araddr,
   output logic [Slaves-1:0][2:0]              slv_arprot,
 
+  // Data of the reads
   input  logic [Slaves-1:0]                   slv_rvalid,
   output logic [Slaves-1:0]                   slv_rready,
   input  logic [Slaves-1:0][DataWidth-1:0]    slv_rdata,

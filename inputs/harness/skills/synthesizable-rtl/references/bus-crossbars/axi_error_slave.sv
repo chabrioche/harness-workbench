@@ -1,17 +1,25 @@
-// AXI4 slave that refuses every burst: it takes the words of a write, gives as many as a read asks for, and answers
-// DECERR.
+// =================================================================================================
+//  axi_error_slave
 //
-// Use:       behind an interconnect, for the addresses that no slave has. Without it, a wrong address blocks the
-//            master.
-// Not for:   a slave that has some valid addresses: it must give the error itself.
-// Needs:     none.
-// Ports:     the ones of AXI4 that it needs. The words of a read are 0.
-// Latency:   one edge from the address of a read to its first word, and from the last word of a write to its response.
-// Rate:      one word per cycle inside a burst, one burst at a time in each direction.
-// Limits:    none.
-// Reset:     aresetn, asserted at any time and released on an edge of aclk. Bursts under way are dropped.
-// Timing:    every output comes from a register, or from a comparison on one.
-// Left out:  the address, the data and the other fields, that nothing here depends on.
+//  AXI4 slave that refuses every burst: it takes the words of a write, gives as many as a read asks
+//  for, and answers DECERR.
+// =================================================================================================
+//  Use        Behind an interconnect, for the addresses that no slave has. Without it, a wrong
+//             address blocks the master.
+//  Not for    A slave that has some valid addresses: it must give the error itself.
+//
+//  Ports      The ones of AXI4 that it needs. The words of a read are 0.
+//  Latency    One edge from the address of a read to its first word, and from the last word of a
+//             write to its response.
+//  Rate       One word per cycle inside a burst, one burst at a time in each direction.
+//
+//  Reset      aresetn, asserted at any time and released on an edge of aclk. Bursts under way are
+//             dropped.
+//  Timing     Every output comes from a register, or from a comparison on one.
+//
+//  Left out   The address, the data and the other fields, that nothing here depends on.
+// =================================================================================================
+
 module axi_error_slave #(
   parameter int unsigned DataWidth = 32,
   parameter int unsigned IdWidth   = 4
@@ -19,24 +27,29 @@ module axi_error_slave #(
   input  logic                 aclk,
   input  logic                 aresetn,
 
+  // Address of the writes
   input  logic                 awvalid,
   output logic                 awready,
   input  logic [IdWidth-1:0]   awid,
 
+  // Data of the writes
   input  logic                 wvalid,
   output logic                 wready,
   input  logic                 wlast,
 
+  // Responses to the writes
   output logic                 bvalid,
   input  logic                 bready,
   output logic [IdWidth-1:0]   bid,
   output logic [1:0]           bresp,
 
+  // Address of the reads
   input  logic                 arvalid,
   output logic                 arready,
   input  logic [IdWidth-1:0]   arid,
   input  logic [7:0]           arlen,
 
+  // Data of the reads
   output logic                 rvalid,
   input  logic                 rready,
   output logic [IdWidth-1:0]   rid,
@@ -101,6 +114,7 @@ module axi_error_slave #(
   end
 
   assign arready = !rvalid;
+  // AXI wants all the words of the burst, even if each one is an error.
   assign rdata   = '0;
   assign rresp   = DecErr;
   assign rlast   = (left == '0);

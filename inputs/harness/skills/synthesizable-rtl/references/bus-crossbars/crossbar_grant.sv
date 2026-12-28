@@ -1,17 +1,30 @@
-// Decides which master talks to which slave: finds the slave of each address, then gives each slave to one master.
+// =================================================================================================
+//  crossbar_grant
 //
-// Use:       inside axi_crossbar_write and axi_crossbar_read, or in another interconnect.
-// Not for:   one slave shared by several masters without addresses: use round_robin_arbiter.
-// Needs:     round_robin_arbiter.
-// Ports:     a master holds request high, with addr stable, until its bit is high in one line of grant. This line is
-//            the one of its slave. It keeps the slave until finish is high for one cycle on the same line. The line
-//            number Slaves is for the addresses that no slave has.
-// Latency:   one cycle from request to grant.
-// Rate:      one cycle without a master between two transfers of the same slave.
-// Limits:    a master has one slave at a time. The masters that want the same slave take turns, so none waits for ever.
-// Reset:     rst_n, asserted at any time and released on an edge of clk. No slave has a master after it.
-// Timing:    grant comes from registers. The path from addr goes through one comparison per slave, then the choice.
-// Left out:  priorities between masters.
+//  Decides which master talks to which slave: finds the slave of each address, then gives each
+//  slave to one master.
+// =================================================================================================
+//  Use        Inside axi_crossbar_write and axi_crossbar_read, or in another interconnect.
+//  Not for    One slave shared by several masters without addresses: use round_robin_arbiter.
+//  Needs      round_robin_arbiter.
+//
+//  Ports      A master holds request high, with addr stable, until its bit is high in one line of
+//             grant. This line is the one of its slave. It keeps the slave until finish is high for
+//             one cycle on the same line. The line number Slaves is for the addresses that no slave
+//             has.
+//  Latency    One cycle from request to grant.
+//  Rate       One cycle without a master between two transfers of the same slave.
+//
+//  Limits     A master has one slave at a time. The masters that want the same slave take turns, so
+//             none waits for ever.
+//  Reset      rst_n, asserted at any time and released on an edge of clk. No slave has a master
+//             after it.
+//  Timing     grant comes from registers. The path from addr goes through one comparison per slave,
+//             then the choice.
+//
+//  Left out   Priorities between masters.
+// =================================================================================================
+
 module crossbar_grant #(
   parameter int unsigned                 Masters   = 2,   // 1 or more
   parameter int unsigned                 Slaves    = 2,   // 1 or more
@@ -22,9 +35,11 @@ module crossbar_grant #(
   input  logic                              clk,
   input  logic                              rst_n,
 
+  // One line per master: it asks for the slave of this address
   input  logic [Masters-1:0]                request,
   input  logic [Masters-1:0][AddrWidth-1:0] addr,
 
+  // The line number Slaves is for the addresses that no slave has
   output logic [Slaves:0][Masters-1:0]      grant,  // one line per slave, with one bit at most
   input  logic [Slaves:0]                   finish
 );
@@ -35,6 +50,7 @@ module crossbar_grant #(
   logic [Slaves:0][Masters-1:0]     wants;       // the same shape as grant
   logic [Masters-1:0]               served;      // the masters that already have a slave
 
+  // As arrays of two dimensions, base[s] is the one of the slave s.
   assign base = SlaveBase;
   assign mask = SlaveMask;
 
@@ -47,6 +63,7 @@ module crossbar_grant #(
     wants = '0;
 
     for (int unsigned m = 0; m < Masters; m++) begin
+      // The line of the unknown addresses, unless a slave has this one.
       wants[Slaves][m] = request[m] && !served[m];
 
       for (int unsigned s = 0; s < Slaves; s++) begin
@@ -78,6 +95,7 @@ module crossbar_grant #(
     );
 
     always_ff @(posedge clk or negedge rst_n) begin
+      // The grant does not move until finish, even if the master stops asking: a burst is never cut.
       if (!rst_n)         grant[s] <= '0;
       else if (free)      grant[s] <= chosen;
       else if (finish[s]) grant[s] <= '0;

@@ -1,26 +1,36 @@
-// Buffer of two words that cuts every combinational path between the two sides of a valid and ready handshake.
+// =================================================================================================
+//  skid_buffer
 //
-// Use:       a handshake too slow for the clock, such as one channel of an AXI bus or a stream between two blocks.
-// Not for:   storage: it holds two words. From one clock to another: use cdc_fifo.
-// Needs:     none.
-// Ports:     a word moves on each side when valid and ready are both high. Once out_valid is high, it stays high and
-//            out_data stays stable until out_ready.
-// Latency:   one cycle.
-// Rate:      one word per cycle, without a gap, even just after a stop.
-// Limits:    full, in_ready is low and nothing is lost.
-// Reset:     rst_n, asserted at any time and released on an edge of clk. The words inside are dropped.
-// Timing:    every output comes from a register.
-// Left out:  none.
+//  Buffer of two words that cuts every combinational path between the two sides of a valid and
+//  ready handshake.
+// =================================================================================================
+//  Use        A handshake too slow for the clock, such as one channel of an AXI bus or a stream
+//             between two blocks.
+//  Not for    Storage: it holds two words. From one clock to another: use cdc_fifo.
+//
+//  Ports      A word moves on each side when valid and ready are both high. Once out_valid is high,
+//             it stays high and out_data stays stable until out_ready.
+//  Latency    One cycle.
+//  Rate       One word per cycle, without a gap, even just after a stop.
+//
+//  Limits     Full, in_ready is low and nothing is lost.
+//  Reset      rst_n, asserted at any time and released on an edge of clk. The words inside are
+//             dropped.
+//  Timing     Every output comes from a register.
+// =================================================================================================
+
 module skid_buffer #(
   parameter int unsigned Width = 8  // 1 or more
 ) (
   input  logic             clk,
   input  logic             rst_n,
 
+  // The words that come in
   input  logic             in_valid,
   output logic             in_ready,
   input  logic [Width-1:0] in_data,
 
+  // The words that go out
   output logic             out_valid,
   input  logic             out_ready,
   output logic [Width-1:0] out_data
@@ -41,6 +51,7 @@ module skid_buffer #(
   assign in_ready = !spare_full;
 
   assign take = in_valid && in_ready;
+  // The output register is empty, or its word leaves in this cycle.
   assign free = !out_valid || out_ready;
 
   always_ff @(posedge clk or negedge rst_n) begin
@@ -59,6 +70,7 @@ module skid_buffer #(
   always_ff @(posedge clk) begin
     if (free) out_data <= spare_full ? spare_data : in_data;
 
+    // Written each time, even when the word also goes to the output: spare_full alone says if it counts.
     if (take) spare_data <= in_data;
   end
 

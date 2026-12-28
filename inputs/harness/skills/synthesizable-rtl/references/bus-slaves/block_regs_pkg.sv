@@ -1,18 +1,23 @@
-// The registers of a block: the address of each one, the place of each field and its value after a reset.
+// =================================================================================================
+//  block_regs_pkg
 //
-// Use:       with block_regs, and in every module that reads a field. A model to copy and to adapt.
-// Not for:   constants that have nothing to do with the registers.
-// Needs:     none.
-// Ports:     none. This is the only place that knows where a bit is. To move a field, change its line here: the bank
-//            and the block use its name. The first field of a struct is the upper one.
-// Latency:   none.
-// Rate:      none.
-// Limits:    each struct has the width of the bus. The bank refuses the others, so a field that is moved or widened
-//            without changing the reserved bits stops the build.
-// Reset:     one constant per field, and not one for the whole register: a value stays with its field when the field
-//            moves.
-// Timing:    none.
-// Left out:  none.
+//  The registers of a block: the address of each one, the place of each field and its value after a
+//  reset.
+// =================================================================================================
+//  Use        With block_regs, and in every module that reads a field. A model to copy and to
+//             adapt.
+//  Not for    Constants that have nothing to do with the registers.
+//
+//  Ports      None. This is the only place that knows where a bit is. To move a field, change its
+//             line here: the bank and the block use its name. The first field of a struct is the
+//             upper one.
+//
+//  Limits     Each struct has the width of the bus. The bank refuses the others, so a field that is
+//             moved or widened without changing the reserved bits stops the build.
+//  Reset      One constant per field, and not one for the whole register: a value stays with its
+//             field when the field moves.
+// =================================================================================================
+
 package block_regs_pkg;
 
   localparam int unsigned RegWidth = 32;
