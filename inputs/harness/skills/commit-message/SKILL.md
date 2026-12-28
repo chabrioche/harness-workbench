@@ -23,7 +23,7 @@ and let the user decide: do not split them yourself.
 
 - The body gives the problem, as it was before the change, then why this solution. Name another solution when it was really considered.
 - **Invent nothing:** no reason, no test that did not run, no issue number. If nobody gave the reason and nothing shows it, the
-  message says only what changes, and your report tells the user that the reason is missing.
+  message is a title alone, without a body that repeats it, and your report tells the user that the reason is missing.
 - A title is enough when the change explains itself, such as a typing mistake.
 
 ## 3. The form, when the project has no other
@@ -47,6 +47,6 @@ and not in each report.
 
 ## 4. Check it
 
-Write a message of several lines in a file outside the workspace, and use `git commit -F <file>`: quotes and line breaks stay as you wrote
-them. Then read `git log -1 --stat`: the message, the files, and nothing else in the commit. Correct a mistake with
+A title alone needs no file: use `git commit -m`. When there is a body, write the message in a file outside the workspace, and use
+`git commit -F <file>`: quotes and line breaks stay as you wrote them. Then read `git log -1 --stat`: the message, the files, and nothing else in the commit. Correct a mistake with
 `git commit --amend` only in the commit that you just made, and never after it was pushed.
