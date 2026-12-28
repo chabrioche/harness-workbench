@@ -30,12 +30,14 @@ module cdc_fifo #(
   parameter int unsigned Depth  = 16,  // a power of two, 2 or more
   parameter int unsigned Stages = 2    // 2 or more
 ) (
+  // The clock that writes
   input  logic             wr_clk,
   input  logic             wr_rst_n,
   input  logic             wr_valid,
   output logic             wr_ready,
   input  logic [Width-1:0] wr_data,
 
+  // The clock that reads
   input  logic             rd_clk,
   input  logic             rd_rst_n,
   output logic             rd_valid,

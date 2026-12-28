@@ -28,6 +28,7 @@ module edge_detector #(
   output logic fall
 );
 
+  // The level one cycle ago. After a reset it is ResetValue, so a line at rest gives no edge.
   logic previous;
 
   always_ff @(posedge clk or negedge rst_n) begin

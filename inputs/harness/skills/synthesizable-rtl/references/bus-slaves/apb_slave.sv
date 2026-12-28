@@ -26,6 +26,7 @@ module apb_slave #(
   parameter int unsigned AddrWidth = 12,  // up to 32
   parameter int unsigned DataWidth = 32   // 8, 16 or 32
 ) (
+  // APB
   input  logic                   psel,
   input  logic                   penable,
   input  logic                   pwrite,
@@ -36,6 +37,7 @@ module apb_slave #(
   output logic [DataWidth-1:0]   prdata,
   output logic                   pslverr,
 
+  // Register port: an access takes place in the cycle where reg_req and reg_ready are both high
   output logic                   reg_req,
   output logic                   reg_write,
   output logic [AddrWidth-1:0]   reg_addr,
@@ -61,6 +63,7 @@ module apb_slave #(
   assign reg_write = pwrite;
   assign reg_addr  = paddr & ~ByteMask;
   assign reg_wdata = pwdata;
+  // A read writes no byte, whatever the master puts on pstrb.
   assign reg_wstrb = pwrite ? pstrb : '0;
 
   // reg_error can be high without an access, while APB asks for pslverr at 0 outside of a transfer.

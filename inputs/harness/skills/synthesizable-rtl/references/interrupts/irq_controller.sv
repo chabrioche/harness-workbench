@@ -32,6 +32,7 @@ module irq_controller #(
   input  logic                                      clk,
   input  logic                                      rst_n,
 
+  // Register port: an access takes place in the cycle where reg_req and reg_ready are both high
   input  logic                                      reg_req,
   input  logic                                      reg_write,
   input  logic [11:0]                               reg_addr,
@@ -41,6 +42,7 @@ module irq_controller #(
   output logic [irq_controller_pkg::RegWidth-1:0]   reg_rdata,
   output logic                                      reg_error,
 
+  // The events, and the line that they raise
   input  logic [Sources-1:0]                        source,
   output logic                                      irq
 );
@@ -67,6 +69,7 @@ module irq_controller #(
   logic [Width-1:0] cleared;  // the events that it clears
   logic [Width-1:0] forced;   // the events that it sets
 
+  // The registers always answer in the same cycle.
   assign reg_ready = 1'b1;
 
   assign write = reg_req && reg_write;
@@ -100,6 +103,7 @@ module irq_controller #(
       irq     <= 1'b0;
     end else begin
       pending <= (pending & ~cleared) | Width'(source) | forced;  // source comes after cleared, so that it wins
+      // From a register: the line that goes to the processor has no glitch.
       irq     <= (active != '0);
     end
   end
@@ -108,6 +112,7 @@ module irq_controller #(
     if (!rst_n) begin
       enable <= '0;
     end else if (write && reg_addr == irq_controller_pkg::EnableAddr) begin
+      // The bytes that software does not write keep their value.
       enable <= (enable & ~wmask) | ones;
     end
   end

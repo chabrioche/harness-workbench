@@ -25,10 +25,12 @@ module skid_buffer #(
   input  logic             clk,
   input  logic             rst_n,
 
+  // The words that come in
   input  logic             in_valid,
   output logic             in_ready,
   input  logic [Width-1:0] in_data,
 
+  // The words that go out
   output logic             out_valid,
   input  logic             out_ready,
   output logic [Width-1:0] out_data
@@ -49,6 +51,7 @@ module skid_buffer #(
   assign in_ready = !spare_full;
 
   assign take = in_valid && in_ready;
+  // The output register is empty, or its word leaves in this cycle.
   assign free = !out_valid || out_ready;
 
   always_ff @(posedge clk or negedge rst_n) begin
@@ -67,6 +70,7 @@ module skid_buffer #(
   always_ff @(posedge clk) begin
     if (free) out_data <= spare_full ? spare_data : in_data;
 
+    // Written each time, even when the word also goes to the output: spare_full alone says if it counts.
     if (take) spare_data <= in_data;
   end
 

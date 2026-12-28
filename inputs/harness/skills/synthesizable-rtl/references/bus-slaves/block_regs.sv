@@ -32,6 +32,7 @@ module block_regs (
   input  logic                                          clk,
   input  logic                                          rst_n,
 
+  // Register port: an access takes place in the cycle where reg_req and reg_ready are both high
   input  logic                                          reg_req,
   input  logic                                          reg_write,
   input  logic [11:0]                                   reg_addr,
@@ -41,6 +42,7 @@ module block_regs (
   output logic [block_regs_pkg::RegWidth-1:0]           reg_rdata,
   output logic                                          reg_error,
 
+  // The registers, as the block sees them
   output block_regs_pkg::ctrl_t                         ctrl,
   input  block_regs_pkg::status_t                       status,
   input  block_regs_pkg::events_t                       events_set,
@@ -59,6 +61,7 @@ module block_regs (
 
   // ---- Access -----------------------------------------------------------------------------------
 
+  // The registers always answer in the same cycle.
   assign reg_ready = 1'b1;
 
   assign write_ctrl   = reg_req && reg_write && (reg_addr == block_regs_pkg::CtrlAddr);
@@ -90,7 +93,9 @@ module block_regs (
       ctrl.irq_enable <= block_regs_pkg::CtrlIrqEnableReset;
       ctrl.enable     <= block_regs_pkg::CtrlEnableReset;
     end else if (write_ctrl) begin
+      // The bytes that software does not write keep their value.
       ctrl          <= (ctrl & ~wmask) | (reg_wdata & wmask);
+      // The reserved bits read as 0, whatever software writes.
       ctrl.reserved <= '0;
     end
   end

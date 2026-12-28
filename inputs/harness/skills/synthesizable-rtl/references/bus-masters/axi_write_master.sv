@@ -36,6 +36,7 @@ module axi_write_master #(
   input  logic                   aclk,
   input  logic                   aresetn,
 
+  // The block to write
   input  logic                   cmd_valid,
   output logic                   cmd_ready,
   input  logic [AddrWidth-1:0]   cmd_addr,
@@ -43,11 +44,13 @@ module axi_write_master #(
   output logic                   done,
   output logic                   error,
 
+  // The words to write, in order
   input  logic                   in_valid,
   output logic                   in_ready,
   input  logic [DataWidth-1:0]   in_data,
   input  logic [DataWidth/8-1:0] in_strb,
 
+  // Address of the writes
   output logic                   awvalid,
   input  logic                   awready,
   output logic [AddrWidth-1:0]   awaddr,
@@ -55,12 +58,14 @@ module axi_write_master #(
   output logic [2:0]             awsize,
   output logic [1:0]             awburst,
 
+  // Data of the writes
   output logic                   wvalid,
   input  logic                   wready,
   output logic [DataWidth-1:0]   wdata,
   output logic [DataWidth/8-1:0] wstrb,
   output logic                   wlast,
 
+  // Responses to the writes
   input  logic                   bvalid,
   output logic                   bready,
   input  logic [1:0]             bresp
@@ -138,6 +143,7 @@ module axi_write_master #(
     else if (send)        left <= left - 9'd1;
   end
 
+  // The words wait until the burst that carries them has started.
   assign wvalid = in_valid && (left != '0);
   assign wdata  = in_data;
   assign wstrb  = in_strb;
@@ -174,6 +180,7 @@ module axi_write_master #(
         error <= 1'b0;
       end else if (answer) begin
         error <= error || bresp[ErrorBit];
+      // The last word is not the end: the slave can still give an error in its response.
       end else if (busy && !burst_valid && unanswered == '0) begin
         busy <= 1'b0;
         done <= 1'b1;

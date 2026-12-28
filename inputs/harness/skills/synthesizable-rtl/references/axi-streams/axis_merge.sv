@@ -23,19 +23,21 @@
 // =================================================================================================
 
 module axis_merge #(
-  parameter int unsigned Inputs = 2,  // 1 or more
+  parameter int unsigned Inputs = 2,   // 1 or more
   parameter int unsigned Width  = 32,  // a multiple of 8
   localparam int unsigned KeepWidth = Width / 8
 ) (
   input  logic                             clk,
   input  logic                             rst_n,
 
+  // The streams that come in, the number 0 at the bottom
   input  logic [Inputs-1:0]                in_tvalid,
   output logic [Inputs-1:0]                in_tready,
   input  logic [Inputs-1:0][Width-1:0]     in_tdata,
   input  logic [Inputs-1:0][KeepWidth-1:0] in_tkeep,
   input  logic [Inputs-1:0]                in_tlast,
 
+  // The stream that goes out
   output logic                             out_tvalid,
   input  logic                             out_tready,
   output logic [Width-1:0]                 out_tdata,
@@ -53,11 +55,11 @@ module axis_merge #(
 
   // ---- Choice of the stream ---------------------------------------------------------------------
 
-  logic              in_packet;   // a packet has started and has not ended
-  logic [Inputs-1:0] owner;    // its stream
+  logic              in_packet;  // a packet has started and has not ended
+  logic [Inputs-1:0] owner;      // its stream
   logic [Inputs-1:0] request;
   logic [Inputs-1:0] grant;
-  logic              move;     // a word leaves in this cycle
+  logic              move;       // a word leaves in this cycle
 
   assign move = out_tvalid && out_tready;
 
@@ -74,13 +76,14 @@ module axis_merge #(
     .accept  (move && out_tlast)
   );
 
+  // The owner is known from the first word of a packet, and changes only after the last one.
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       in_packet <= 1'b0;
-      owner  <= '0;
+      owner     <= '0;
     end else if (move) begin
       in_packet <= !out_tlast;
-      owner  <= grant;
+      owner     <= grant;
     end
   end
 

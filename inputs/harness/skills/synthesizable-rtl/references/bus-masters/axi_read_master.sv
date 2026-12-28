@@ -37,6 +37,7 @@ module axi_read_master #(
   input  logic                  aclk,
   input  logic                  aresetn,
 
+  // The block to read
   input  logic                  cmd_valid,
   output logic                  cmd_ready,
   input  logic [AddrWidth-1:0]  cmd_addr,
@@ -44,11 +45,13 @@ module axi_read_master #(
   output logic                  done,
   output logic                  error,
 
+  // The words read, in order
   output logic                  out_valid,
   input  logic                  out_ready,
   output logic [DataWidth-1:0]  out_data,
   output logic                  out_last,
 
+  // Address of the reads
   output logic                  arvalid,
   input  logic                  arready,
   output logic [AddrWidth-1:0]  araddr,
@@ -56,6 +59,7 @@ module axi_read_master #(
   output logic [2:0]            arsize,
   output logic [1:0]            arburst,
 
+  // Data of the reads
   input  logic                  rvalid,
   output logic                  rready,
   input  logic [DataWidth-1:0]  rdata,
@@ -99,6 +103,7 @@ module axi_read_master #(
 
   // ---- Data -------------------------------------------------------------------------------------
 
+  // Outside of a command, nothing is taken from the bus nor given to the stream.
   assign out_valid = rvalid && (left != '0);
   assign out_data  = rdata;
   assign out_last  = (left == CountWidth'(1));
@@ -123,6 +128,7 @@ module axi_read_master #(
       end else if (give) begin
         left  <= left - CountWidth'(1);
         error <= error || rresp[ErrorBit];
+      // A block of 0 word comes here too, and ends without using the bus.
       end else if (busy && left == '0) begin
         busy <= 1'b0;
         done <= 1'b1;

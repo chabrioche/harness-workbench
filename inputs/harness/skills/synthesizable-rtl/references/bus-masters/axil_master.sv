@@ -30,6 +30,7 @@ module axil_master #(
   input  logic                   aclk,
   input  logic                   aresetn,
 
+  // Register port: an access takes place in the cycle where reg_req and reg_ready are both high
   input  logic                   reg_req,
   input  logic                   reg_write,
   input  logic [AddrWidth-1:0]   reg_addr,
@@ -39,23 +40,28 @@ module axil_master #(
   output logic [DataWidth-1:0]   reg_rdata,
   output logic                   reg_error,
 
+  // Address of the writes
   output logic                   awvalid,
   input  logic                   awready,
   output logic [AddrWidth-1:0]   awaddr,
 
+  // Data of the writes
   output logic                   wvalid,
   input  logic                   wready,
   output logic [DataWidth-1:0]   wdata,
   output logic [DataWidth/8-1:0] wstrb,
 
+  // Responses to the writes
   input  logic                   bvalid,
   output logic                   bready,
   input  logic [1:0]             bresp,
 
+  // Address of the reads
   output logic                   arvalid,
   input  logic                   arready,
   output logic [AddrWidth-1:0]   araddr,
 
+  // Data of the reads
   input  logic                   rvalid,
   output logic                   rready,
   input  logic [DataWidth-1:0]   rdata,
@@ -102,6 +108,7 @@ module axil_master #(
   assign wdata  = reg_wdata;
   assign wstrb  = reg_wstrb;
 
+  // One access at a time: nothing else can answer once its request has been taken.
   assign bready = aw_done && w_done;
 
   // ---- Reads ------------------------------------------------------------------------------------
@@ -113,6 +120,7 @@ module axil_master #(
 
   // ---- Answer -----------------------------------------------------------------------------------
 
+  // The register port keeps the access stable until here, so nothing of it is stored in this module.
   assign reg_ready = (bvalid && bready) || (rvalid && rready);
   assign reg_rdata = rdata;
   assign reg_error = reg_write ? bresp[ErrorBit] : rresp[ErrorBit];

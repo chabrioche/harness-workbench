@@ -24,6 +24,10 @@ For a structure of the table, use code that exists, in this order:
    reset and its timing constraints, and adapt only what the project requires: names, kind of reset, its own cells.
 3. **Your own,** only when neither fits. Do not bend a structure to a need that its header excludes.
 
+Next to each file, `<module>.rtl-card.md` says how it works, its parameters, its size, and what was checked and what was not. Read it
+to choose between two structures, or before you change one. Copy only the `.sv` files to the project: the results of a card no longer
+hold once the module is adapted, so check it there.
+
 The report says where each structure comes from, what you adapted, and for one of your own, why neither fitted.
 
 | Need | File in `references/` | Copy with it |

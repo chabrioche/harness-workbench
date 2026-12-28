@@ -32,28 +32,34 @@ module axil_slave #(
   input  logic                   aclk,
   input  logic                   aresetn,
 
+  // Address of the writes
   input  logic                   awvalid,
   output logic                   awready,
   input  logic [AddrWidth-1:0]   awaddr,
 
+  // Data of the writes
   input  logic                   wvalid,
   output logic                   wready,
   input  logic [DataWidth-1:0]   wdata,
   input  logic [DataWidth/8-1:0] wstrb,
 
+  // Responses to the writes
   output logic                   bvalid,
   input  logic                   bready,
   output logic [1:0]             bresp,
 
+  // Address of the reads
   input  logic                   arvalid,
   output logic                   arready,
   input  logic [AddrWidth-1:0]   araddr,
 
+  // Data of the reads
   output logic                   rvalid,
   input  logic                   rready,
   output logic [DataWidth-1:0]   rdata,
   output logic [1:0]             rresp,
 
+  // Register port: an access takes place in the cycle where reg_req and reg_ready are both high
   output logic                   reg_req,
   output logic                   reg_write,
   output logic [AddrWidth-1:0]   reg_addr,

@@ -35,6 +35,7 @@ module ahbl_master #(
   input  logic                   hclk,
   input  logic                   hresetn,
 
+  // Register port: an access takes place in the cycle where reg_req and reg_ready are both high
   input  logic                   reg_req,
   input  logic                   reg_write,
   input  logic [AddrWidth-1:0]   reg_addr,
@@ -44,6 +45,7 @@ module ahbl_master #(
   output logic [DataWidth-1:0]   reg_rdata,
   output logic                   reg_error,
 
+  // AHB-Lite
   output logic [1:0]             htrans,
   output logic                   hwrite,
   output logic [2:0]             hsize,
@@ -96,17 +98,22 @@ module ahbl_master #(
   logic data_phase;  // the address has been taken, and the bus is at the data
   logic refused;     // the access ends here, without a transfer
 
+  // A write whose bytes do not form one transfer of the bus, such as the bytes 0 and 2. A write without any byte ends
+  // here too, and is not an error.
   assign refused = reg_req && !aligned;
 
   always_ff @(posedge hclk or negedge hresetn) begin
     if (!hresetn)    data_phase <= 1'b0;
+    // The bus only moves when hready is high: until then, the address stays in place.
     else if (hready) data_phase <= (htrans == NonSeq);
   end
 
+  // Never two transfers at once: the next address waits for the end of the data.
   assign htrans = (reg_req && aligned && !data_phase) ? NonSeq : Idle;
   assign hwrite = reg_write;
   assign hsize  = size;
   assign haddr  = (reg_addr & ~ByteMask) | AddrWidth'(first);
+  // reg_wdata stays stable until reg_ready, so it is still there in the data phase.
   assign hwdata = reg_wdata;
 
   // ---- Answer -----------------------------------------------------------------------------------

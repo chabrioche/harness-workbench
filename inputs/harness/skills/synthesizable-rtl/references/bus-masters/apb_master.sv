@@ -30,6 +30,7 @@ module apb_master #(
   input  logic                   pclk,
   input  logic                   presetn,
 
+  // Register port: an access takes place in the cycle where reg_req and reg_ready are both high
   input  logic                   reg_req,
   input  logic                   reg_write,
   input  logic [AddrWidth-1:0]   reg_addr,
@@ -39,6 +40,7 @@ module apb_master #(
   output logic [DataWidth-1:0]   reg_rdata,
   output logic                   reg_error,
 
+  // APB
   output logic                   psel,
   output logic                   penable,
   output logic                   pwrite,
@@ -70,6 +72,7 @@ module apb_master #(
   assign pwdata = reg_wdata;
   assign pstrb  = reg_write ? reg_wstrb : '0;  // APB asks for 0 in a read
 
+  // pready means nothing in the first phase of a transfer.
   assign reg_ready = penable && pready;
   assign reg_rdata = prdata;
   assign reg_error = pslverr;

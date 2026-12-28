@@ -35,6 +35,7 @@ module axi_slave #(
   input  logic                   aclk,
   input  logic                   aresetn,
 
+  // Address of the writes
   input  logic                   awvalid,
   output logic                   awready,
   input  logic [IdWidth-1:0]     awid,
@@ -43,17 +44,20 @@ module axi_slave #(
   input  logic [2:0]             awsize,
   input  logic [1:0]             awburst,
 
+  // Data of the writes
   input  logic                   wvalid,
   output logic                   wready,
   input  logic [DataWidth-1:0]   wdata,
   input  logic [DataWidth/8-1:0] wstrb,
   input  logic                   wlast,
 
+  // Responses to the writes
   output logic                   bvalid,
   input  logic                   bready,
   output logic [IdWidth-1:0]     bid,
   output logic [1:0]             bresp,
 
+  // Address of the reads
   input  logic                   arvalid,
   output logic                   arready,
   input  logic [IdWidth-1:0]     arid,
@@ -62,6 +66,7 @@ module axi_slave #(
   input  logic [2:0]             arsize,
   input  logic [1:0]             arburst,
 
+  // Data of the reads
   output logic                   rvalid,
   input  logic                   rready,
   output logic [IdWidth-1:0]     rid,
@@ -69,11 +74,13 @@ module axi_slave #(
   output logic [1:0]             rresp,
   output logic                   rlast,
 
+  // Write port of the memory
   output logic                   mem_write,
   output logic [AddrWidth-1:0]   mem_waddr,
   output logic [DataWidth-1:0]   mem_wdata,
   output logic [DataWidth/8-1:0] mem_wstrb,
 
+  // Read port of the memory, which answers one cycle later
   output logic                   mem_read,
   output logic [AddrWidth-1:0]   mem_raddr,
   input  logic [DataWidth-1:0]   mem_rdata
@@ -109,6 +116,7 @@ module axi_slave #(
     logic [AddrWidth-1:0] next;
 
     step  = AddrWidth'(1) << size;
+    // For a wrapping burst, AXI only allows 2, 4, 8 or 16 words, so that this is a mask.
     block = ((AddrWidth'(len) + AddrWidth'(1)) << size) - AddrWidth'(1);
     next  = addr + step;
 
@@ -157,6 +165,7 @@ module axi_slave #(
     end
   end
 
+  // A memory accepts every address, so there is no error to give.
   assign bresp = Okay;
 
   assign mem_write = wvalid && wready;

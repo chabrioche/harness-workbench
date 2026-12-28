@@ -33,6 +33,8 @@ module cdc_sync_bit #(
     $error("Stages must be 2 or more");
   end
 
+  // The first register can become metastable when d changes close to an edge. Each other one gives it a cycle to
+  // settle.
   logic [Stages-1:0] chain;
 
   assign q = chain[Stages-1];

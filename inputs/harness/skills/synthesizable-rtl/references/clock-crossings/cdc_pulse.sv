@@ -23,11 +23,13 @@
 module cdc_pulse #(
   parameter int unsigned Stages = 2  // 2 or more
 ) (
+  // The clock that sends
   input  logic src_clk,
   input  logic src_rst_n,
   input  logic src_pulse,
   output logic src_ready,
 
+  // The clock that receives
   input  logic dst_clk,
   input  logic dst_rst_n,
   output logic dst_pulse
@@ -39,6 +41,7 @@ module cdc_pulse #(
 
   // ---- Source side ------------------------------------------------------------------------------
 
+  // The two levels are the same again once the destination has given the event.
   assign src_ready = (req == ack_src);
 
   always_ff @(posedge src_clk or negedge src_rst_n) begin
@@ -48,6 +51,7 @@ module cdc_pulse #(
 
   // ---- Destination side -------------------------------------------------------------------------
 
+  // High for one cycle only: ack takes the level of req_dst on the next edge.
   assign dst_pulse = (req_dst != ack);
 
   always_ff @(posedge dst_clk or negedge dst_rst_n) begin
@@ -57,6 +61,7 @@ module cdc_pulse #(
 
   // ---- Crossing ---------------------------------------------------------------------------------
 
+  // Only levels cross, and each one waits for the other: a pulse alone could fall between two edges of a slower clock.
   cdc_sync_bit #(.Stages(Stages)) u_req (.clk(dst_clk), .rst_n(dst_rst_n), .d(req), .q(req_dst));
   cdc_sync_bit #(.Stages(Stages)) u_ack (.clk(src_clk), .rst_n(src_rst_n), .d(ack), .q(ack_src));
 

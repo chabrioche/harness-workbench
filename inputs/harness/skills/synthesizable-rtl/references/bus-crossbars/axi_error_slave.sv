@@ -27,24 +27,29 @@ module axi_error_slave #(
   input  logic                 aclk,
   input  logic                 aresetn,
 
+  // Address of the writes
   input  logic                 awvalid,
   output logic                 awready,
   input  logic [IdWidth-1:0]   awid,
 
+  // Data of the writes
   input  logic                 wvalid,
   output logic                 wready,
   input  logic                 wlast,
 
+  // Responses to the writes
   output logic                 bvalid,
   input  logic                 bready,
   output logic [IdWidth-1:0]   bid,
   output logic [1:0]           bresp,
 
+  // Address of the reads
   input  logic                 arvalid,
   output logic                 arready,
   input  logic [IdWidth-1:0]   arid,
   input  logic [7:0]           arlen,
 
+  // Data of the reads
   output logic                 rvalid,
   input  logic                 rready,
   output logic [IdWidth-1:0]   rid,
@@ -109,6 +114,7 @@ module axi_error_slave #(
   end
 
   assign arready = !rvalid;
+  // AXI wants all the words of the burst, even if each one is an error.
   assign rdata   = '0;
   assign rresp   = DecErr;
   assign rlast   = (left == '0);

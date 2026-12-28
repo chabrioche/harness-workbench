@@ -40,6 +40,7 @@ module tick_generator #(
 
   logic [CountWidth-1:0] count;  // the cycles of the interval that are over
 
+  // The counter goes from 0 to Period - 1, which makes Period cycles.
   assign tick = enable && (count == LastCount);
 
   always_ff @(posedge clk or negedge rst_n) begin

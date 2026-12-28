@@ -29,6 +29,7 @@ module round_robin_arbiter #(
   input  logic                clk,
   input  logic                rst_n,
 
+  // One bit per block
   input  logic [Requests-1:0] request,
   output logic [Requests-1:0] grant,
   input  logic                accept
@@ -38,8 +39,10 @@ module round_robin_arbiter #(
     $error("Requests must be 1 or more");
   end
 
-  logic [Requests-1:0] turn;    // the blocks that go first in this cycle
-  logic [Requests-1:0] first;   // the requests of these blocks, or all of them if there is none
+  // Each block at 1 in turn comes before the others. After an accept, only the blocks above the chosen one stay at 1,
+  // so the choice goes up from block to block, and starts again at the bottom.
+  logic [Requests-1:0] turn;   // the blocks that go first in this cycle
+  logic [Requests-1:0] first;  // the requests of these blocks, or all of them if there is none
   logic [Requests-1:0] below;  // the blocks below the chosen one
 
   // x & (~x + 1) keeps the lowest bit at 1 of x, and nothing else.

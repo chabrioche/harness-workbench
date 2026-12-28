@@ -5,7 +5,7 @@
 Status: **draft**. On 2026-12-27, the user asked for a skill that teaches what the agent does not know, leaves out what it
 knows, and raises the quality of the RTL. [Section 5](#5-what-the-skill-brings) says what the runs showed.
 
-Ids are never reused. SR-29 was removed, and the next is SR-37.
+Ids are never reused. SR-29 was removed, and the next is SR-38.
 
 ## 1. Why
 
@@ -84,6 +84,9 @@ when its own would be right. No failure of the model is needed for these rules.
   timing constraints. The agent reads only those that it needs, from a short index.
 - **SR-35**: Every reference is SystemVerilog in the same style, with the header of SR-30. A folder is named after what it holds, never
   after an author. When the code is based on the one of somebody else, only `THIRD_PARTY_LICENSES.md` says it.
+- **SR-37**: Each reference has a card next to it, `<module>.rtl-card.md`, asked by the user on 2026-12-28: how it works, its parameters,
+  and the results of the tools with their names, down to what was not checked. A change of the code makes the card wrong until the
+  tools have run again. The card stays in the skill: only the `.sv` goes to a project.
 
 | Folder of `references/` | Structures | Origin |
 | --- | --- | --- |
@@ -126,7 +129,7 @@ seen in a run. The style of the project wins over them.
 
 ### The form
 
-- **SR-18**: It names no tool, by decision of the user on 2026-12-27.
+- **SR-18**: It names no tool, by decision of the user on 2026-12-27. Only the cards of SR-37 do, to say what gave a result.
 - **SR-19**: One short `SKILL.md`. Clock domains, memories and the reference structures may go to files that are read only when
   needed.
 

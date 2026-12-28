@@ -33,6 +33,7 @@ module ahbl_slave #(
   input  logic                   hclk,
   input  logic                   hresetn,
 
+  // AHB-Lite
   input  logic                   hsel,
   input  logic                   hready,
   input  logic [1:0]             htrans,
@@ -44,6 +45,7 @@ module ahbl_slave #(
   output logic                   hresp,
   output logic [DataWidth-1:0]   hrdata,
 
+  // Register port: an access takes place in the cycle where reg_req and reg_ready are both high
   output logic                   reg_req,
   output logic                   reg_write,
   output logic [AddrWidth-1:0]   reg_addr,

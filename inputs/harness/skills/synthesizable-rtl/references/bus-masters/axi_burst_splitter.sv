@@ -30,10 +30,12 @@ module axi_burst_splitter #(
   input  logic                  clk,
   input  logic                  rst_n,
 
+  // The block to cut
   input  logic                  start,
   input  logic [AddrWidth-1:0]  start_addr,
   input  logic [CountWidth-1:0] start_beats,
 
+  // Its bursts, one after the other
   output logic                  burst_valid,
   input  logic                  burst_ready,
   output logic [AddrWidth-1:0]  burst_addr,
@@ -70,6 +72,7 @@ module axi_burst_splitter #(
   logic [8:0]  allowed;    // what the bus accepts from this address
   logic [8:0]  beats;      // what this burst takes
 
+  // 4096 bytes is the smallest region that AXI gives to one slave: a burst that crosses it could end in another slave.
   assign page_left = PageBeats - (13'(addr[11:0]) >> Lsb);
   assign allowed   = (page_left < 13'(MaxBurst)) ? 9'(page_left) : 9'(MaxBurst);
 
@@ -77,6 +80,7 @@ module axi_burst_splitter #(
 
   assign burst_valid = (left != '0);
   assign burst_addr  = addr;
+  // The bus counts from 0: a burst of one word has a length of 0.
   assign burst_len   = 8'(beats - 9'd1);
 
   // ---- Progress in the block --------------------------------------------------------------------

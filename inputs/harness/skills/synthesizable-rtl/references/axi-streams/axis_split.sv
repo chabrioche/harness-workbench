@@ -29,6 +29,7 @@ module axis_split #(
   parameter int unsigned DestWidth = 4,   // enough for Outputs - 1
   localparam int unsigned KeepWidth = Width / 8
 ) (
+  // The stream that comes in, and the number of its output
   input  logic                              in_tvalid,
   output logic                              in_tready,
   input  logic [Width-1:0]                  in_tdata,
@@ -37,6 +38,7 @@ module axis_split #(
   input  logic [DestWidth-1:0]              in_tdest,
   output logic                              dropped,
 
+  // The streams that go out, the number 0 at the bottom
   output logic [Outputs-1:0]                out_tvalid,
   input  logic [Outputs-1:0]                out_tready,
   output logic [Outputs-1:0][Width-1:0]     out_tdata,
@@ -59,6 +61,7 @@ module axis_split #(
   end
 
   assign out_tvalid = in_tvalid ? chosen : '0;
+  // Every output has the word. Only tvalid says which one must take it.
   assign out_tdata  = {Outputs{in_tdata}};
   assign out_tkeep  = {Outputs{in_tkeep}};
   assign out_tlast  = {Outputs{in_tlast}};

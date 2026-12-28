@@ -48,6 +48,7 @@ module ram_single_port #(
     $error("Depth must be 2 or more");
   end
 
+  // No reset, neither here nor on rdata: a memory that has one cannot become block RAM.
   logic [Width-1:0] mem [Depth];
 
   always_ff @(posedge clk) begin

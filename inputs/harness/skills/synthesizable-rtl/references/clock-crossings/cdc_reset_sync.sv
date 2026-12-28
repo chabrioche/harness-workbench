@@ -32,10 +32,14 @@ module cdc_reset_sync #(
     $error("Stages must be 2 or more");
   end
 
+  // The first registers can become metastable when arst_n is released close to an edge. The others give them time to
+  // settle.
   logic [Stages-1:0] chain;
 
   assign rst_n = chain[Stages-1];
 
+  // The reset empties the chain at once, even without a clock. The 1 then needs Stages edges to go through it, so the
+  // release always comes from the last register, on an edge of clk.
   always_ff @(posedge clk or negedge arst_n) begin
     if (!arst_n) chain <= '0;
     else         chain <= {chain[Stages-2:0], 1'b1};

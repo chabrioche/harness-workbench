@@ -34,11 +34,13 @@ module axi_crossbar_read #(
   input  logic                              aclk,
   input  logic                              aresetn,
 
+  // Address of the reads
   input  logic [Masters-1:0]                mst_arvalid,
   output logic [Masters-1:0]                mst_arready,
   input  logic [Masters-1:0][AddrWidth-1:0] mst_ar_addr,
   input  logic [Masters-1:0][ArWidth-1:0]   mst_ar,
 
+  // Data of the reads
   output logic [Masters-1:0]                mst_rvalid,
   input  logic [Masters-1:0]                mst_rready,
   output logic [Masters-1:0][IdWidth-1:0]   mst_rid,
@@ -46,10 +48,12 @@ module axi_crossbar_read #(
   output logic [Masters-1:0][1:0]           mst_rresp,
   output logic [Masters-1:0]                mst_rlast,
 
+  // Address of the reads
   output logic [Slaves:0]                   slv_arvalid,
   input  logic [Slaves:0]                   slv_arready,
   output logic [Slaves:0][ArWidth-1:0]      slv_ar,
 
+  // Data of the reads
   input  logic [Slaves:0]                   slv_rvalid,
   output logic [Slaves:0]                   slv_rready,
   input  logic [Slaves:0][IdWidth-1:0]      slv_rid,
@@ -81,6 +85,7 @@ module axi_crossbar_read #(
   // The master can show its next burst before the end of this one. Without this bit, the slave would take it too.
   logic [Slaves:0] ar_done;  // the slave has taken the address
 
+  // The last word ends the burst: the slave is free for another master.
   assign finish = slv_rvalid & slv_rready & slv_rlast;
 
   always_ff @(posedge aclk or negedge aresetn) begin

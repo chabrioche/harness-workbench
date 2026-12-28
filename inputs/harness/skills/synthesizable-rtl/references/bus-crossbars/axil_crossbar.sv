@@ -42,25 +42,30 @@ module axil_crossbar #(
 
   // ---- Masters ----
 
+  // Address of the writes
   input  logic [Masters-1:0]                  mst_awvalid,
   output logic [Masters-1:0]                  mst_awready,
   input  logic [Masters-1:0][AddrWidth-1:0]   mst_awaddr,
   input  logic [Masters-1:0][2:0]             mst_awprot,
 
+  // Data of the writes
   input  logic [Masters-1:0]                  mst_wvalid,
   output logic [Masters-1:0]                  mst_wready,
   input  logic [Masters-1:0][DataWidth-1:0]   mst_wdata,
   input  logic [Masters-1:0][DataWidth/8-1:0] mst_wstrb,
 
+  // Responses to the writes
   output logic [Masters-1:0]                  mst_bvalid,
   input  logic [Masters-1:0]                  mst_bready,
   output logic [Masters-1:0][1:0]             mst_bresp,
 
+  // Address of the reads
   input  logic [Masters-1:0]                  mst_arvalid,
   output logic [Masters-1:0]                  mst_arready,
   input  logic [Masters-1:0][AddrWidth-1:0]   mst_araddr,
   input  logic [Masters-1:0][2:0]             mst_arprot,
 
+  // Data of the reads
   output logic [Masters-1:0]                  mst_rvalid,
   input  logic [Masters-1:0]                  mst_rready,
   output logic [Masters-1:0][DataWidth-1:0]   mst_rdata,
@@ -68,25 +73,30 @@ module axil_crossbar #(
 
   // ---- Slaves ----
 
+  // Address of the writes
   output logic [Slaves-1:0]                   slv_awvalid,
   input  logic [Slaves-1:0]                   slv_awready,
   output logic [Slaves-1:0][AddrWidth-1:0]    slv_awaddr,
   output logic [Slaves-1:0][2:0]              slv_awprot,
 
+  // Data of the writes
   output logic [Slaves-1:0]                   slv_wvalid,
   input  logic [Slaves-1:0]                   slv_wready,
   output logic [Slaves-1:0][DataWidth-1:0]    slv_wdata,
   output logic [Slaves-1:0][DataWidth/8-1:0]  slv_wstrb,
 
+  // Responses to the writes
   input  logic [Slaves-1:0]                   slv_bvalid,
   output logic [Slaves-1:0]                   slv_bready,
   input  logic [Slaves-1:0][1:0]              slv_bresp,
 
+  // Address of the reads
   output logic [Slaves-1:0]                   slv_arvalid,
   input  logic [Slaves-1:0]                   slv_arready,
   output logic [Slaves-1:0][AddrWidth-1:0]    slv_araddr,
   output logic [Slaves-1:0][2:0]              slv_arprot,
 
+  // Data of the reads
   input  logic [Slaves-1:0]                   slv_rvalid,
   output logic [Slaves-1:0]                   slv_rready,
   input  logic [Slaves-1:0][DataWidth-1:0]    slv_rdata,

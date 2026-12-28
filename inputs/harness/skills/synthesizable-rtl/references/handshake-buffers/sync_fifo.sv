@@ -34,14 +34,17 @@ module sync_fifo #(
   input  logic                  clk,
   input  logic                  rst_n,
 
+  // The words that come in
   input  logic                  in_valid,
   output logic                  in_ready,
   input  logic [Width-1:0]      in_data,
 
+  // The words that go out
   output logic                  out_valid,
   input  logic                  out_ready,
   output logic [Width-1:0]      out_data,
 
+  // The number of words inside, with the one of the output
   output logic [LevelWidth-1:0] level
 );
 
@@ -62,9 +65,11 @@ module sync_fifo #(
   logic                  write;   // a word goes into the memory
   logic                  read;    // a word goes from the memory to the output register
 
+  // It only looks at registers, so no path comes from out_ready.
   assign in_ready = (stored != LevelWidth'(Depth));
 
   assign write = in_valid && in_ready;
+  // The output register takes the next word as soon as it is empty, or when its word leaves.
   assign read  = (stored != '0) && (!out_valid || out_ready);
 
   assign level = stored + LevelWidth'(out_valid);

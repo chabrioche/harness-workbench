@@ -32,12 +32,14 @@ module axis_upsizer #(
   input  logic                clk,
   input  logic                rst_n,
 
+  // The stream that comes in
   input  logic                in_tvalid,
   output logic                in_tready,
   input  logic [InWidth-1:0]  in_tdata,
   input  logic [InKeep-1:0]   in_tkeep,
   input  logic                in_tlast,
 
+  // The stream that goes out
   output logic                out_tvalid,
   input  logic                out_tready,
   output logic [OutWidth-1:0] out_tdata,

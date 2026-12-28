@@ -34,32 +34,38 @@ module axi_crossbar_write #(
   input  logic                                aclk,
   input  logic                                aresetn,
 
+  // Address of the writes
   input  logic [Masters-1:0]                  mst_awvalid,
   output logic [Masters-1:0]                  mst_awready,
   input  logic [Masters-1:0][AddrWidth-1:0]   mst_aw_addr,
   input  logic [Masters-1:0][AwWidth-1:0]     mst_aw,
 
+  // Data of the writes
   input  logic [Masters-1:0]                  mst_wvalid,
   output logic [Masters-1:0]                  mst_wready,
   input  logic [Masters-1:0][DataWidth-1:0]   mst_wdata,
   input  logic [Masters-1:0][DataWidth/8-1:0] mst_wstrb,
   input  logic [Masters-1:0]                  mst_wlast,
 
+  // Responses to the writes
   output logic [Masters-1:0]                  mst_bvalid,
   input  logic [Masters-1:0]                  mst_bready,
   output logic [Masters-1:0][IdWidth-1:0]     mst_bid,
   output logic [Masters-1:0][1:0]             mst_bresp,
 
+  // Address of the writes
   output logic [Slaves:0]                     slv_awvalid,
   input  logic [Slaves:0]                     slv_awready,
   output logic [Slaves:0][AwWidth-1:0]        slv_aw,
 
+  // Data of the writes
   output logic [Slaves:0]                     slv_wvalid,
   input  logic [Slaves:0]                     slv_wready,
   output logic [Slaves:0][DataWidth-1:0]      slv_wdata,
   output logic [Slaves:0][DataWidth/8-1:0]    slv_wstrb,
   output logic [Slaves:0]                     slv_wlast,
 
+  // Responses to the writes
   input  logic [Slaves:0]                     slv_bvalid,
   output logic [Slaves:0]                     slv_bready,
   input  logic [Slaves:0][IdWidth-1:0]        slv_bid,
@@ -90,6 +96,7 @@ module axi_crossbar_write #(
   logic [Slaves:0] aw_done;  // the slave has taken the address
   logic [Slaves:0] w_done;   // the slave has taken the last word
 
+  // The response ends the burst: the slave is free for another master.
   assign finish = slv_bvalid & slv_bready;
 
   always_ff @(posedge aclk or negedge aresetn) begin

@@ -35,9 +35,11 @@ module crossbar_grant #(
   input  logic                              clk,
   input  logic                              rst_n,
 
+  // One line per master: it asks for the slave of this address
   input  logic [Masters-1:0]                request,
   input  logic [Masters-1:0][AddrWidth-1:0] addr,
 
+  // The line number Slaves is for the addresses that no slave has
   output logic [Slaves:0][Masters-1:0]      grant,  // one line per slave, with one bit at most
   input  logic [Slaves:0]                   finish
 );
@@ -48,6 +50,7 @@ module crossbar_grant #(
   logic [Slaves:0][Masters-1:0]     wants;       // the same shape as grant
   logic [Masters-1:0]               served;      // the masters that already have a slave
 
+  // As arrays of two dimensions, base[s] is the one of the slave s.
   assign base = SlaveBase;
   assign mask = SlaveMask;
 
@@ -60,6 +63,7 @@ module crossbar_grant #(
     wants = '0;
 
     for (int unsigned m = 0; m < Masters; m++) begin
+      // The line of the unknown addresses, unless a slave has this one.
       wants[Slaves][m] = request[m] && !served[m];
 
       for (int unsigned s = 0; s < Slaves; s++) begin
@@ -91,6 +95,7 @@ module crossbar_grant #(
     );
 
     always_ff @(posedge clk or negedge rst_n) begin
+      // The grant does not move until finish, even if the master stops asking: a burst is never cut.
       if (!rst_n)         grant[s] <= '0;
       else if (free)      grant[s] <= chosen;
       else if (finish[s]) grant[s] <= '0;

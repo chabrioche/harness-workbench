@@ -32,18 +32,21 @@ module axis_fifo #(
   input  logic                  clk,
   input  logic                  rst_n,
 
+  // The stream that comes in
   input  logic                  in_tvalid,
   output logic                  in_tready,
   input  logic [Width-1:0]      in_tdata,
   input  logic [KeepWidth-1:0]  in_tkeep,
   input  logic                  in_tlast,
 
+  // The stream that goes out
   output logic                  out_tvalid,
   input  logic                  out_tready,
   output logic [Width-1:0]      out_tdata,
   output logic [KeepWidth-1:0]  out_tkeep,
   output logic                  out_tlast,
 
+  // The number of words inside
   output logic [LevelWidth-1:0] level
 );
 
@@ -51,6 +54,7 @@ module axis_fifo #(
     $error("Width must be a multiple of 8");
   end
 
+  // The three signals of a word cross the FIFO side by side, as one wider word.
   typedef struct packed {
     logic                 last;
     logic [KeepWidth-1:0] keep;

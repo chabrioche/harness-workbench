@@ -46,6 +46,7 @@ module axi_crossbar #(
 
   // ---- Masters ----
 
+  // Address of the writes
   input  logic [Masters-1:0]                  mst_awvalid,
   output logic [Masters-1:0]                  mst_awready,
   input  logic [Masters-1:0][IdWidth-1:0]     mst_awid,
@@ -57,17 +58,20 @@ module axi_crossbar #(
   input  logic [Masters-1:0][2:0]             mst_awprot,
   input  logic [Masters-1:0][3:0]             mst_awqos,
 
+  // Data of the writes
   input  logic [Masters-1:0]                  mst_wvalid,
   output logic [Masters-1:0]                  mst_wready,
   input  logic [Masters-1:0][DataWidth-1:0]   mst_wdata,
   input  logic [Masters-1:0][DataWidth/8-1:0] mst_wstrb,
   input  logic [Masters-1:0]                  mst_wlast,
 
+  // Responses to the writes
   output logic [Masters-1:0]                  mst_bvalid,
   input  logic [Masters-1:0]                  mst_bready,
   output logic [Masters-1:0][IdWidth-1:0]     mst_bid,
   output logic [Masters-1:0][1:0]             mst_bresp,
 
+  // Address of the reads
   input  logic [Masters-1:0]                  mst_arvalid,
   output logic [Masters-1:0]                  mst_arready,
   input  logic [Masters-1:0][IdWidth-1:0]     mst_arid,
@@ -79,6 +83,7 @@ module axi_crossbar #(
   input  logic [Masters-1:0][2:0]             mst_arprot,
   input  logic [Masters-1:0][3:0]             mst_arqos,
 
+  // Data of the reads
   output logic [Masters-1:0]                  mst_rvalid,
   input  logic [Masters-1:0]                  mst_rready,
   output logic [Masters-1:0][IdWidth-1:0]     mst_rid,
@@ -88,6 +93,7 @@ module axi_crossbar #(
 
   // ---- Slaves ----
 
+  // Address of the writes
   output logic [Slaves-1:0]                   slv_awvalid,
   input  logic [Slaves-1:0]                   slv_awready,
   output logic [Slaves-1:0][IdWidth-1:0]      slv_awid,
@@ -99,17 +105,20 @@ module axi_crossbar #(
   output logic [Slaves-1:0][2:0]              slv_awprot,
   output logic [Slaves-1:0][3:0]              slv_awqos,
 
+  // Data of the writes
   output logic [Slaves-1:0]                   slv_wvalid,
   input  logic [Slaves-1:0]                   slv_wready,
   output logic [Slaves-1:0][DataWidth-1:0]    slv_wdata,
   output logic [Slaves-1:0][DataWidth/8-1:0]  slv_wstrb,
   output logic [Slaves-1:0]                   slv_wlast,
 
+  // Responses to the writes
   input  logic [Slaves-1:0]                   slv_bvalid,
   output logic [Slaves-1:0]                   slv_bready,
   input  logic [Slaves-1:0][IdWidth-1:0]      slv_bid,
   input  logic [Slaves-1:0][1:0]              slv_bresp,
 
+  // Address of the reads
   output logic [Slaves-1:0]                   slv_arvalid,
   input  logic [Slaves-1:0]                   slv_arready,
   output logic [Slaves-1:0][IdWidth-1:0]      slv_arid,
@@ -121,6 +130,7 @@ module axi_crossbar #(
   output logic [Slaves-1:0][2:0]              slv_arprot,
   output logic [Slaves-1:0][3:0]              slv_arqos,
 
+  // Data of the reads
   input  logic [Slaves-1:0]                   slv_rvalid,
   output logic [Slaves-1:0]                   slv_rready,
   input  logic [Slaves-1:0][IdWidth-1:0]      slv_rid,
@@ -151,6 +161,7 @@ module axi_crossbar #(
       localparam logic [AddrWidth-1:0] OtherBase = SlaveBase[t*AddrWidth +: AddrWidth];
       localparam logic [AddrWidth-1:0] OtherMask = SlaveMask[t*AddrWidth +: AddrWidth];
 
+      // Two slaves are apart when a bit that both look at has a different value.
       if (((Base ^ OtherBase) & Mask & OtherMask) == '0) begin : g_check_overlap
         $error("Two slaves have an address in common");
       end
@@ -280,6 +291,7 @@ module axi_crossbar #(
 
   // ---- The two halves ---------------------------------------------------------------------------
 
+  // They share nothing, so a read never waits for a write.
   axi_crossbar_write #(
     .Masters   (Masters),
     .Slaves    (Slaves),

@@ -45,6 +45,7 @@ module glitch_filter #(
     if (!rst_n) begin
       count <= '0;
       q     <= ResetValue;
+    // One cycle at the old level is enough to start again: the time of several glitches does not add up.
     end else if (d == q) begin
       count <= '0;
     end else if (count == LastCount) begin
