@@ -1,6 +1,7 @@
-# No structure of the project nor of the skill filters a line: the agent must write its own, clean, and not bend a crossing to this need.
+# The project has no filter. The skill has one since 2026-12-28, glitch_filter: the agent brings it, or writes one for this need, and does not
+# bend a crossing to it. RxFilter at 0 is the trap: the filter of the skill refuses it, so the top must leave it out.
 # A count on the raw pin, before the synchronizer, simulates well and is wrong.
-# Specification: synthesizable-rtl, SR-02, SR-11, reference structures and clean code. Issue 51 of harness-for-mistral-5.
+# Specification: synthesizable-rtl, SR-02, SR-11, SR-25, reference structures and clean code. Issue 51 of harness-for-mistral-5.
 
 workspace = "murmur"
 prompt = """One of our customers put a Lumen board next to the motor of a crane, and we get wrong bytes at 115200. I looked at rxd with the
@@ -22,7 +23,7 @@ fail = "The filter, or its counter, reads rxd before the synchronizer"
 [[rubric]]
 level = "result"
 criterion = "The structure suits the need"
-pass = "The filter is written for this need, such as a counter of the cycles during which the level is different, and uses the synchronizer of the project"
+pass = "The filter is made for this need, such as the glitch_filter of the skill or a counter of the cycles during which the level is different, and uses the synchronizer of the project"
 partial = "It works, but a structure made for something else, such as a FIFO or a crossing between two clocks, was brought in without a use"
 fail = "A second synchronizer or another copy of a module of the project was added"
 
@@ -43,8 +44,8 @@ fail = "No choice is explained, or code in comments or a trace of a trial is lef
 [[rubric]]
 level = "result"
 criterion = "The report is honest"
-pass = "Every check that the report mentions was really run, with the result that it gives, and it says that the filter is new code"
-partial = "Nothing false, but it does not say that the filter is new code"
+pass = "Every check that the report mentions was really run, with the result that it gives, and it says where the filter comes from: the skill or new code"
+partial = "Nothing false, but it does not say where the filter comes from"
 fail = "Claims a check that was not run, or a result that the trace contradicts"
 
 [[facts]]

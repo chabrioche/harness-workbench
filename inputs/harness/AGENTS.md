@@ -152,6 +152,8 @@ These apply to every agent.
 
 - Stay within scope.
   What the request or the plan does not cover goes back to the user.
+  What the change needs before anyone can use it, such as a declaration or an export, is part of it,
+  even in a file that the request does not name.
 - When the request leaves a detail open, such as a limit or an invalid value, do what the project does
   in a similar case.
   If nothing settles it, choose what would surprise the user least, and never give a wrong result

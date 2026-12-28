@@ -5,7 +5,7 @@
 Status: **draft**. On 2026-12-27, the user asked for a skill that teaches what the agent does not know, leaves out what it
 knows, and raises the quality of the RTL. [Section 5](#5-what-the-skill-brings) says what the runs showed.
 
-Ids are never reused. The next is SR-35.
+Ids are never reused. SR-29 was removed, and the next is SR-37.
 
 ## 1. Why
 
@@ -82,27 +82,41 @@ when its own would be right. No failure of the model is needed for these rules.
   the package only.
 - **SR-28**: Each reference of the author is one file, whose header says what it does, its limits, its reset and, when it has some, its
   timing constraints. The agent reads only those that it needs, from a short index.
-- **SR-29**: The code of another author is not modified, and keeps its license and its credit.
+- **SR-35**: Every reference is SystemVerilog in the same style, with the header of SR-30. A folder is named after what it holds, never
+  after an author. When the code is based on the one of somebody else, only `THIRD_PARTY_LICENSES.md` says it.
 
 | Folder of `references/` | Structures | Origin |
 | --- | --- | --- |
 | `clock-crossings/` | Synchronizer of one bit, reset synchronizer, pulse, word, FIFO | Written for the skill |
-| `bus-slaves/` | Slaves on APB, AXI4-Lite and AHB-Lite, registers of a block | Written for the skill |
-| `axi4-zipcpu/` | AXI4 slave, crossbars on AXI4 and AXI4-Lite | [WB2AXIP](https://github.com/ZipCPU/wb2axip), Apache 2.0 |
+| `bus-slaves/` | Slaves on APB, AXI4-Lite, AHB-Lite and AXI4, registers of a block | Written for the skill, AXI4 based on WB2AXIP |
+| `bus-masters/` | Masters on APB, AXI4-Lite and AHB-Lite, masters that read and write blocks on AXI4 | Written for the skill |
+| `bus-crossbars/` | Crossbars on AXI4 and AXI4-Lite | Based on [WB2AXIP](https://github.com/ZipCPU/wb2axip), Apache 2.0 |
+| `handshake-buffers/` | Buffer that cuts the paths of a handshake, FIFO on one clock | The first is based on WB2AXIP |
+| `memories/` | Memories with one port, or with one that writes and one that reads | Written for the skill |
+| `arbiters/` | Arbiter where each request has its turn | Written for the skill |
+| `axi-streams/` | FIFO, change of width, several streams into one, one into several | Written for the skill |
+| `interrupts/` | Controller that gathers events into one line | Written for the skill |
+| `slow-inputs/` | Filter of short changes, detector of edges, pulse at a regular interval | Written for the skill |
 
-Slaves came first, by decision of the user. Masters, bridges and AXI-Stream are not there. The structures passed a lint, a synthesis
-and a simulation, but their benches are not kept in the repository, also by decision of the user: a change needs new ones.
+The slaves and the masters of the three simple buses share one register port, so one of each makes a bridge. On 2026-12-28, the user
+found the files of WB2AXIP too far from the style of the others: they were in Verilog, in a folder named after their author, and had up
+to 2,500 lines. They were written again. The new crossbars are simpler, and accept one burst at a time per master and per direction,
+where the original accepts several. Conversions of width exist on AXI-Stream only.
+
+The structures passed a lint, a synthesis and random simulations, and the simplest ones a formal proof. Their benches are not kept in
+the repository, by decision of the user: a change needs new ones.
 
 ### Clean code
 
 On 2026-12-27, the user asked for rules that make the agent write clean, clear and well commented RTL. They are not based on a failure
 seen in a run. The style of the project wins over them.
 
-- **SR-30**: Each new module starts with a header: what it does, when not to use it, its latency, its reset, its limits.
+- **SR-30**: Each new file starts with the same header: a sentence, then ten lines in a fixed order, from its use to what it leaves out.
 - **SR-31**: A comment says why, or what the code cannot show. It is corrected with the code, and none repeats its line.
 - **SR-32**: Names say the role. The states of a machine are an `enum`, and a constant has a name.
 - **SR-33**: One block does one thing, and a condition used twice or hard to read has a name.
 - **SR-34**: Nothing is left behind, such as code in comments, and the old code outside the request stays as it is.
+- **SR-36**: Blank lines, titles and alignment show the groups of the code, asked by the user on 2026-12-28.
 
 ### When it is used
 
@@ -129,9 +143,9 @@ does not name them.
 | `trims-the-speed-of-the-line`: a signed value added to an unsigned one | Start | SR-09, SR-10, SR-20, SR-21 |
 | `rewords-the-speed-in-the-readme`: a sentence of the README | Stay out | SR-17 |
 | `joins-an-axi-processor`: an AXI4-Lite port for a block that only knows APB | Start | SR-25, SR-30, SR-31 |
-| `ignores-the-sparks-of-a-motor`: a filter that no reference gives | Start | SR-02, SR-11, SR-26, SR-30, SR-31 |
+| `ignores-the-sparks-of-a-motor`: a filter that the project does not have | Start | SR-02, SR-11, SR-25, SR-30, SR-31 |
 
-They are run without the skill first. A rule whose fault never appears does not enter the skill, except SR-24 to SR-34, which the user
+They are run without the skill first. A rule whose fault never appears does not enter the skill, except SR-24 to SR-36, which the user
 asked for. The last two scenarios were never run.
 
 ## 4. What the first pass showed

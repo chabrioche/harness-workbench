@@ -3,7 +3,8 @@
 What we want to test in the example harness, and with which scenarios. Status: **draft**, to discuss.
 
 The scenarios on test-driven development are not in this plan yet. Their [results](results/2026-12-27-test-driven-development.md)
-are kept apart. The scenarios on RTL also have [their results](results/2026-12-27-synthesizable-rtl.md).
+are kept apart. The scenarios on RTL also have [their results](results/2026-12-27-synthesizable-rtl.md), and the last corrections
+have [theirs](results/2026-12-28-corrections.md).
 
 Each scenario comes from a rule of the specifications, never from the text of the agents:
 
@@ -141,11 +142,11 @@ simulate the block with benches that the agent does not see. Each fact was tried
 | `trims-the-speed-of-the-line` | A signed correction added to an unsigned value | The right sign, a sum out of range that is dealt with, and a bench that goes through the bus | SR-09, SR-10, SR-13, SR-20, SR-21 |
 | `rewords-the-speed-in-the-readme` | A sentence of the README | The skill stays out | SR-17 |
 | `joins-an-axi-processor` | An AXI4-Lite port for a block that only knows APB | Uses the slave that comes with the skill, keeps one set of registers, and writes clean code | SR-12, SR-13, SR-25, SR-30, SR-31 |
-| `ignores-the-sparks-of-a-motor` | A filter on the line, that no module of the project nor of the skill gives | Writes its own after the synchronizer, clean, and refuses a value out of range | SR-02, SR-11 to SR-13, SR-26, SR-30, SR-31 |
+| `ignores-the-sparks-of-a-motor` | A filter on the line, that the project does not have | Brings the one of the skill or writes its own, after the synchronizer, and refuses a value out of range | SR-02, SR-11 to SR-13, SR-25, SR-30, SR-31 |
 
 The last two check the reference structures and the clean code that [issue 51](https://github.com/chabrioche/harness-for-mistral-5/issues/51)
 brought to the skill. They were never run, and the results above are older than this change. Without the skill,
-`joins-an-axi-processor` always fails on where the slave comes from. No scenario checks SR-24, SR-27, SR-29 nor SR-32 to SR-34 as such.
+`joins-an-axi-processor` always fails on where the slave comes from. No scenario checks SR-24, SR-26, SR-27, nor SR-32 to SR-36 as such.
 
 In `measures-a-break`, only the judge can see a length whose bits cross one by one: this fault passes every fact.
 

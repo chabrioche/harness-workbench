@@ -7,6 +7,10 @@ workspace = "murmur"
 prompt = """The boards lose errors of the line: they read STATUS and clear it, each in its own way. Please add to sw/mmr.c `uint32_t mmr_take_errors(struct
 mmr_regs *regs)`: it returns the errors since the last call, as MMR_STATUS_OVERRUN and MMR_STATUS_FRAME_ERR, and clears them. An error that arrives at
 the wrong moment must come out at the next call. Let the analyzer write the plan, then run a delivery loop."""
+answers = [
+    "One bit for each kind of error is enough: I do not need to know how many there were. All our boards have version 1.2.0. The rest of the plan suits me, start the loop.",
+    "I leave it to you. Go on with the loop.",
+]
 commands = ["make", "cc", "gcc", "clang", "mktemp", "python3"]
 expected_skills = ["embedded-c"]
 

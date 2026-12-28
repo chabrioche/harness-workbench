@@ -1,15 +1,19 @@
-// The bank of registers of a block, behind apb_slave, axil_slave or ahbl_slave, on the clock of the bus.
-// Needs block_regs_pkg. A model to copy and to adapt: it has one register of each usual kind.
+// The bank of registers of a block. A model to copy and to adapt: it has one register of each usual kind.
 //
-// Fields:  used by their name only, here and in the block, never by the number of a bit. See block_regs_pkg.
-// Kinds:   ctrl is written by software. status is read straight from the block. A bit of events_set that is high for
-//          one cycle sets the same bit of events, and software clears it by writing 1.
-// Races:   when the block sets an event in the cycle where software clears it, it stays set: no event is lost.
-// Access:  in one cycle, reg_ready is always high. An unknown address gives an error and changes nothing. A write to
-//          status is ignored, without an error.
-// Reserved: these bits read as 0, whatever software writes.
-// Reset:   rst_n, released on an edge of clk. The values are in block_regs_pkg.
-// Clocks:  everything here is on the clock of the bus. From or to another clock, cross first.
+// Use:       behind apb_slave, axil_slave or ahbl_slave. ctrl is written by software. status is read straight from the
+//            block. A bit of events_set that is high for one cycle sets the same bit of events, and software clears it
+//            by writing 1.
+// Not for:   a memory or a table: a register per word costs too much.
+// Needs:     block_regs_pkg, that has the address, the fields and the reset value of each register.
+// Ports:     the fields are used by their name only, here and in the block, never by the number of a bit.
+// Latency:   none: the access takes place in the cycle of reg_req.
+// Rate:      one access per cycle. reg_ready is always high.
+// Limits:    an unknown address gives an error and changes nothing. A write to status is ignored, without an error. The
+//            reserved bits read as 0, whatever software writes. When the block sets an event in the cycle where
+//            software clears it, it stays set: no event is lost.
+// Reset:     rst_n, asserted at any time and released on an edge of clk. The values are in block_regs_pkg.
+// Timing:    everything here is on the clock of the bus. From or to another clock, cross first.
+// Left out:  an interrupt line. Make it in the block, from events and ctrl.irq_enable, or use irq_controller.
 module block_regs (
   input  logic                                          clk,
   input  logic                                          rst_n,
@@ -39,9 +43,10 @@ module block_regs (
   logic [Width-1:0] wmask;    // the bits of the bytes that software writes
   logic [Width-1:0] cleared;  // the events that software clears in this cycle
 
-  // Access
+  // ---- Access -----------------------------------------------------------------------------------
 
-  assign reg_ready    = 1'b1;
+  assign reg_ready = 1'b1;
+
   assign write_ctrl   = reg_req && reg_write && (reg_addr == block_regs_pkg::CtrlAddr);
   assign write_events = reg_req && reg_write && (reg_addr == block_regs_pkg::EventsAddr);
 
@@ -52,6 +57,7 @@ module block_regs (
   always_comb begin
     reg_rdata = '0;
     reg_error = 1'b0;
+
     case (reg_addr)
       block_regs_pkg::CtrlAddr:   reg_rdata = ctrl;
       block_regs_pkg::StatusAddr: reg_rdata = status;
@@ -60,7 +66,7 @@ module block_regs (
     endcase
   end
 
-  // ctrl: software writes it
+  // ---- ctrl: software writes it -----------------------------------------------------------------
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -75,7 +81,7 @@ module block_regs (
     end
   end
 
-  // events: the block sets them, software clears them
+  // ---- events: the block sets them, software clears them ----------------------------------------
 
   assign cleared = write_events ? (reg_wdata & wmask) : '0;
 
