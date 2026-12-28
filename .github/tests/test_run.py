@@ -704,7 +704,10 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.command("card").returncode, 0)
         self.assertIn("150 per run, from 1 run", self.command("run", "answers-a-question").stdout)
         self.command("judge", "--yes")
-        self.assertEqual((self.results()["runs"][0]["status"], self.results()["runs_from"]), ("success", graded.name))
+        # Not self.results(): a campaign of the same second takes the name of the deleted one, and sorts before `graded`.
+        again, = set(self.outputs()) - {graded}
+        results = json.loads((again / "results.json").read_text())
+        self.assertEqual((results["runs"][0]["status"], results["runs_from"]), ("success", graded.name))
 
     def test_a_campaign_without_a_copy_of_its_harness_is_not_diagnosed(self):
         self.run_one(judge="fail")
