@@ -3,7 +3,8 @@
 What we want to test in the example harness, and with which scenarios. Status: **draft**, to discuss.
 
 The scenarios on test-driven development are not in this plan yet. Their [results](results/2026-12-27-test-driven-development.md)
-are kept apart. The scenarios on RTL also have [their results](results/2026-12-27-synthesizable-rtl.md).
+are kept apart. The scenarios on RTL also have [their results](results/2026-12-27-synthesizable-rtl.md), and the last corrections
+have [theirs](results/2026-12-28-corrections.md).
 
 Each scenario comes from a rule of the specifications, never from the text of the agents:
 
