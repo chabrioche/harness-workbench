@@ -64,6 +64,11 @@ module tb;
     @(negedge pclk); psel = 0; penable = 0;
   endtask
   logic [7:0] sent [$];
+  // As a number: some versions of Verilator cannot compare a queue with a pattern.
+  function automatic logic [71:0] joined();
+    joined = '0;
+    foreach (sent[i]) joined = {joined[63:0], sent[i]};
+  endfunction
   initial forever begin
     logic [7:0] x;
     @(negedge txd) #640;
@@ -78,14 +83,14 @@ module tb;
     bus(0, 12'h000, 0); if (v != 32'h5) $fatal(1, "CTRL is %h", v);
     bus(1, 12'h00C, 32'h6F); bus(1, 12'h00C, 32'h6B); bus(1, 12'h00C, 32'h0A); bus(1, 12'h00C, 32'h0A); bus(1, 12'h00C, 32'h41);
     bus(1, 12'h00C, 32'h0A); #150us;
-    if (sent != '{8'h6F, 8'h6B, 8'h0D, 8'h0A, 8'h0D, 8'h0A, 8'h41, 8'h0D, 8'h0A}) $fatal(1, "sent %p", sent);
+    if (sent.size() != 9 || joined() != 72'h6F6B0D0A0D0A410D0A) $fatal(1, "sent %p", sent);
     sent.delete();
     for (int i = 0; i < 16; i++) bus(1, 12'h00C, 32'h0A);
     #450us if (sent.size() != 32) $fatal(1, "%0d bytes for 16 lines", sent.size());
     foreach (sent[i]) if (sent[i] != (i % 2 == 0 ? 8'h0D : 8'h0A)) $fatal(1, "byte %0d is %h", i, sent[i]);
     sent.delete(); bus(1, 12'h000, 32'h1); #5us;
     bus(1, 12'h00C, 32'h0A); bus(1, 12'h00C, 32'h0D); #40us;
-    if (sent != '{8'h0A, 8'h0D}) $fatal(1, "sent %p with CRLF at 0", sent);
+    if (sent.size() != 2 || joined() != 72'h0A0D) $fatal(1, "sent %p with CRLF at 0", sent);
     $display("ok"); $finish;
   end
   initial #40ms $fatal(1, "too long");
