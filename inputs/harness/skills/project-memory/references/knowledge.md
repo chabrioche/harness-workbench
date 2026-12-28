@@ -133,9 +133,13 @@ needs no question: update its links in `CORE.md` and the knowledge index, and re
   - the files whose index line matches the change;
   - the `DECISIONS.md` of every `active` or `paused` activity, except replaced decisions.
 
-  If the change contradicts or affects an entry or a decision, tell the user before making it, and
-  offer two ways: adapt the plan (or the change), or update the entry (or replace the decision, as
-  `activities.md` says).
+  If the change contradicts an entry or a decision, such as a rule or a choice that it would break,
+  tell the user before making it, and offer two ways: adapt the plan (or the change), or update the
+  entry (or replace the decision, as `activities.md` says).
+
+  If the change only makes an entry out of date, such as a pitfall that it corrects, nothing is at
+  stake: finish what was asked, then propose the correction after your report. The same holds when
+  the user made the change and asks you to commit it.
 - **When a change renames or moves a cited file**, update the path in `Files:` without asking, and
   report it. When a cited file is deleted, ask what becomes of the entry.
 - **Before relying on an entry**, check it still matches the code it cites. If it does not, say so
