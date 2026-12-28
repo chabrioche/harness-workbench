@@ -1,9 +1,16 @@
 // Makes the reset of one clock from an asynchronous reset: asserted at once, released on an edge of clk.
 //
-// Use:     once per clock, all from the same arst_n.
-// Not for: a reset made by logic, which can glitch: put it in a register first.
-// Latency: none to assert, even if clk is stopped. Stages edges of clk to release.
-// Project: if it has its own reset synchronizer, it goes here.
+// Use:       once per clock, all from the same arst_n.
+// Not for:   a reset made by logic, which can glitch: put it in a register first.
+// Needs:     none. If the project has its own reset synchronizer, it goes here.
+// Ports:     arst_n and rst_n are both active low.
+// Latency:   none to assert, even if clk is stopped. Stages edges of clk to release.
+// Rate:      none.
+// Limits:    two clocks do not leave their reset in the same instant. A block between them must accept that.
+// Reset:     arst_n itself.
+// Timing:    the path to arst_n has no relation with clk: declare it as a false path. The registers of chain stay close
+//            together.
+// Left out:  a minimum length for the reset.
 module cdc_reset_sync #(
   parameter int unsigned Stages = 2  // 2 or more
 ) (

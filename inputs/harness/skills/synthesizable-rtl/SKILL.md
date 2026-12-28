@@ -35,14 +35,18 @@ The report says where each structure comes from, what you adapted, and for one o
 | A stream of words to another clock | `clock-crossings/cdc_fifo.sv` | `cdc_sync_bit.sv` |
 | Slave on APB, AXI4-Lite or AHB-Lite | `bus-slaves/apb_slave.sv`, `axil_slave.sv` or `ahbl_slave.sv` | |
 | Registers of a block, behind one of these slaves | `bus-slaves/block_regs.sv`, a model to adapt | `block_regs_pkg.sv` |
-| Slave on AXI4, with bursts | `axi4-zipcpu/demofull.v` | `skidbuffer.v`, `axi_addr.v` |
-| Several masters and slaves on AXI4-Lite | `axi4-zipcpu/axilxbar.v` | `skidbuffer.v`, `addrdecode.v` |
-| Several masters and slaves on AXI4 | `axi4-zipcpu/axixbar.v` | `skidbuffer.v`, `addrdecode.v` |
+| Memory on AXI4, with bursts | `bus-slaves/axi_slave.sv` | |
+| Master on APB, AXI4-Lite or AHB-Lite, one access at a time | `bus-masters/apb_master.sv`, `axil_master.sv` or `ahbl_master.sv` | |
+| Bridge between two of these three buses | the slave of the first bus and the master of the second | |
+| Master on AXI4 that reads or writes blocks, as a DMA does | `bus-masters/axi_read_master.sv` or `axi_write_master.sv` | `axi_burst_splitter.sv` |
+| Several masters or slaves on AXI4 | `bus-crossbars/axi_crossbar.sv` | the folder, without `axil_crossbar.sv` |
+| Several masters or slaves on AXI4-Lite | `bus-crossbars/axil_crossbar.sv` | the folder |
+| A handshake too slow for the clock | `handshake-buffers/skid_buffer.sv` | |
 
+- **The slaves and the masters of APB, AXI4-Lite and AHB-Lite share one register port,** the signals `reg_*`. The slave drives it and
+  the master obeys it, so a bridge is one of each, with these signals connected by name and no logic between them.
 - **New registers:** describe the fields with a `typedef struct packed` in a package, with their reset values, and use them by
   name. A field then moves by changing the package only.
-- **The files of `axi4-zipcpu/`** come from another author. Do not modify them, and copy the text of `THIRD_PARTY_LICENSES.md` to
-  where the project keeps its credits. They have up to 2,500 lines: read the comment at the top and the ports, not the rest.
 
 ## In the RTL
 
@@ -68,8 +72,26 @@ The report says where each structure comes from, what you adapted, and for one o
 RTL that works and that nobody understands is not finished: somebody will change it without you. The style of the project wins.
 Where it has none, take `references/bus-slaves/axil_slave.sv` as the model.
 
-- **Each new module starts with a header:** what it does, when not to use it, its latency, its reset, and what happens at its
-  limits. Somebody can use the module without reading its body.
+- **Each new file starts with the same header,** so that somebody can use the module without reading its body: one sentence that says
+  what it does, then these ten lines, always all of them and in this order. Write `none` when there is nothing to say.
+
+  ```systemverilog
+  // Counts the pulses of an input, and gives their number each time that the software asks for it.
+  //
+  // Use:       the need that it answers.
+  // Not for:   the close needs that it does not answer, and what to use instead.
+  // Needs:     the other files that it instantiates or imports.
+  // Ports:     the rules of the handshakes, the units, the meaning of the addresses.
+  // Latency:   in cycles, from which event to which one.
+  // Rate:      how often it accepts or gives something.
+  // Limits:    what happens at the limits: full, empty, an error, a value out of range.
+  // Reset:     its name, its kind, and what is lost.
+  // Timing:    the paths without a register, and the constraints that the project must add.
+  // Left out:  what somebody could expect and will not find.
+  ```
+- **The code breathes.** A blank line separates two groups of ports, the declarations from the logic, and two steps of the same block.
+  None inside a group that is read at once. A long module has titles, such as `// ---- Writes -----`. In a group, the names, the
+  `=` and the comments are aligned.
 - **A comment says why,** or what the code cannot show: a choice, a trap, an assumption on another block. Remove one that repeats
   the line, such as `// increment the counter`. When you change the code, correct its comments and its header too.
 - **A name says the role,** with its unit or its active level when they matter: `timeout_cycles`, `rst_n`. A signal keeps its

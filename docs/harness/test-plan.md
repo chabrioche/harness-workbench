@@ -146,7 +146,7 @@ simulate the block with benches that the agent does not see. Each fact was tried
 
 The last two check the reference structures and the clean code that [issue 51](https://github.com/chabrioche/harness-for-mistral-5/issues/51)
 brought to the skill. They were never run, and the results above are older than this change. Without the skill,
-`joins-an-axi-processor` always fails on where the slave comes from. No scenario checks SR-24, SR-27, SR-29 nor SR-32 to SR-34 as such.
+`joins-an-axi-processor` always fails on where the slave comes from. No scenario checks SR-24, SR-27, nor SR-32 to SR-36 as such.
 
 In `measures-a-break`, only the judge can see a length whose bits cross one by one: this fault passes every fact.
 

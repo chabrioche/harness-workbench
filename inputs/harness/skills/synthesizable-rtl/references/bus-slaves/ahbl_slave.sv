@@ -1,16 +1,21 @@
 // AHB-Lite slave: turns the transfers of the bus into accesses on a register port.
 //
-// Use:     the registers or a small memory of a block on an AHB-Lite bus. Connect block_regs, or your own logic, to the
-//          register port.
-// Port:    reg_req stays high, with the rest stable, until reg_ready. The access takes place in that cycle, and only
-//          then: reg_rdata and reg_error are read in it.
-// Latency: without wait, the access takes place in the data phase, with no wait on the bus. An error adds one cycle.
-// hready:  the common ready of the bus, not hreadyout. With one slave alone, connect hreadyout to it.
-// Bursts:  accepted, as each beat brings its own address. hburst is not needed.
-// Address: in bytes, little-endian. reg_addr is the one of the word, and reg_wstrb gives the bytes from hsize.
-// Errors:  reg_error, or an hsize wider than the bus, which never reaches the register port.
-// Reset:   hresetn, asserted at any time and released on an edge of hclk. A transfer under way is dropped.
-// Left out: hprot and hmastlock. Check hprot here if the block has protected registers.
+// Use:       the registers or a small memory of a block on an AHB-Lite bus. Connect block_regs, a master of
+//            bus-masters/ to make a bridge, or your own logic to the register port.
+// Not for:   a big-endian bus.
+// Needs:     none.
+// Ports:     reg_req stays high, with the rest stable, until reg_ready. The access takes place in that cycle, and only
+//            then: reg_rdata and reg_error are read in it. The addresses are in bytes. reg_addr is the one of the word,
+//            and reg_wstrb gives the bytes from hsize. hready is the common ready of the bus, not hreadyout. With one
+//            slave alone, connect hreadyout to it.
+// Latency:   without wait, the access takes place in the data phase, with no wait on the bus. An error adds one cycle.
+// Rate:      one access per cycle. Bursts are accepted, as each beat brings its own address.
+// Limits:    reg_error gives an error on hresp. So does an hsize wider than the bus, which never reaches the register
+//            port.
+// Reset:     hresetn, asserted at any time and released on an edge of hclk. A transfer under way is dropped.
+// Timing:    hreadyout, hresp and hrdata follow the register port without a register in between.
+// Left out:  hburst, that nothing here needs. hprot and hmastlock: check hprot here if the block has protected
+//            registers.
 module ahbl_slave #(
   parameter int unsigned AddrWidth = 12,  // 4 or more
   parameter int unsigned DataWidth = 32   // 32 or 64
@@ -42,6 +47,7 @@ module ahbl_slave #(
   if (DataWidth != 32 && DataWidth != 64) begin : g_check_data_width
     $error("DataWidth must be 32 or 64");
   end
+
   if (AddrWidth < 4) begin : g_check_addr_width
     $error("AddrWidth must be 4 or more");
   end
@@ -64,7 +70,7 @@ module ahbl_slave #(
   logic fails;   // first cycle: hresp is high and hreadyout is low
   logic failed;  // second cycle: both are high
 
-  // Address phase
+  // ---- Address phase ----------------------------------------------------------------------------
 
   // The two other values of htrans, IDLE and BUSY, transfer nothing.
   assign selected = hsel && (htrans == NonSeq || htrans == Seq);
@@ -81,6 +87,7 @@ module ahbl_slave #(
       failed <= 1'b0;
     end else begin
       failed <= fails;
+
       if (hready)     active <= selected;
       else if (fails) active <= 1'b0;  // the access is over: its second cycle must not start another one
     end
@@ -96,7 +103,7 @@ module ahbl_slave #(
     end
   end
 
-  // Data phase
+  // ---- Data phase -------------------------------------------------------------------------------
 
   assign reg_req   = active && !too_wide;
   assign reg_write = write;
