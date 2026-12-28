@@ -1,21 +1,31 @@
-// AHB-Lite slave: turns the transfers of the bus into accesses on a register port.
+// =================================================================================================
+//  ahbl_slave
 //
-// Use:       the registers or a small memory of a block on an AHB-Lite bus. Connect block_regs, a master of
-//            bus-masters/ to make a bridge, or your own logic to the register port.
-// Not for:   a big-endian bus.
-// Needs:     none.
-// Ports:     reg_req stays high, with the rest stable, until reg_ready. The access takes place in that cycle, and only
-//            then: reg_rdata and reg_error are read in it. The addresses are in bytes. reg_addr is the one of the word,
-//            and reg_wstrb gives the bytes from hsize. hready is the common ready of the bus, not hreadyout. With one
-//            slave alone, connect hreadyout to it.
-// Latency:   without wait, the access takes place in the data phase, with no wait on the bus. An error adds one cycle.
-// Rate:      one access per cycle. Bursts are accepted, as each beat brings its own address.
-// Limits:    reg_error gives an error on hresp. So does an hsize wider than the bus, which never reaches the register
-//            port.
-// Reset:     hresetn, asserted at any time and released on an edge of hclk. A transfer under way is dropped.
-// Timing:    hreadyout, hresp and hrdata follow the register port without a register in between.
-// Left out:  hburst, that nothing here needs. hprot and hmastlock: check hprot here if the block has protected
-//            registers.
+//  AHB-Lite slave: turns the transfers of the bus into accesses on a register port.
+// =================================================================================================
+//  Use        The registers or a small memory of a block on an AHB-Lite bus. Connect block_regs, a
+//             master of bus-masters/ to make a bridge, or your own logic to the register port.
+//  Not for    A big-endian bus.
+//
+//  Ports      reg_req stays high, with the rest stable, until reg_ready. The access takes place in
+//             that cycle, and only then: reg_rdata and reg_error are read in it. The addresses are
+//             in bytes. reg_addr is the one of the word, and reg_wstrb gives the bytes from hsize.
+//             hready is the common ready of the bus, not hreadyout. With one slave alone, connect
+//             hreadyout to it.
+//  Latency    Without wait, the access takes place in the data phase, with no wait on the bus. An
+//             error adds one cycle.
+//  Rate       One access per cycle. Bursts are accepted, as each beat brings its own address.
+//
+//  Limits     reg_error gives an error on hresp. So does an hsize wider than the bus, which never
+//             reaches the register port.
+//  Reset      hresetn, asserted at any time and released on an edge of hclk. A transfer under way
+//             is dropped.
+//  Timing     hreadyout, hresp and hrdata follow the register port without a register in between.
+//
+//  Left out   Hburst, that nothing here needs. hprot and hmastlock: check hprot here if the block
+//             has protected registers.
+// =================================================================================================
+
 module ahbl_slave #(
   parameter int unsigned AddrWidth = 12,  // 4 or more
   parameter int unsigned DataWidth = 32   // 32 or 64

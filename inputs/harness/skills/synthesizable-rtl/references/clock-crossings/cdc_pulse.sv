@@ -1,15 +1,25 @@
-// Moves an event from src_clk to dst_clk: one accepted pulse gives one pulse of one cycle of dst_clk.
+// =================================================================================================
+//  cdc_pulse
 //
-// Use:       events that are rare enough to wait for src_ready.
-// Not for:   an event with data: use cdc_word. Events that come close together: count them, and send the count.
-// Needs:     cdc_sync_bit.
-// Ports:     one event is accepted in each cycle where src_pulse and src_ready are both high.
-// Latency:   Stages edges of dst_clk.
-// Rate:      src_ready comes back about Stages + 1 edges of dst_clk, then Stages edges of src_clk, after an event.
-// Limits:    while src_ready is low, src_pulse is ignored: hold it, or the event is lost.
-// Reset:     both sides together, from the same source. With one side alone, an event can appear or be lost.
-// Timing:    only single bits cross, through cdc_sync_bit: see its header.
-// Left out:  none.
+//  Moves an event from src_clk to dst_clk: one accepted pulse gives one pulse of one cycle of
+//  dst_clk.
+// =================================================================================================
+//  Use        Events that are rare enough to wait for src_ready.
+//  Not for    An event with data: use cdc_word. Events that come close together: count them, and
+//             send the count.
+//  Needs      cdc_sync_bit.
+//
+//  Ports      One event is accepted in each cycle where src_pulse and src_ready are both high.
+//  Latency    Stages edges of dst_clk.
+//  Rate       src_ready comes back about Stages + 1 edges of dst_clk, then Stages edges of src_clk,
+//             after an event.
+//
+//  Limits     While src_ready is low, src_pulse is ignored: hold it, or the event is lost.
+//  Reset      Both sides together, from the same source. With one side alone, an event can appear
+//             or be lost.
+//  Timing     Only single bits cross, through cdc_sync_bit: see its header.
+// =================================================================================================
+
 module cdc_pulse #(
   parameter int unsigned Stages = 2  // 2 or more
 ) (

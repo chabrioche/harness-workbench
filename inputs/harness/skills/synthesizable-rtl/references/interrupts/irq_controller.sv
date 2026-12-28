@@ -1,20 +1,31 @@
-// Gathers the events of several sources into one interrupt line, with registers to see, enable and clear them.
+// =================================================================================================
+//  irq_controller
 //
-// Use:       a block or a small system with several events and one interrupt line. Behind apb_slave, axil_slave or
-//            ahbl_slave.
-// Not for:   a processor that already has a controller with a line per source.
-// Needs:     irq_controller_pkg, that has the addresses of the registers.
-// Ports:     source is on clk, and each bit is high for one cycle or more. For the register port, the access takes
-//            place in the cycle where reg_req and reg_ready are both high.
-// Latency:   two cycles from source to irq.
-// Rate:      one access per cycle. reg_ready is always high.
-// Limits:    an event that comes in the cycle where software clears it is not lost. A source that stays high cannot be
-//            cleared: remove its cause first. Two events of one source before the clear count as one. An unknown
-//            address gives an error and changes nothing. A write to active is ignored, without an error.
-// Reset:     rst_n, asserted at any time and released on an edge of clk. Nothing is pending nor enabled.
-// Timing:    irq comes from a register, so it has no glitch. From another clock, cross each source with cdc_pulse, or
-//            with cdc_sync_bit if it is a level.
-// Left out:  priorities, and the number of the first event: software reads active.
+//  Gathers the events of several sources into one interrupt line, with registers to see, enable and
+//  clear them.
+// =================================================================================================
+//  Use        A block or a small system with several events and one interrupt line. Behind
+//             apb_slave, axil_slave or ahbl_slave.
+//  Not for    A processor that already has a controller with a line per source.
+//  Needs      irq_controller_pkg, that has the addresses of the registers.
+//
+//  Ports      source is on clk, and each bit is high for one cycle or more. For the register port,
+//             the access takes place in the cycle where reg_req and reg_ready are both high.
+//  Latency    Two cycles from source to irq.
+//  Rate       One access per cycle. reg_ready is always high.
+//
+//  Limits     An event that comes in the cycle where software clears it is not lost. A source that
+//             stays high cannot be cleared: remove its cause first. Two events of one source before
+//             the clear count as one. An unknown address gives an error and changes nothing. A
+//             write to active is ignored, without an error.
+//  Reset      rst_n, asserted at any time and released on an edge of clk. Nothing is pending nor
+//             enabled.
+//  Timing     irq comes from a register, so it has no glitch. From another clock, cross each source
+//             with cdc_pulse, or with cdc_sync_bit if it is a level.
+//
+//  Left out   Priorities, and the number of the first event: software reads active.
+// =================================================================================================
+
 module irq_controller #(
   parameter int unsigned Sources = 8  // from 1 to 32
 ) (

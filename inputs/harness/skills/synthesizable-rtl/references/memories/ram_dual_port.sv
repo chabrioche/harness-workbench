@@ -1,19 +1,30 @@
-// Memory with one port that writes and another that reads, at the same time and on the same clock.
+// =================================================================================================
+//  ram_dual_port
 //
-// Use:       the memory behind axi_slave, the content of a FIFO, or a buffer that one block fills and another one
-//            reads.
-// Not for:   two clocks: use cdc_fifo. Two ports that both write. A few words that are all read at once: use registers.
-// Needs:     none. If the project has its own memory cell, it goes here.
-// Ports:     write writes a word, and read reads one. The addresses are the numbers of words: behind axi_slave, leave
-//            out the bits of the address that are inside a word. wstrb has one bit per lane of LaneWidth bits, and only
-//            the lanes at 1 are written.
-// Latency:   one cycle from read to rdata, which then keeps its value until the next read.
-// Rate:      one write and one read per cycle.
-// Limits:    the addresses stay below Depth: above, a write can reach another word. Do not read a word in the cycle
-//            that writes it: a simulation gives the old one, but some memories give anything.
-// Reset:     none: a memory that has one cannot become block RAM. The content is unknown until it is written.
-// Timing:    rdata comes from the register of the memory. Nothing else is in between.
-// Left out:  a content at the start, and any check or correction of errors.
+//  Memory with one port that writes and another that reads, at the same time and on the same clock.
+// =================================================================================================
+//  Use        The memory behind axi_slave, the content of a FIFO, or a buffer that one block fills
+//             and another one reads.
+//  Not for    Two clocks: use cdc_fifo. Two ports that both write. A few words that are all read at
+//             once: use registers.
+//  Needs      None. If the project has its own memory cell, it goes here.
+//
+//  Ports      write writes a word, and read reads one. The addresses are the numbers of words:
+//             behind axi_slave, leave out the bits of the address that are inside a word. wstrb has
+//             one bit per lane of LaneWidth bits, and only the lanes at 1 are written.
+//  Latency    One cycle from read to rdata, which then keeps its value until the next read.
+//  Rate       One write and one read per cycle.
+//
+//  Limits     The addresses stay below Depth: above, a write can reach another word. Do not read a
+//             word in the cycle that writes it: a simulation gives the old one, but some memories
+//             give anything.
+//  Reset      None: a memory that has one cannot become block RAM. The content is unknown until it
+//             is written.
+//  Timing     rdata comes from the register of the memory. Nothing else is in between.
+//
+//  Left out   A content at the start, and any check or correction of errors.
+// =================================================================================================
+
 module ram_dual_port #(
   parameter int unsigned Width     = 32,    // a multiple of LaneWidth
   parameter int unsigned Depth     = 1024,  // in words, 2 or more

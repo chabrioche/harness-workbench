@@ -1,17 +1,26 @@
-// Write half of axi_crossbar: carries the addresses, the data and the responses of the writes.
+// =================================================================================================
+//  axi_crossbar_write
 //
-// Use:       inside axi_crossbar.
-// Not for:   use alone: nothing answers on the line number Slaves, where the addresses without a slave go.
-// Needs:     crossbar_grant, round_robin_arbiter.
-// Ports:     mst_ is the side of the masters, and slv_ the side of the slaves, with one line more than there are
-//            slaves. aw holds every field of an address, in the order of axi_crossbar. aw_addr repeats the address
-//            alone.
-// Latency:   one cycle to give the slave to the master, then none on each channel.
-// Rate:      one word per cycle inside a burst. One cycle is lost between two bursts of the same slave.
-// Limits:    a master and a slave have one burst at a time, from the address to the response.
-// Reset:     aresetn, asserted at any time and released on an edge of aclk, together with the masters and the slaves.
-// Timing:    each channel crosses from one side to the other without a register.
-// Left out:  none.
+//  Write half of axi_crossbar: carries the addresses, the data and the responses of the writes.
+// =================================================================================================
+//  Use        Inside axi_crossbar.
+//  Not for    Use alone: nothing answers on the line number Slaves, where the addresses without a
+//             slave go.
+//  Needs      crossbar_grant, round_robin_arbiter.
+//
+//  Ports      mst_ is the side of the masters, and slv_ the side of the slaves, with one line more
+//             than there are slaves. aw holds every field of an address, in the order of
+//             axi_crossbar. aw_addr repeats the address alone.
+//  Latency    One cycle to give the slave to the master, then none on each channel.
+//  Rate       One word per cycle inside a burst. One cycle is lost between two bursts of the same
+//             slave.
+//
+//  Limits     A master and a slave have one burst at a time, from the address to the response.
+//  Reset      aresetn, asserted at any time and released on an edge of aclk, together with the
+//             masters and the slaves.
+//  Timing     Each channel crosses from one side to the other without a register.
+// =================================================================================================
+
 module axi_crossbar_write #(
   parameter int unsigned                 Masters   = 2,
   parameter int unsigned                 Slaves    = 2,

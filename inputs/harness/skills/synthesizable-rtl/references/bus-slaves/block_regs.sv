@@ -1,19 +1,33 @@
-// The bank of registers of a block. A model to copy and to adapt: it has one register of each usual kind.
+// =================================================================================================
+//  block_regs
 //
-// Use:       behind apb_slave, axil_slave or ahbl_slave. ctrl is written by software. status is read straight from the
-//            block. A bit of events_set that is high for one cycle sets the same bit of events, and software clears it
-//            by writing 1.
-// Not for:   a memory or a table: a register per word costs too much.
-// Needs:     block_regs_pkg, that has the address, the fields and the reset value of each register.
-// Ports:     the fields are used by their name only, here and in the block, never by the number of a bit.
-// Latency:   none: the access takes place in the cycle of reg_req.
-// Rate:      one access per cycle. reg_ready is always high.
-// Limits:    an unknown address gives an error and changes nothing. A write to status is ignored, without an error. The
-//            reserved bits read as 0, whatever software writes. When the block sets an event in the cycle where
-//            software clears it, it stays set: no event is lost.
-// Reset:     rst_n, asserted at any time and released on an edge of clk. The values are in block_regs_pkg.
-// Timing:    everything here is on the clock of the bus. From or to another clock, cross first.
-// Left out:  an interrupt line. Make it in the block, from events and ctrl.irq_enable, or use irq_controller.
+//  The bank of registers of a block. A model to copy and to adapt: it has one register of each
+//  usual kind.
+// =================================================================================================
+//  Use        Behind apb_slave, axil_slave or ahbl_slave. ctrl is written by software. status is
+//             read straight from the block. A bit of events_set that is high for one cycle sets the
+//             same bit of events, and software clears it by writing 1.
+//  Not for    A memory or a table: a register per word costs too much.
+//  Needs      block_regs_pkg, that has the address, the fields and the reset value of each
+//             register.
+//
+//  Ports      The fields are used by their name only, here and in the block, never by the number of
+//             a bit.
+//  Latency    None: the access takes place in the cycle of reg_req.
+//  Rate       One access per cycle. reg_ready is always high.
+//
+//  Limits     An unknown address gives an error and changes nothing. A write to status is ignored,
+//             without an error. The reserved bits read as 0, whatever software writes. When the
+//             block sets an event in the cycle where software clears it, it stays set: no event is
+//             lost.
+//  Reset      rst_n, asserted at any time and released on an edge of clk. The values are in
+//             block_regs_pkg.
+//  Timing     Everything here is on the clock of the bus. From or to another clock, cross first.
+//
+//  Left out   An interrupt line. Make it in the block, from events and ctrl.irq_enable, or use
+//             irq_controller.
+// =================================================================================================
+
 module block_regs (
   input  logic                                          clk,
   input  logic                                          rst_n,

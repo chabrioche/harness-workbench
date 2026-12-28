@@ -111,7 +111,8 @@ the repository, by decision of the user: a change needs new ones.
 On 2026-12-27, the user asked for rules that make the agent write clean, clear and well commented RTL. They are not based on a failure
 seen in a run. The style of the project wins over them.
 
-- **SR-30**: Each new file starts with the same header: a sentence, then ten lines in a fixed order, from its use to what it leaves out.
+- **SR-30**: Each new file starts with the same header: its name and a sentence, then up to ten lines in a fixed
+  order, from its use to what it leaves out. A line with nothing to say is left out, and a blank line comes before the module.
 - **SR-31**: A comment says why, or what the code cannot show. It is corrected with the code, and none repeats its line.
 - **SR-32**: Names say the role. The states of a machine are an `enum`, and a constant has a name.
 - **SR-33**: One block does one thing, and a condition used twice or hard to read has a name.

@@ -1,17 +1,28 @@
-// FIFO for an AXI-Stream: keeps the words of the packets, with their tkeep and their tlast.
+// =================================================================================================
+//  axis_fifo
 //
-// Use:       between two blocks on AXI-Stream that do not have the same rhythm.
-// Not for:   two clocks: use cdc_fifo with the same fields. A stream without packets: use sync_fifo.
-// Needs:     sync_fifo, ram_dual_port.
-// Ports:     a word moves on each side when tvalid and tready are both high. level is the number of words inside.
-// Latency:   two cycles from a word in the empty FIFO to out_tvalid.
-// Rate:      one word per cycle on each side, at the same time, without a gap.
-// Limits:    it holds Depth words, and one more in the output register. A packet can be longer than that: its first
-//            words leave before its last one comes.
-// Reset:     rst_n, asserted at any time and released on an edge of clk. The words inside are dropped, so the packet
-//            that was on its way is cut.
-// Timing:    no path goes from one side to the other.
-// Left out:  tid, tdest, tuser and tstrb: add them next to tkeep if the stream has them. A way to drop a whole packet.
+//  FIFO for an AXI-Stream: keeps the words of the packets, with their tkeep and their tlast.
+// =================================================================================================
+//  Use        Between two blocks on AXI-Stream that do not have the same rhythm.
+//  Not for    Two clocks: use cdc_fifo with the same fields. A stream without packets: use
+//             sync_fifo.
+//  Needs      sync_fifo, ram_dual_port.
+//
+//  Ports      A word moves on each side when tvalid and tready are both high. level is the number
+//             of words inside.
+//  Latency    Two cycles from a word in the empty FIFO to out_tvalid.
+//  Rate       One word per cycle on each side, at the same time, without a gap.
+//
+//  Limits     It holds Depth words, and one more in the output register. A packet can be longer
+//             than that: its first words leave before its last one comes.
+//  Reset      rst_n, asserted at any time and released on an edge of clk. The words inside are
+//             dropped, so the packet that was on its way is cut.
+//  Timing     No path goes from one side to the other.
+//
+//  Left out   Tid, tdest, tuser and tstrb: add them next to tkeep if the stream has them. A way to
+//             drop a whole packet.
+// =================================================================================================
+
 module axis_fifo #(
   parameter int unsigned Width = 32,  // a multiple of 8
   parameter int unsigned Depth = 16,  // 2 or more

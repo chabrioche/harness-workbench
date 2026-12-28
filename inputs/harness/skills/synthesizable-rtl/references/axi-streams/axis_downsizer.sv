@@ -1,17 +1,27 @@
-// Makes an AXI-Stream narrower: cuts each wide word into several narrow ones.
+// =================================================================================================
+//  axis_downsizer
 //
-// Use:       from a wide block, such as the read side of a DMA, to a narrow one, such as a serial port.
-// Not for:   two widths that are not a multiple of each other.
-// Needs:     none.
-// Ports:     a word moves on each side when tvalid and tready are both high. The lowest bytes of the wide word leave
-//            first.
-// Latency:   one cycle from a wide word to its first narrow one.
-// Rate:      one narrow word per cycle, without a gap between two wide words.
-// Limits:    the narrow words above the last byte to keep are not sent. A wide word without any byte to keep gives one
-//            narrow word without any, so that its tlast is not lost.
-// Reset:     rst_n, asserted at any time and released on an edge of clk. The words inside are dropped.
-// Timing:    in_tready follows out_tready without a register in between. If it is too slow, put a skid_buffer before.
-// Left out:  tid, tdest, tuser and tstrb.
+//  Makes an AXI-Stream narrower: cuts each wide word into several narrow ones.
+// =================================================================================================
+//  Use        From a wide block, such as the read side of a DMA, to a narrow one, such as a serial
+//             port.
+//  Not for    Two widths that are not a multiple of each other.
+//
+//  Ports      A word moves on each side when tvalid and tready are both high. The lowest bytes of
+//             the wide word leave first.
+//  Latency    One cycle from a wide word to its first narrow one.
+//  Rate       One narrow word per cycle, without a gap between two wide words.
+//
+//  Limits     The narrow words above the last byte to keep are not sent. A wide word without any
+//             byte to keep gives one narrow word without any, so that its tlast is not lost.
+//  Reset      rst_n, asserted at any time and released on an edge of clk. The words inside are
+//             dropped.
+//  Timing     in_tready follows out_tready without a register in between. If it is too slow, put a
+//             skid_buffer before.
+//
+//  Left out   Tid, tdest, tuser and tstrb.
+// =================================================================================================
+
 module axis_downsizer #(
   parameter int unsigned OutWidth = 8,  // a multiple of 8
   parameter int unsigned Ratio    = 4,  // the narrow words in a wide one, 2 or more

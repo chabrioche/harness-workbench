@@ -82,22 +82,32 @@ The report says where each structure comes from, what you adapted, and for one o
 RTL that works and that nobody understands is not finished: somebody will change it without you. The style of the project wins.
 Where it has none, take `references/bus-slaves/axil_slave.sv` as the model.
 
-- **Each new file starts with the same header,** so that somebody can use the module without reading its body: one sentence that says
-  what it does, then these ten lines, always all of them and in this order. Write `none` when there is nothing to say.
+- **Each new file starts with the same header,** so that somebody can use the module without reading its body: its name and one
+  sentence that says what it does, then these lines, in this order and in these groups. Leave out a line that has nothing to say.
+  Align the text, keep it within 100 columns, and put a blank line between the header and the module.
 
   ```systemverilog
-  // Counts the pulses of an input, and gives their number each time that the software asks for it.
+  // =================================================================================================
+  //  pulse_counter
   //
-  // Use:       the need that it answers.
-  // Not for:   the close needs that it does not answer, and what to use instead.
-  // Needs:     the other files that it instantiates or imports.
-  // Ports:     the rules of the handshakes, the units, the meaning of the addresses.
-  // Latency:   in cycles, from which event to which one.
-  // Rate:      how often it accepts or gives something.
-  // Limits:    what happens at the limits: full, empty, an error, a value out of range.
-  // Reset:     its name, its kind, and what is lost.
-  // Timing:    the paths without a register, and the constraints that the project must add.
-  // Left out:  what somebody could expect and will not find.
+  //  Counts the pulses of an input, and gives their number each time that the software asks for it.
+  // =================================================================================================
+  //  Use        The need that it answers.
+  //  Not for    The close needs that it does not answer, and what to use instead.
+  //  Needs      The other files that it instantiates or imports.
+  //
+  //  Ports      The rules of the handshakes, the units, the meaning of the addresses.
+  //  Latency    In cycles, from which event to which one.
+  //  Rate       How often it accepts or gives something.
+  //
+  //  Limits     What happens at the limits: full, empty, an error, a value out of range.
+  //  Reset      Its name, its kind, and what is lost.
+  //  Timing     The paths without a register, and the constraints that the project must add.
+  //
+  //  Left out   What somebody could expect and will not find.
+  // =================================================================================================
+
+  module pulse_counter #(
   ```
 - **The code breathes.** A blank line separates two groups of ports, the declarations from the logic, and two steps of the same block.
   None inside a group that is read at once. A long module has titles, such as `// ---- Writes -----`. In a group, the names, the

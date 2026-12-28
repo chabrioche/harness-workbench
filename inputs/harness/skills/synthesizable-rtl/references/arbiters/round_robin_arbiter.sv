@@ -1,17 +1,28 @@
-// Chooses one of several requests, each in its turn.
+// =================================================================================================
+//  round_robin_arbiter
 //
-// Use:       a resource that several blocks share, such as a bus, a memory port or the input of a FIFO.
-// Not for:   a request that must always go first. Requests from other clocks: cross them first.
-// Needs:     none.
-// Ports:     request has one bit per block. grant has the bit of the chosen one at 1, and is 0 without a request. Raise
-//            accept in the cycle where the resource serves the chosen one: the turn then goes to the next.
-// Latency:   none: grant answers request in the same cycle.
-// Rate:      one choice per cycle.
-// Limits:    until accept, grant stays on the same block as long as its request stays high. A block that holds its
-//            request waits for each of the others once at most.
-// Reset:     rst_n, asserted at any time and released on an edge of clk. The block 0 then goes first.
-// Timing:    grant follows request through two choices, without a register in between.
-// Left out:  priorities, weights, and the number of the chosen block: grant selects the data with an and-or.
+//  Chooses one of several requests, each in its turn.
+// =================================================================================================
+//  Use        A resource that several blocks share, such as a bus, a memory port or the input of a
+//             FIFO.
+//  Not for    A request that must always go first. Requests from other clocks: cross them first.
+//
+//  Ports      request has one bit per block. grant has the bit of the chosen one at 1, and is 0
+//             without a request. Raise accept in the cycle where the resource serves the chosen
+//             one: the turn then goes to the next.
+//  Latency    None: grant answers request in the same cycle.
+//  Rate       One choice per cycle.
+//
+//  Limits     Until accept, grant stays on the same block as long as its request stays high. A
+//             block that holds its request waits for each of the others once at most.
+//  Reset      rst_n, asserted at any time and released on an edge of clk. The block 0 then goes
+//             first.
+//  Timing     grant follows request through two choices, without a register in between.
+//
+//  Left out   Priorities, weights, and the number of the chosen block: grant selects the data with
+//             an and-or.
+// =================================================================================================
+
 module round_robin_arbiter #(
   parameter int unsigned Requests = 2  // 1 or more
 ) (

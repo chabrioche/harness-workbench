@@ -1,18 +1,30 @@
-// FIFO between two clocks: words are written on wr_clk and read on rd_clk, in order.
+// =================================================================================================
+//  cdc_fifo
 //
-// Use:       a stream of words, or bursts.
-// Not for:   one word now and then: cdc_word is smaller. Two sides on the same clock: use sync_fifo.
-// Needs:     cdc_sync_bit.
-// Ports:     a word moves on each side when valid and ready are both high. Once rd_valid is high, it stays high and
-//            rd_data stays stable until rd_ready.
-// Latency:   about Stages + 1 edges of rd_clk from a write to rd_valid.
-// Rate:      one word per cycle of the slower clock from a Depth of 8, with 2 stages. Less with 2 or 4.
-// Limits:    it holds Depth words, and one more in the output register. Full, wr_ready is low and nothing is lost. The
-//            memory has a registered read and no reset, so it can become block RAM.
-// Reset:     both sides together, from the same source. With one side alone, the content is wrong.
-// Timing:    between the bits of wr_gray, and between those of rd_gray, the difference of delay to the other clock
-//            stays below one period of the clock that they leave. A plain false path does not check it.
-// Left out:  the number of words inside, and the flags that say almost full or almost empty.
+//  FIFO between two clocks: words are written on wr_clk and read on rd_clk, in order.
+// =================================================================================================
+//  Use        A stream of words, or bursts.
+//  Not for    One word now and then: cdc_word is smaller. Two sides on the same clock: use
+//             sync_fifo.
+//  Needs      cdc_sync_bit.
+//
+//  Ports      A word moves on each side when valid and ready are both high. Once rd_valid is high,
+//             it stays high and rd_data stays stable until rd_ready.
+//  Latency    About Stages + 1 edges of rd_clk from a write to rd_valid.
+//  Rate       One word per cycle of the slower clock from a Depth of 8, with 2 stages. Less with 2
+//             or 4.
+//
+//  Limits     It holds Depth words, and one more in the output register. Full, wr_ready is low and
+//             nothing is lost. The memory has a registered read and no reset, so it can become
+//             block RAM.
+//  Reset      Both sides together, from the same source. With one side alone, the content is wrong.
+//  Timing     Between the bits of wr_gray, and between those of rd_gray, the difference of delay to
+//             the other clock stays below one period of the clock that they leave. A plain false
+//             path does not check it.
+//
+//  Left out   The number of words inside, and the flags that say almost full or almost empty.
+// =================================================================================================
+
 module cdc_fifo #(
   parameter int unsigned Width  = 8,   // 1 or more
   parameter int unsigned Depth  = 16,  // a power of two, 2 or more

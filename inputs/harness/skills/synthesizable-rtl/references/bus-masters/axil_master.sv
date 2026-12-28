@@ -1,17 +1,28 @@
-// AXI4-Lite master: turns the accesses of a register port into transfers on the bus.
+// =================================================================================================
+//  axil_master
 //
-// Use:       logic that reads and writes registers on an AXI4-Lite bus. Behind apb_slave, axil_slave or ahbl_slave, it
-//            makes a bridge from their bus to AXI4-Lite.
-// Not for:   moving blocks of data: use axi_read_master and axi_write_master.
-// Needs:     none.
-// Ports:     hold reg_req high, with the rest stable, until reg_ready. The access takes place in that cycle, and only
-//            then: read reg_rdata and reg_error in it. reg_addr is in bytes, and is the one of a word.
-// Latency:   none added. The access ends in the cycle of the response.
-// Rate:      one access at a time: the next one starts after the response.
-// Limits:    SLVERR and DECERR give reg_error. A slave that never answers blocks the port for ever.
-// Reset:     aresetn, asserted at any time and released on an edge of aclk. Hold reg_req low during it.
-// Timing:    the bus follows the register port, and the register port follows the bus, without a register in between.
-// Left out:  awprot and arprot, to tie to 3'b000.
+//  AXI4-Lite master: turns the accesses of a register port into transfers on the bus.
+// =================================================================================================
+//  Use        Logic that reads and writes registers on an AXI4-Lite bus. Behind apb_slave,
+//             axil_slave or ahbl_slave, it makes a bridge from their bus to AXI4-Lite.
+//  Not for    Moving blocks of data: use axi_read_master and axi_write_master.
+//
+//  Ports      Hold reg_req high, with the rest stable, until reg_ready. The access takes place in
+//             that cycle, and only then: read reg_rdata and reg_error in it. reg_addr is in bytes,
+//             and is the one of a word.
+//  Latency    None added. The access ends in the cycle of the response.
+//  Rate       One access at a time: the next one starts after the response.
+//
+//  Limits     SLVERR and DECERR give reg_error. A slave that never answers blocks the port for
+//             ever.
+//  Reset      aresetn, asserted at any time and released on an edge of aclk. Hold reg_req low
+//             during it.
+//  Timing     The bus follows the register port, and the register port follows the bus, without a
+//             register in between.
+//
+//  Left out   Awprot and arprot, to tie to 3'b000.
+// =================================================================================================
+
 module axil_master #(
   parameter int unsigned AddrWidth = 32,  // 4 or more
   parameter int unsigned DataWidth = 32   // 32 or 64

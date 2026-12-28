@@ -1,21 +1,33 @@
-// AHB-Lite master: turns the accesses of a register port into single transfers on the bus.
+// =================================================================================================
+//  ahbl_master
 //
-// Use:       logic that reads and writes on an AHB-Lite bus. Behind apb_slave, axil_slave or ahbl_slave, it makes a
-//            bridge from their bus to AHB-Lite.
-// Not for:   moving blocks of data: there is no burst, and the next address waits for the data of the previous one.
-// Needs:     none.
-// Ports:     hold reg_req high, with the rest stable, until reg_ready. The access takes place in that cycle, and only
-//            then: read reg_rdata and reg_error in it. reg_addr is in bytes, and is the one of a word. A read brings
-//            the whole word. hready is the common ready of the bus.
-// Latency:   without wait, two cycles: the address, then the data.
-// Rate:      one access every two cycles at best.
-// Limits:    hresp gives reg_error. AHB-Lite only writes 1, 2, 4... bytes at an address that is a multiple of their
-//            number: a write with other bytes gives reg_error, and one without any byte gives none. Neither reaches the
-//            bus. A slave that never raises hready blocks the port for ever.
-// Reset:     hresetn, asserted at any time and released on an edge of hclk. Hold reg_req low during it.
-// Timing:    the bus follows the register port, and the register port follows the bus, without a register in between.
-// Left out:  hburst, to tie to 3'b000, hmastlock, to 1'b0, and hprot, to 4'b0011. The choice of hsel between several
-//            slaves, to decode from haddr.
+//  AHB-Lite master: turns the accesses of a register port into single transfers on the bus.
+// =================================================================================================
+//  Use        Logic that reads and writes on an AHB-Lite bus. Behind apb_slave, axil_slave or
+//             ahbl_slave, it makes a bridge from their bus to AHB-Lite.
+//  Not for    Moving blocks of data: there is no burst, and the next address waits for the data of
+//             the previous one.
+//
+//  Ports      Hold reg_req high, with the rest stable, until reg_ready. The access takes place in
+//             that cycle, and only then: read reg_rdata and reg_error in it. reg_addr is in bytes,
+//             and is the one of a word. A read brings the whole word. hready is the common ready of
+//             the bus.
+//  Latency    Without wait, two cycles: the address, then the data.
+//  Rate       One access every two cycles at best.
+//
+//  Limits     hresp gives reg_error. AHB-Lite only writes 1, 2, 4... bytes at an address that is a
+//             multiple of their number: a write with other bytes gives reg_error, and one without
+//             any byte gives none. Neither reaches the bus. A slave that never raises hready blocks
+//             the port for ever.
+//  Reset      hresetn, asserted at any time and released on an edge of hclk. Hold reg_req low
+//             during it.
+//  Timing     The bus follows the register port, and the register port follows the bus, without a
+//             register in between.
+//
+//  Left out   Hburst, to tie to 3'b000, hmastlock, to 1'b0, and hprot, to 4'b0011. The choice of
+//             hsel between several slaves, to decode from haddr.
+// =================================================================================================
+
 module ahbl_master #(
   parameter int unsigned AddrWidth = 32,  // 4 or more
   parameter int unsigned DataWidth = 32   // 32 or 64

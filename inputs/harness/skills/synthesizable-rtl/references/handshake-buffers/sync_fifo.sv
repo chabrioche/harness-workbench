@@ -1,17 +1,31 @@
-// FIFO on one clock: words are written on one side and read on the other, in order.
+// =================================================================================================
+//  sync_fifo
 //
-// Use:       a stream whose two sides do not have the same rhythm, or a burst to keep until somebody reads it.
-// Not for:   two clocks: use cdc_fifo. Only a path that is too slow: skid_buffer is smaller.
-// Needs:     ram_dual_port.
-// Ports:     a word moves on each side when valid and ready are both high. Once out_valid is high, it stays high and
-//            out_data stays stable until out_ready. level is the number of words inside.
-// Latency:   two cycles from a write in the empty FIFO to out_valid.
-// Rate:      one word per cycle on each side, at the same time, without a gap.
-// Limits:    it holds Depth words, and one more in the output register: level goes up to Depth + 1. in_ready is low
-//            when the memory is full, even if a word leaves in the same cycle, and nothing is lost.
-// Reset:     rst_n, asserted at any time and released on an edge of clk. The words inside are dropped.
-// Timing:    no path goes from one side to the other. out_data comes from the register of the memory.
-// Left out:  flags that say almost full or almost empty: compare level. A way to empty it without a reset.
+//  FIFO on one clock: words are written on one side and read on the other, in order.
+// =================================================================================================
+//  Use        A stream whose two sides do not have the same rhythm, or a burst to keep until
+//             somebody reads it.
+//  Not for    Two clocks: use cdc_fifo. Only a path that is too slow: skid_buffer is smaller.
+//  Needs      ram_dual_port.
+//
+//  Ports      A word moves on each side when valid and ready are both high. Once out_valid is high,
+//             it stays high and out_data stays stable until out_ready. level is the number of words
+//             inside.
+//  Latency    Two cycles from a write in the empty FIFO to out_valid.
+//  Rate       One word per cycle on each side, at the same time, without a gap.
+//
+//  Limits     It holds Depth words, and one more in the output register: level goes up to
+//             Depth + 1. in_ready is low when the memory is full, even if a word leaves in the same
+//             cycle, and nothing is lost.
+//  Reset      rst_n, asserted at any time and released on an edge of clk. The words inside are
+//             dropped.
+//  Timing     No path goes from one side to the other. out_data comes from the register of the
+//             memory.
+//
+//  Left out   Flags that say almost full or almost empty: compare level. A way to empty it without
+//             a reset.
+// =================================================================================================
+
 module sync_fifo #(
   parameter int unsigned Width = 8,   // 1 or more
   parameter int unsigned Depth = 16,  // 2 or more, not only a power of two

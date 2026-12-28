@@ -1,16 +1,26 @@
-// Ignores the short changes of a line: its output changes only when the input has kept its new level long enough.
+// =================================================================================================
+//  glitch_filter
 //
-// Use:       the bounces of a button or a switch, or a line with short parasites.
-// Not for:   a signal whose shortest useful level is shorter than the parasites: no filter can tell them apart.
-// Needs:     none.
-// Ports:     d is already on clk: put cdc_sync_bit before, and never read the pin here.
-// Latency:   Cycles edges of clk from a change of d to the same change of q, in both directions.
-// Rate:      two changes of q are at least Cycles cycles apart.
-// Limits:    a level that lasts less than Cycles cycles is ignored, and one that lasts Cycles cycles or more goes
-//            through. A level that comes back too early starts the count again.
-// Reset:     rst_n, asserted at any time and released on an edge of clk. q is then ResetValue.
-// Timing:    q comes from a register.
-// Left out:  a length that changes while it works.
+//  Ignores the short changes of a line: its output changes only when the input has kept its new
+//  level long enough.
+// =================================================================================================
+//  Use        The bounces of a button or a switch, or a line with short parasites.
+//  Not for    A signal whose shortest useful level is shorter than the parasites: no filter can
+//             tell them apart.
+//
+//  Ports      d is already on clk: put cdc_sync_bit before, and never read the pin here.
+//  Latency    Cycles edges of clk from a change of d to the same change of q, in both directions.
+//  Rate       Two changes of q are at least Cycles cycles apart.
+//
+//  Limits     A level that lasts less than Cycles cycles is ignored, and one that lasts Cycles
+//             cycles or more goes through. A level that comes back too early starts the count
+//             again.
+//  Reset      rst_n, asserted at any time and released on an edge of clk. q is then ResetValue.
+//  Timing     q comes from a register.
+//
+//  Left out   A length that changes while it works.
+// =================================================================================================
+
 module glitch_filter #(
   parameter int unsigned Cycles     = 16,   // 1 or more
   parameter logic        ResetValue = 1'b0  // the level of the line at rest

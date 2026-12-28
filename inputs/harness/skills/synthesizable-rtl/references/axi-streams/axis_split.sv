@@ -1,18 +1,28 @@
-// Shares one AXI-Stream between several outputs: each packet goes to the one that its tdest chooses.
+// =================================================================================================
+//  axis_split
 //
-// Use:       one source of packets for several blocks, such as the channels of a link.
-// Not for:   the same packet for several blocks.
-// Needs:     none.
-// Ports:     each output signal has one line per stream, the number 0 at the bottom. A word moves when tvalid and
-//            tready are both high. in_tdest is the number of the output, and stays the same for a whole packet.
-// Latency:   none: a word crosses in the cycle where it comes.
-// Rate:      one word per cycle.
-// Limits:    a word whose tdest has no output is taken and dropped, and dropped is high in this cycle. An output that
-//            is not ready stops the words that come behind, even for the others.
-// Reset:     none, nor a clock, as there is no register.
-// Timing:    the outputs follow the input, and in_tready follows the tready of the outputs, without a register in
-//            between. If it is too slow, put a skid_buffer before.
-// Left out:  tid, tuser and tstrb.
+//  Shares one AXI-Stream between several outputs: each packet goes to the one that its tdest
+//  chooses.
+// =================================================================================================
+//  Use        One source of packets for several blocks, such as the channels of a link.
+//  Not for    The same packet for several blocks.
+//
+//  Ports      Each output signal has one line per stream, the number 0 at the bottom. A word moves
+//             when tvalid and tready are both high. in_tdest is the number of the output, and stays
+//             the same for a whole packet.
+//  Latency    None: a word crosses in the cycle where it comes.
+//  Rate       One word per cycle.
+//
+//  Limits     A word whose tdest has no output is taken and dropped, and dropped is high in this
+//             cycle. An output that is not ready stops the words that come behind, even for the
+//             others.
+//  Reset      None, nor a clock, as there is no register.
+//  Timing     The outputs follow the input, and in_tready follows the tready of the outputs,
+//             without a register in between. If it is too slow, put a skid_buffer before.
+//
+//  Left out   Tid, tuser and tstrb.
+// =================================================================================================
+
 module axis_split #(
   parameter int unsigned Outputs   = 2,   // 1 or more
   parameter int unsigned Width     = 32,  // a multiple of 8

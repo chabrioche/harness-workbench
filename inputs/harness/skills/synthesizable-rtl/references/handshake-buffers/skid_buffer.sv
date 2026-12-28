@@ -1,16 +1,24 @@
-// Buffer of two words that cuts every combinational path between the two sides of a valid and ready handshake.
+// =================================================================================================
+//  skid_buffer
 //
-// Use:       a handshake too slow for the clock, such as one channel of an AXI bus or a stream between two blocks.
-// Not for:   storage: it holds two words. From one clock to another: use cdc_fifo.
-// Needs:     none.
-// Ports:     a word moves on each side when valid and ready are both high. Once out_valid is high, it stays high and
-//            out_data stays stable until out_ready.
-// Latency:   one cycle.
-// Rate:      one word per cycle, without a gap, even just after a stop.
-// Limits:    full, in_ready is low and nothing is lost.
-// Reset:     rst_n, asserted at any time and released on an edge of clk. The words inside are dropped.
-// Timing:    every output comes from a register.
-// Left out:  none.
+//  Buffer of two words that cuts every combinational path between the two sides of a valid and
+//  ready handshake.
+// =================================================================================================
+//  Use        A handshake too slow for the clock, such as one channel of an AXI bus or a stream
+//             between two blocks.
+//  Not for    Storage: it holds two words. From one clock to another: use cdc_fifo.
+//
+//  Ports      A word moves on each side when valid and ready are both high. Once out_valid is high,
+//             it stays high and out_data stays stable until out_ready.
+//  Latency    One cycle.
+//  Rate       One word per cycle, without a gap, even just after a stop.
+//
+//  Limits     Full, in_ready is low and nothing is lost.
+//  Reset      rst_n, asserted at any time and released on an edge of clk. The words inside are
+//             dropped.
+//  Timing     Every output comes from a register.
+// =================================================================================================
+
 module skid_buffer #(
   parameter int unsigned Width = 8  // 1 or more
 ) (

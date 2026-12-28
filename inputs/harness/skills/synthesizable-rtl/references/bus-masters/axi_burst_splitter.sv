@@ -1,18 +1,26 @@
-// Cuts one block of memory into bursts that AXI4 allows.
+// =================================================================================================
+//  axi_burst_splitter
 //
-// Use:       inside axi_read_master and axi_write_master, or in another master that moves blocks on AXI4.
-// Not for:   AXI4-Lite, which has no burst.
-// Needs:     none.
-// Ports:     start is taken when burst_valid is low, and starts the block. A burst is given when burst_valid and
-//            burst_ready are both high. Until then, it stays stable. start_addr is in bytes, and the bits inside a word
-//            are ignored.
-// Latency:   one cycle from start to the first burst.
-// Rate:      one burst per cycle.
-// Limits:    a burst has MaxBurst words at most, and never crosses a multiple of 4096 bytes, as AXI asks. A block of 0
-//            word gives no burst. A block that goes past the last address continues at 0.
-// Reset:     rst_n, asserted at any time and released on an edge of clk. The rest of the block is dropped.
-// Timing:    burst_len goes through two comparisons after a register.
-// Left out:  none.
+//  Cuts one block of memory into bursts that AXI4 allows.
+// =================================================================================================
+//  Use        Inside axi_read_master and axi_write_master, or in another master that moves blocks
+//             on AXI4.
+//  Not for    AXI4-Lite, which has no burst.
+//
+//  Ports      start is taken when burst_valid is low, and starts the block. A burst is given when
+//             burst_valid and burst_ready are both high. Until then, it stays stable. start_addr is
+//             in bytes, and the bits inside a word are ignored.
+//  Latency    One cycle from start to the first burst.
+//  Rate       One burst per cycle.
+//
+//  Limits     A burst has MaxBurst words at most, and never crosses a multiple of 4096 bytes, as
+//             AXI asks. A block of 0 word gives no burst. A block that goes past the last address
+//             continues at 0.
+//  Reset      rst_n, asserted at any time and released on an edge of clk. The rest of the block is
+//             dropped.
+//  Timing     burst_len goes through two comparisons after a register.
+// =================================================================================================
+
 module axi_burst_splitter #(
   parameter int unsigned AddrWidth  = 32,  // 13 or more
   parameter int unsigned DataWidth  = 32,  // a power of two, from 8 to 1024
