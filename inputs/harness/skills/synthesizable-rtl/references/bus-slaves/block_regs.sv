@@ -13,7 +13,7 @@
 //            software clears it, it stays set: no event is lost.
 // Reset:     rst_n, asserted at any time and released on an edge of clk. The values are in block_regs_pkg.
 // Timing:    everything here is on the clock of the bus. From or to another clock, cross first.
-// Left out:  an interrupt line. Make it in the block, from events and ctrl.irq_enable.
+// Left out:  an interrupt line. Make it in the block, from events and ctrl.irq_enable, or use irq_controller.
 module block_regs (
   input  logic                                          clk,
   input  logic                                          rst_n,

@@ -1,7 +1,7 @@
 // FIFO between two clocks: words are written on wr_clk and read on rd_clk, in order.
 //
 // Use:       a stream of words, or bursts.
-// Not for:   one word now and then: cdc_word is smaller. Two sides on the same clock: use a plain FIFO.
+// Not for:   one word now and then: cdc_word is smaller. Two sides on the same clock: use sync_fifo.
 // Needs:     cdc_sync_bit.
 // Ports:     a word moves on each side when valid and ready are both high. Once rd_valid is high, it stays high and
 //            rd_data stays stable until rd_ready.

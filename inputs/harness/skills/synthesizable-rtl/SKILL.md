@@ -35,13 +35,23 @@ The report says where each structure comes from, what you adapted, and for one o
 | A stream of words to another clock | `clock-crossings/cdc_fifo.sv` | `cdc_sync_bit.sv` |
 | Slave on APB, AXI4-Lite or AHB-Lite | `bus-slaves/apb_slave.sv`, `axil_slave.sv` or `ahbl_slave.sv` | |
 | Registers of a block, behind one of these slaves | `bus-slaves/block_regs.sv`, a model to adapt | `block_regs_pkg.sv` |
-| Memory on AXI4, with bursts | `bus-slaves/axi_slave.sv` | |
+| Memory on AXI4, with bursts | `bus-slaves/axi_slave.sv` | `ram_dual_port.sv` |
 | Master on APB, AXI4-Lite or AHB-Lite, one access at a time | `bus-masters/apb_master.sv`, `axil_master.sv` or `ahbl_master.sv` | |
 | Bridge between two of these three buses | the slave of the first bus and the master of the second | |
 | Master on AXI4 that reads or writes blocks, as a DMA does | `bus-masters/axi_read_master.sv` or `axi_write_master.sv` | `axi_burst_splitter.sv` |
-| Several masters or slaves on AXI4 | `bus-crossbars/axi_crossbar.sv` | the folder, without `axil_crossbar.sv` |
-| Several masters or slaves on AXI4-Lite | `bus-crossbars/axil_crossbar.sv` | the folder |
+| Several masters or slaves on AXI4 | `bus-crossbars/axi_crossbar.sv` | the folder without `axil_crossbar.sv`, `round_robin_arbiter.sv` |
+| Several masters or slaves on AXI4-Lite | `bus-crossbars/axil_crossbar.sv` | the folder, `round_robin_arbiter.sv` |
 | A handshake too slow for the clock | `handshake-buffers/skid_buffer.sv` | |
+| FIFO on one clock | `handshake-buffers/sync_fifo.sv` | `ram_dual_port.sv` |
+| Memory, alone or with one port that writes and one that reads | `memories/ram_single_port.sv` or `ram_dual_port.sv` | |
+| Several blocks that share one resource, each in its turn | `arbiters/round_robin_arbiter.sv` | |
+| FIFO on AXI-Stream | `axi-streams/axis_fifo.sv` | `sync_fifo.sv`, `ram_dual_port.sv` |
+| Wider or narrower AXI-Stream | `axi-streams/axis_upsizer.sv` or `axis_downsizer.sv` | |
+| Several AXI-Streams into one, or one into several | `axi-streams/axis_merge.sv` or `axis_split.sv` | `round_robin_arbiter.sv` for the first |
+| Several events into one interrupt line | `interrupts/irq_controller.sv` | `irq_controller_pkg.sv` |
+| A button that bounces, or a line with short parasites | `slow-inputs/glitch_filter.sv` | `cdc_sync_bit.sv` before it |
+| A pulse at each change of a level | `slow-inputs/edge_detector.sv` | |
+| Something to do at a regular interval | `slow-inputs/tick_generator.sv` | |
 
 - **The slaves and the masters of APB, AXI4-Lite and AHB-Lite share one register port,** the signals `reg_*`. The slave drives it and
   the master obeys it, so a bridge is one of each, with these signals connected by name and no logic between them.

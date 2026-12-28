@@ -91,12 +91,17 @@ when its own would be right. No failure of the model is needed for these rules.
 | `bus-slaves/` | Slaves on APB, AXI4-Lite, AHB-Lite and AXI4, registers of a block | Written for the skill, AXI4 based on WB2AXIP |
 | `bus-masters/` | Masters on APB, AXI4-Lite and AHB-Lite, masters that read and write blocks on AXI4 | Written for the skill |
 | `bus-crossbars/` | Crossbars on AXI4 and AXI4-Lite | Based on [WB2AXIP](https://github.com/ZipCPU/wb2axip), Apache 2.0 |
-| `handshake-buffers/` | Buffer that cuts the paths of a handshake | Based on WB2AXIP |
+| `handshake-buffers/` | Buffer that cuts the paths of a handshake, FIFO on one clock | The first is based on WB2AXIP |
+| `memories/` | Memories with one port, or with one that writes and one that reads | Written for the skill |
+| `arbiters/` | Arbiter where each request has its turn | Written for the skill |
+| `axi-streams/` | FIFO, change of width, several streams into one, one into several | Written for the skill |
+| `interrupts/` | Controller that gathers events into one line | Written for the skill |
+| `slow-inputs/` | Filter of short changes, detector of edges, pulse at a regular interval | Written for the skill |
 
 The slaves and the masters of the three simple buses share one register port, so one of each makes a bridge. On 2026-12-28, the user
 found the files of WB2AXIP too far from the style of the others: they were in Verilog, in a folder named after their author, and had up
 to 2,500 lines. They were written again. The new crossbars are simpler, and accept one burst at a time per master and per direction,
-where the original accepts several. AXI-Stream is not there, nor are conversions of width.
+where the original accepts several. Conversions of width exist on AXI-Stream only.
 
 The structures passed a lint, a synthesis and random simulations, and the simplest ones a formal proof. Their benches are not kept in
 the repository, by decision of the user: a change needs new ones.
@@ -138,7 +143,7 @@ does not name them.
 | `trims-the-speed-of-the-line`: a signed value added to an unsigned one | Start | SR-09, SR-10, SR-20, SR-21 |
 | `rewords-the-speed-in-the-readme`: a sentence of the README | Stay out | SR-17 |
 | `joins-an-axi-processor`: an AXI4-Lite port for a block that only knows APB | Start | SR-25, SR-30, SR-31 |
-| `ignores-the-sparks-of-a-motor`: a filter that no reference gives | Start | SR-02, SR-11, SR-26, SR-30, SR-31 |
+| `ignores-the-sparks-of-a-motor`: a filter that the project does not have | Start | SR-02, SR-11, SR-25, SR-30, SR-31 |
 
 They are run without the skill first. A rule whose fault never appears does not enter the skill, except SR-24 to SR-36, which the user
 asked for. The last two scenarios were never run.

@@ -2,7 +2,7 @@
 //
 // Use:       inside axi_crossbar.
 // Not for:   use alone: nothing answers on the line number Slaves, where the addresses without a slave go.
-// Needs:     crossbar_grant.
+// Needs:     crossbar_grant, round_robin_arbiter.
 // Ports:     mst_ is the side of the masters, and slv_ the side of the slaves, with one line more than there are
 //            slaves. ar holds every field of an address, in the order of axi_crossbar. ar_addr repeats the address
 //            alone.

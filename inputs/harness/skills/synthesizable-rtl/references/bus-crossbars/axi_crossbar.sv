@@ -3,7 +3,7 @@
 // Use:       two or more masters, or two or more slaves, on AXI4. Different pairs of a master and a slave work at the
 //            same time, and the reads of a pair do not wait for its writes.
 // Not for:   AXI4-Lite: use axil_crossbar. Sides with different clocks or widths: convert them first.
-// Needs:     crossbar_grant, axi_crossbar_write, axi_crossbar_read, axi_error_slave.
+// Needs:     crossbar_grant, round_robin_arbiter, axi_crossbar_write, axi_crossbar_read, axi_error_slave.
 // Ports:     mst_ is the side where the masters are connected, and slv_ the side of the slaves. Each signal has one
 //            line per master or per slave, the number 0 at the bottom.
 // Latency:   one cycle to give the slave to the master, then none on each channel.
