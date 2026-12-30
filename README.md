@@ -13,7 +13,6 @@ choice. It shows what works, how often, and what to improve.
 
 <p align="center">
   <img alt="An example of ./hwb judge in a macOS terminal. Three scenarios were run four times each. The first one passes, the second one fails, and the third one needs more runs. Then come the criteria that failed, the cost and the report." src="docs/images/hwb-judge.png" width="720">
-  <br><sub>An example, with demo data.</sub>
 </p>
 
 ## Why
