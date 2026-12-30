@@ -2,62 +2,62 @@
   <title id="harness-flow-title">How the harness works</title>
   <desc id="harness-flow-desc">For each request, the user chooses who writes the plan, or no plan, which leads straight to direct work by the default agent. With a plan, the user then chooses who carries it out: the default agent, or a delivery loop where an Analyzer reviews every build and every fix of a Builder.</desc>
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#5A6680" stroke-width="1.5"/></marker>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#111111" stroke-width="1.5"/></marker>
     <style>
       text { font: 12px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; text-anchor: middle; }
       .name { font-size: 14px; font-weight: 600; }
-      .arrow { fill: none; stroke: #5A6680; stroke-width: 1.5; marker-end: url(#arrow); }
+      .arrow { fill: none; stroke: #111111; stroke-width: 1.5; marker-end: url(#arrow); }
     </style>
   </defs>
   <rect width="680" height="726" fill="#FFFFFF"/>
-  <rect x="220" y="16" width="240" height="40" fill="#E3E8F1" stroke="#5A6680"/>
-  <text class="name" x="340" y="41" fill="#101A33">Your request</text>
+  <rect x="220" y="16" width="240" height="40" fill="#F2F2F2" stroke="#111111"/>
+  <text class="name" x="340" y="41" fill="#111111">Your request</text>
   <path class="arrow" d="M340 56V82"/>
-  <rect x="200" y="84" width="280" height="44" fill="#FFF0C4" stroke="#D9A010"/>
-  <text class="name" x="340" y="111" fill="#5A3B00">1. You choose: who writes the plan?</text>
+  <rect x="200" y="84" width="280" height="44" fill="#8A1538" stroke="#111111"/>
+  <text class="name" x="340" y="111" fill="#ffffff">1. You choose: who writes the plan?</text>
   <path class="arrow" d="M270 128V144H180V162"/>
   <path class="arrow" d="M410 128V144H500V162"/>
   <path class="arrow" d="M200 106H45V450"/>
-  <text x="122" y="98" fill="#101A33">no plan</text>
-  <rect x="80" y="164" width="200" height="40" fill="#E3E8F1" stroke="#5A6680"/>
-  <text class="name" x="180" y="189" fill="#101A33">Default agent</text>
-  <rect x="400" y="164" width="200" height="40" fill="#CFE1FB" stroke="#4D8FE8"/>
-  <text class="name" x="500" y="189" fill="#0B2F66">Analyzer (plan)</text>
+  <text x="122" y="98" fill="#111111">no plan</text>
+  <rect x="80" y="164" width="200" height="40" fill="#F2F2F2" stroke="#111111"/>
+  <text class="name" x="180" y="189" fill="#111111">Default agent</text>
+  <rect x="400" y="164" width="200" height="40" fill="#FFD6E1" stroke="#111111"/>
+  <text class="name" x="500" y="189" fill="#111111">Analyzer (plan)</text>
   <path class="arrow" d="M180 204V222H310V240"/>
   <path class="arrow" d="M500 204V222H370V240"/>
-  <rect x="240" y="242" width="200" height="38" fill="#E3E8F1" stroke="#5A6680"/>
-  <text class="name" x="340" y="266" fill="#101A33">Plan, shown to you</text>
+  <rect x="240" y="242" width="200" height="38" fill="#F2F2F2" stroke="#111111"/>
+  <text class="name" x="340" y="266" fill="#111111">Plan, shown to you</text>
   <path class="arrow" d="M340 280V304"/>
-  <rect x="200" y="306" width="280" height="58" fill="#FFF0C4" stroke="#D9A010"/>
-  <text class="name" x="340" y="331" fill="#5A3B00">2. You choose: who carries it out?</text>
-  <text x="340" y="349" fill="#5A3B00">or revise the plan, or cancel</text>
+  <rect x="200" y="306" width="280" height="58" fill="#8A1538" stroke="#111111"/>
+  <text class="name" x="340" y="331" fill="#ffffff">2. You choose: who carries it out?</text>
+  <text x="340" y="349" fill="#ffffff">or revise the plan, or cancel</text>
   <path class="arrow" d="M250 364V382H105V450"/>
   <path class="arrow" d="M430 364V400"/>
-  <rect x="15" y="452" width="180" height="56" fill="#E3E8F1" stroke="#5A6680"/>
-  <text class="name" x="105" y="476" fill="#101A33">Default agent</text>
-  <text x="105" y="494" fill="#101A33">direct work, no review</text>
-  <rect x="225" y="402" width="440" height="180" fill="#F2F5FA" stroke="#8FB8F2"/>
-  <text class="name" x="445" y="426" fill="#0B4FA8">Delivery loop, for each task</text>
-  <text x="445" y="444" fill="#0B4FA8">run by the Orchestrator</text>
-  <rect x="240" y="470" width="130" height="72" fill="#CFE1FB" stroke="#4D8FE8"/>
-  <text class="name" x="305" y="502" fill="#0B2F66">Builder</text>
-  <text x="305" y="520" fill="#0B2F66">build or fix</text>
-  <rect x="520" y="470" width="130" height="72" fill="#CFE1FB" stroke="#4D8FE8"/>
-  <text class="name" x="585" y="502" fill="#0B2F66">Analyzer</text>
-  <text x="585" y="520" fill="#0B2F66">review</text>
+  <rect x="15" y="452" width="180" height="56" fill="#F2F2F2" stroke="#111111"/>
+  <text class="name" x="105" y="476" fill="#111111">Default agent</text>
+  <text x="105" y="494" fill="#111111">direct work, no review</text>
+  <rect x="225" y="402" width="440" height="180" fill="#ffffff" stroke="#111111"/>
+  <text class="name" x="445" y="426" fill="#8A1538">Delivery loop, for each task</text>
+  <text x="445" y="444" fill="#8A1538">run by the Orchestrator</text>
+  <rect x="240" y="470" width="130" height="72" fill="#FFD6E1" stroke="#111111"/>
+  <text class="name" x="305" y="502" fill="#111111">Builder</text>
+  <text x="305" y="520" fill="#111111">build or fix</text>
+  <rect x="520" y="470" width="130" height="72" fill="#FFD6E1" stroke="#111111"/>
+  <text class="name" x="585" y="502" fill="#111111">Analyzer</text>
+  <text x="585" y="520" fill="#111111">review</text>
   <path class="arrow" d="M370 490H518"/>
-  <text x="445" y="482" fill="#101A33" style="text-anchor:middle">to review</text>
+  <text x="445" y="482" fill="#111111" style="text-anchor:middle">to review</text>
   <path class="arrow" d="M520 524H372"/>
-  <text x="445" y="542" fill="#101A33" style="text-anchor:middle">to fix (2 at most)</text>
+  <text x="445" y="542" fill="#111111" style="text-anchor:middle">to fix (2 at most)</text>
   <path class="arrow" d="M105 508V632"/>
   <path class="arrow" d="M270 582V632"/>
-  <text x="280" y="612" fill="#101A33" style="text-anchor:start">approved</text>
+  <text x="280" y="612" fill="#111111" style="text-anchor:start">approved</text>
   <path class="arrow" d="M520 582V632"/>
-  <text x="530" y="612" fill="#101A33" style="text-anchor:start">task blocked</text>
-  <rect x="15" y="634" width="325" height="76" fill="#E3E8F1" stroke="#8492B0"/>
-  <text class="name" x="177.5" y="677" fill="#101A33">Work done, report</text>
-  <rect x="375" y="634" width="290" height="76" fill="#FFF0C4" stroke="#D9A010"/>
-  <text class="name" x="520" y="659" fill="#5A3B00">You decide what happens next</text>
-  <text x="520" y="677" fill="#5A3B00">not approved after 2 fixes, Builder</text>
-  <text x="520" y="695" fill="#5A3B00">blocked, or a defect that comes back</text>
+  <text x="530" y="612" fill="#111111" style="text-anchor:start">task blocked</text>
+  <rect x="15" y="634" width="325" height="76" fill="#F2F2F2" stroke="#111111"/>
+  <text class="name" x="177.5" y="677" fill="#111111">Work done, report</text>
+  <rect x="375" y="634" width="290" height="76" fill="#8A1538" stroke="#111111"/>
+  <text class="name" x="520" y="659" fill="#ffffff">You decide what happens next</text>
+  <text x="520" y="677" fill="#ffffff">not approved after 2 fixes, Builder</text>
+  <text x="520" y="695" fill="#ffffff">blocked, or a defect that comes back</text>
 </svg>

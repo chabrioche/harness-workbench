@@ -169,9 +169,9 @@ text{font:400 16px ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberat
 @keyframes k162{0.00%{visibility:hidden}75.49%{visibility:visible}}#r162{animation:k162 32.6s step-end infinite}
 }
 </style>
-<rect x=".5" y=".5" width="815" height="557" fill="#101A33" stroke="#2A3858"/>
-<path d="M0 0h816v40H0z" fill="#1A2643"/><g shape-rendering="crispEdges" transform="translate(16 10.0) scale(2.5)"><path fill="#A48C70" d="M2 2h1v1h-1zM3 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM0 5h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM1 7h1v1h-1zM7 7h1v1h-1z"/><path fill="#75614E" d="M4 2h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1z"/><path fill="#54453A" d="M1 0h1v1h-1zM7 0h1v1h-1zM1 1h1v1h-1zM2 1h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM1 2h1v1h-1zM7 2h1v1h-1zM0 3h1v1h-1zM8 3h1v1h-1zM0 6h1v1h-1zM8 6h1v1h-1z"/><path fill="#FFFFFF" d="M3 6h1v1h-1zM5 6h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1z"/><path fill="#151524" d="M2 4h1v1h-1zM6 4h1v1h-1zM2 5h1v1h-1zM6 5h1v1h-1zM4 6h1v1h-1z"/></g>
-<g class="ui"><text fill="#FFFFFF" x="50" y="26" class="b">Terminal</text><text fill="#B8B8C0" x="792" y="26" text-anchor="end">Demo data, sped up</text></g>
+<rect x=".5" y=".5" width="815" height="557" fill="#111111" stroke="#8A1538"/>
+<path d="M0 0h816v40H0z" fill="#8A1538"/><circle cx="29" cy="20" r="8" fill="#FFB3C8"/>
+<g class="ui"><text fill="#FFFFFF" x="50" y="26" class="b">Terminal</text><text fill="#FFD6E1" x="792" y="26" text-anchor="end">Demo data, sped up</text></g>
 <g id="r0" class="h"><text x="24" y="72" fill="#A0A0AB">$</text><text x="43.2" y="72" textLength="19.2">./</text></g>
 <g id="r1" class="h"><text x="24" y="72" fill="#A0A0AB">$</text><text x="43.2" y="72" textLength="67.2">./hwb r</text></g>
 <g id="r2" class="h"><text x="24" y="72" fill="#A0A0AB">$</text><text x="43.2" y="72" textLength="86.4">./hwb run</text></g>
