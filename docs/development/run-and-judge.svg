@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" width="720" height="752" viewBox="-48 -48 1232 1286" fill="#101a33" font-family="Helvetica, Arial, sans-serif" font-size="28" text-anchor="middle">
+  <title>What happens during ./hwb run, then ./hwb judge</title>
+  <rect class="back" x="-46" y="-46" width="1228" height="1282" fill="#ffffff" stroke="#c3ccdb" stroke-width="2"/>
+  <text x="302" y="26" font-size="36" font-weight="700">./hwb run</text>
+  <text x="820" y="206" font-size="36" font-weight="700">./hwb judge</text>
+  <rect class="box box-tool" x="102" y="50" width="400" height="140" fill="#edf0f5" stroke="#101a33" stroke-width="2.5"/>
+  <text x="302" y="96" font-size="34" font-weight="700">config.py, scenario.py</text>
+  <text x="302" y="134">validate the settings</text>
+  <text x="302" y="168">and the scenarios</text>
+  <path class="line" d="M302 190L302 208" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(302 226) rotate(90)"/>
+  <rect class="box box-tool" x="142" y="230" width="320" height="130" fill="#edf0f5" stroke="#101a33" stroke-width="2.5"/>
+  <text x="302" y="289" font-size="34" font-weight="700">cost.py</text>
+  <text x="302" y="327">shows the known costs</text>
+  <path class="line" d="M302 360L302 408" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(302 426) rotate(90)"/>
+  <rect class="box box-you" x="142" y="430" width="320" height="130" fill="#ffffff" stroke="#101a33" stroke-width="2.5"/>
+  <text x="302" y="489" font-size="34" font-weight="700">User agrees?</text>
+  <text x="302" y="527">if no, it stops</text>
+  <path class="line" d="M302 560L302 608" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(302 626) rotate(90)"/>
+  <text x="318" y="602" text-anchor="start">yes</text>
+  <rect class="box box-main" x="142" y="630" width="320" height="130" fill="#c9daf2" stroke="#101a33" stroke-width="2.5"/>
+  <text x="302" y="689" font-size="34" font-weight="700">runner.py</text>
+  <text x="302" y="727">runs the agent</text>
+  <path class="line" d="M302 760L302 808" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(302 826) rotate(90)"/>
+  <rect class="box box-tool" x="142" y="830" width="320" height="130" fill="#edf0f5" stroke="#101a33" stroke-width="2.5"/>
+  <text x="302" y="889" font-size="34" font-weight="700">facts.py</text>
+  <text x="302" y="927">checks the facts</text>
+  <path class="line" d="M302 960L302 1008" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(302 1026) rotate(90)"/>
+  <text x="318" y="1002" text-anchor="start">last run</text>
+  <rect class="box box-tool" x="142" y="1030" width="320" height="110" fill="#edf0f5" stroke="#101a33" stroke-width="2.5"/>
+  <text x="302" y="1079" font-size="34" font-weight="700">report.py</text>
+  <text x="302" y="1117">says what was recorded</text>
+  <path class="line" d="M462 895L486 895L486 695L484 695" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(466 695) rotate(180)"/>
+  <text x="496" y="805" text-anchor="start">next run</text>
+  <path class="line" d="M142 895L118 895L118 295L120 295" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(138 295) rotate(0)"/>
+  <text x="106" y="590" text-anchor="end">cost just</text>
+  <text x="106" y="624" text-anchor="end">measured</text>
+  <path class="line" d="M462 1085L620 1085L620 295L638 295" fill="none" stroke="#101a33" stroke-width="2.5" stroke-dasharray="10 8"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(656 295) rotate(0)"/>
+  <rect class="box box-tool" x="660" y="230" width="320" height="130" fill="#edf0f5" stroke="#101a33" stroke-width="2.5"/>
+  <text x="820" y="271" font-size="34" font-weight="700">cost.py</text>
+  <text x="820" y="309">shows the known costs</text>
+  <text x="820" y="343">of the judge</text>
+  <path class="line" d="M820 360L820 408" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(820 426) rotate(90)"/>
+  <rect class="box box-you" x="660" y="430" width="320" height="130" fill="#ffffff" stroke="#101a33" stroke-width="2.5"/>
+  <text x="820" y="489" font-size="34" font-weight="700">User agrees?</text>
+  <text x="820" y="527">if no, it stops</text>
+  <path class="line" d="M820 560L820 608" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(820 626) rotate(90)"/>
+  <text x="836" y="602" text-anchor="start">yes</text>
+  <rect class="box box-main" x="660" y="630" width="320" height="130" fill="#c9daf2" stroke="#101a33" stroke-width="2.5"/>
+  <text x="820" y="689" font-size="34" font-weight="700">judge.py</text>
+  <text x="820" y="727">grades a run</text>
+  <path class="line" d="M820 760L820 878" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(820 896) rotate(90)"/>
+  <text x="804" y="842" text-anchor="end">last run</text>
+  <path class="line" d="M980 670L1004 670L1004 295L1002 295" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(984 295) rotate(180)"/>
+  <text x="1016" y="496" text-anchor="start">cost just</text>
+  <text x="1016" y="530" text-anchor="start">measured</text>
+  <path class="line" d="M920 760L920 800L1004 800L1004 720L1002 720" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(984 720) rotate(180)"/>
+  <text x="962" y="838">next run</text>
+  <rect class="box box-tool" x="660" y="900" width="320" height="140" fill="#edf0f5" stroke="#101a33" stroke-width="2.5"/>
+  <text x="820" y="946" font-size="34" font-weight="700">report.py</text>
+  <text x="820" y="984">computes the verdict</text>
+  <text x="820" y="1018">and writes the report</text>
+  <path d="M2 1160H1134" fill="none" stroke="#c3ccdb" stroke-width="1.5"/>
+  <rect class="box box-you" x="53" y="1182" width="40" height="28" fill="#ffffff" stroke="#101a33" stroke-width="2.5"/>
+  <text x="107" y="1206" text-anchor="start">the user</text>
+  <rect class="box box-main" x="260" y="1182" width="40" height="28" fill="#c9daf2" stroke="#101a33" stroke-width="2.5"/>
+  <text x="314" y="1206" text-anchor="start">a model works</text>
+  <rect class="box box-tool" x="542" y="1182" width="40" height="28" fill="#edf0f5" stroke="#101a33" stroke-width="2.5"/>
+  <text x="596" y="1206" text-anchor="start">the program</text>
+  <path class="line" d="M780 1196L818 1196" fill="none" stroke="#101a33" stroke-width="2.5" stroke-dasharray="10 8"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(836 1196) rotate(0)"/>
+  <text x="848" y="1206" text-anchor="start">a second command</text>
+</svg>

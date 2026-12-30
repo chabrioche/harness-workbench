@@ -70,24 +70,14 @@ same functions and write the same trace, so the other files work with both.
 
 ## What happens during `./hwb run`, then `./hwb judge`
 
-```mermaid
-flowchart TD
-  A["config.py and scenario.py<br/>validate the settings<br/>and the scenarios"] --> C["cost.py<br/>shows the known costs"]
-  C --> D{User agrees?}
-  D -->|no| X[Stop]
-  D -->|yes| E["runner.py<br/>runs the agent"]
-  E --> F["facts.py<br/>checks the facts"]
-  F -->|next run| E
-  F -->|cost just measured| C
-  F -->|last run| R["report.py<br/>says what was recorded"]
-  R -.->|"./hwb judge"| J["cost.py<br/>shows the known costs<br/>of the judge"]
-  J --> K{User agrees?}
-  K -->|no| X
-  K -->|yes| G["judge.py<br/>grades a run"]
-  G -->|next run| G
-  G -->|cost just measured| J
-  G -->|last run| I["report.py<br/>computes the verdict<br/>and writes the report"]
-```
+<div align="center">
+
+![./hwb run validates the settings and the scenarios, shows the known costs and asks the user. If the user agrees, it runs the agent and checks the facts, for each run, then says what was recorded. ./hwb judge shows the known costs of the judge and asks the user. If the user agrees, it grades each run, then computes the verdict and writes the report. In both commands, a cost that was just measured is shown to the user before the next run.](run-and-judge.svg#gh-light-mode-only)
+![./hwb run validates the settings and the scenarios, shows the known costs and asks the user. If the user agrees, it runs the agent and checks the facts, for each run, then says what was recorded. ./hwb judge shows the known costs of the judge and asks the user. If the user agrees, it grades each run, then computes the verdict and writes the report. In both commands, a cost that was just measured is shown to the user before the next run.](run-and-judge-dark.svg#gh-dark-mode-only)
+
+**Figure 1.** The steps of the two commands, with the file that does each one. When a cost has just been measured, the command shows it and asks again.
+
+</div>
 
 For each run, `runner.py`:
 

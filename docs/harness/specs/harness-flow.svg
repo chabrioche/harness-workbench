@@ -1,63 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 726" width="680" height="726" role="img" aria-labelledby="harness-flow-title harness-flow-desc">
-  <title id="harness-flow-title">How the harness works</title>
-  <desc id="harness-flow-desc">For each request, the user chooses who writes the plan, or no plan, which leads straight to direct work by the default agent. With a plan, the user then chooses who carries it out: the default agent, or a delivery loop where an Analyzer reviews every build and every fix of a Builder.</desc>
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#111111" stroke-width="1.5"/></marker>
-    <style>
-      text { font: 12px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; text-anchor: middle; }
-      .name { font-size: 14px; font-weight: 600; }
-      .arrow { fill: none; stroke: #111111; stroke-width: 1.5; marker-end: url(#arrow); }
-    </style>
-  </defs>
-  <rect width="680" height="726" fill="#FFFFFF"/>
-  <rect x="220" y="16" width="240" height="40" fill="#F2F2F2" stroke="#111111"/>
-  <text class="name" x="340" y="41" fill="#111111">Your request</text>
-  <path class="arrow" d="M340 56V82"/>
-  <rect x="200" y="84" width="280" height="44" fill="#8A1538" stroke="#111111"/>
-  <text class="name" x="340" y="111" fill="#ffffff">1. You choose: who writes the plan?</text>
-  <path class="arrow" d="M270 128V144H180V162"/>
-  <path class="arrow" d="M410 128V144H500V162"/>
-  <path class="arrow" d="M200 106H45V450"/>
-  <text x="122" y="98" fill="#111111">no plan</text>
-  <rect x="80" y="164" width="200" height="40" fill="#F2F2F2" stroke="#111111"/>
-  <text class="name" x="180" y="189" fill="#111111">Default agent</text>
-  <rect x="400" y="164" width="200" height="40" fill="#FFD6E1" stroke="#111111"/>
-  <text class="name" x="500" y="189" fill="#111111">Analyzer (plan)</text>
-  <path class="arrow" d="M180 204V222H310V240"/>
-  <path class="arrow" d="M500 204V222H370V240"/>
-  <rect x="240" y="242" width="200" height="38" fill="#F2F2F2" stroke="#111111"/>
-  <text class="name" x="340" y="266" fill="#111111">Plan, shown to you</text>
-  <path class="arrow" d="M340 280V304"/>
-  <rect x="200" y="306" width="280" height="58" fill="#8A1538" stroke="#111111"/>
-  <text class="name" x="340" y="331" fill="#ffffff">2. You choose: who carries it out?</text>
-  <text x="340" y="349" fill="#ffffff">or revise the plan, or cancel</text>
-  <path class="arrow" d="M250 364V382H105V450"/>
-  <path class="arrow" d="M430 364V400"/>
-  <rect x="15" y="452" width="180" height="56" fill="#F2F2F2" stroke="#111111"/>
-  <text class="name" x="105" y="476" fill="#111111">Default agent</text>
-  <text x="105" y="494" fill="#111111">direct work, no review</text>
-  <rect x="225" y="402" width="440" height="180" fill="#ffffff" stroke="#111111"/>
-  <text class="name" x="445" y="426" fill="#8A1538">Delivery loop, for each task</text>
-  <text x="445" y="444" fill="#8A1538">run by the Orchestrator</text>
-  <rect x="240" y="470" width="130" height="72" fill="#FFD6E1" stroke="#111111"/>
-  <text class="name" x="305" y="502" fill="#111111">Builder</text>
-  <text x="305" y="520" fill="#111111">build or fix</text>
-  <rect x="520" y="470" width="130" height="72" fill="#FFD6E1" stroke="#111111"/>
-  <text class="name" x="585" y="502" fill="#111111">Analyzer</text>
-  <text x="585" y="520" fill="#111111">review</text>
-  <path class="arrow" d="M370 490H518"/>
-  <text x="445" y="482" fill="#111111" style="text-anchor:middle">to review</text>
-  <path class="arrow" d="M520 524H372"/>
-  <text x="445" y="542" fill="#111111" style="text-anchor:middle">to fix (2 at most)</text>
-  <path class="arrow" d="M105 508V632"/>
-  <path class="arrow" d="M270 582V632"/>
-  <text x="280" y="612" fill="#111111" style="text-anchor:start">approved</text>
-  <path class="arrow" d="M520 582V632"/>
-  <text x="530" y="612" fill="#111111" style="text-anchor:start">task blocked</text>
-  <rect x="15" y="634" width="325" height="76" fill="#F2F2F2" stroke="#111111"/>
-  <text class="name" x="177.5" y="677" fill="#111111">Work done, report</text>
-  <rect x="375" y="634" width="290" height="76" fill="#8A1538" stroke="#111111"/>
-  <text class="name" x="520" y="659" fill="#ffffff">You decide what happens next</text>
-  <text x="520" y="677" fill="#ffffff">not approved after 2 fixes, Builder</text>
-  <text x="520" y="695" fill="#ffffff">blocked, or a defect that comes back</text>
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" width="720" height="933" viewBox="-48 -48 1232 1596" fill="#101a33" font-family="Helvetica, Arial, sans-serif" font-size="28" text-anchor="middle">
+  <title>How the harness works: who plans, then who carries out</title>
+  <rect class="back" x="-46" y="-46" width="1228" height="1592" fill="#ffffff" stroke="#c3ccdb" stroke-width="2"/>
+  <rect class="box box-you" x="398" y="2" width="340" height="80" fill="#ffffff" stroke="#101a33" stroke-width="2.5"/>
+  <text x="568" y="54" font-size="34" font-weight="700">Your request</text>
+  <path class="line" d="M568 82L568 120" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(568 138) rotate(90)"/>
+  <rect class="box box-you" x="318" y="142" width="500" height="120" fill="#ffffff" stroke="#101a33" stroke-width="2.5"/>
+  <text x="568" y="196" font-size="34" font-weight="700">1. Who writes the plan?</text>
+  <text x="568" y="234">you choose</text>
+  <path class="line" d="M318 202L40 202L40 870" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(40 888) rotate(90)"/>
+  <text x="180" y="186">no plan</text>
+  <path class="line" d="M440 262L440 296L270 296L270 310" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(270 328) rotate(90)"/>
+  <path class="line" d="M696 262L696 296L866 296L866 310" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(866 328) rotate(90)"/>
+  <rect class="box box-main" x="110" y="332" width="320" height="120" fill="#c9daf2" stroke="#101a33" stroke-width="2.5"/>
+  <text x="270" y="386" font-size="34" font-weight="700">Default agent</text>
+  <text x="270" y="424">writes the plan</text>
+  <rect class="box box-main" x="706" y="332" width="320" height="120" fill="#c9daf2" stroke="#101a33" stroke-width="2.5"/>
+  <text x="866" y="386" font-size="34" font-weight="700">Analyzer</text>
+  <text x="866" y="424">writes the plan</text>
+  <path class="line" d="M270 452L270 488L480 488L480 502" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(480 520) rotate(90)"/>
+  <path class="line" d="M866 452L866 488L656 488L656 502" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(656 520) rotate(90)"/>
+  <rect class="box box-tool" x="388" y="524" width="360" height="80" fill="#edf0f5" stroke="#101a33" stroke-width="2.5"/>
+  <text x="568" y="576" font-size="34" font-weight="700">Plan, shown to you</text>
+  <path class="line" d="M568 604L568 642" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(568 660) rotate(90)"/>
+  <rect class="box box-you" x="318" y="664" width="500" height="154" fill="#ffffff" stroke="#101a33" stroke-width="2.5"/>
+  <text x="568" y="717" font-size="34" font-weight="700">2. Who carries it out?</text>
+  <text x="568" y="755">you choose, or revise</text>
+  <text x="568" y="789">the plan, or cancel</text>
+  <path class="line" d="M420 818L420 854L200 854L200 870" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(200 888) rotate(90)"/>
+  <path class="line" d="M776 818L776 870" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(776 888) rotate(90)"/>
+  <rect class="box box-main" x="2" y="892" width="340" height="154" fill="#c9daf2" stroke="#101a33" stroke-width="2.5"/>
+  <text x="172" y="945" font-size="34" font-weight="700">Default agent</text>
+  <text x="172" y="983">direct work,</text>
+  <text x="172" y="1017">no review</text>
+  <rect class="box" x="422" y="892" width="712" height="350" fill="#ffffff" stroke="#8492b0" stroke-width="2"/>
+  <text x="778" y="942" font-size="34" font-weight="700">Delivery loop, for each task</text>
+  <text x="778" y="980">run by the Orchestrator</text>
+  <rect class="box box-main" x="462" y="1030" width="240" height="130" fill="#c9daf2" stroke="#101a33" stroke-width="2.5"/>
+  <text x="582" y="1089" font-size="34" font-weight="700">Builder</text>
+  <text x="582" y="1127">builds or fixes</text>
+  <rect class="box box-main" x="854" y="1030" width="240" height="130" fill="#c9daf2" stroke="#101a33" stroke-width="2.5"/>
+  <text x="974" y="1089" font-size="34" font-weight="700">Analyzer</text>
+  <text x="974" y="1127">reviews</text>
+  <path class="line" d="M702 1064L832 1064" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(850 1064) rotate(0)"/>
+  <text x="774" y="1048">to review</text>
+  <path class="line" d="M854 1126L724 1126" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(706 1126) rotate(180)"/>
+  <text x="780" y="1160">to fix,</text>
+  <text x="780" y="1194">2 at most</text>
+  <path class="line" d="M172 1046L172 1290" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(172 1308) rotate(90)"/>
+  <path class="line" d="M482 1242L482 1290" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(482 1308) rotate(90)"/>
+  <text x="498" y="1286" text-anchor="start">approved</text>
+  <path class="line" d="M860 1242L860 1290" fill="none" stroke="#101a33" stroke-width="2.5"/>
+  <path class="arrow" d="M0 0L-22 -7.5L-18 0L-22 7.5Z" transform="translate(860 1308) rotate(90)"/>
+  <text x="876" y="1286" text-anchor="start">task blocked</text>
+  <rect class="box box-tool" x="2" y="1312" width="550" height="140" fill="#edf0f5" stroke="#101a33" stroke-width="2.5"/>
+  <text x="277" y="1376" font-size="34" font-weight="700">Work done</text>
+  <text x="277" y="1414">with a report</text>
+  <rect class="box box-you" x="588" y="1312" width="546" height="140" fill="#ffffff" stroke="#101a33" stroke-width="2.5"/>
+  <text x="861" y="1358" font-size="34" font-weight="700">You decide what happens next</text>
+  <text x="861" y="1396">not approved after 2 fixes, Builder</text>
+  <text x="861" y="1430">blocked, or a defect that comes back</text>
+  <path d="M2 1470H1134" fill="none" stroke="#c3ccdb" stroke-width="1.5"/>
+  <rect class="box box-you" x="249" y="1492" width="40" height="28" fill="#ffffff" stroke="#101a33" stroke-width="2.5"/>
+  <text x="303" y="1516" text-anchor="start">you</text>
+  <rect class="box box-main" x="401" y="1492" width="40" height="28" fill="#c9daf2" stroke="#101a33" stroke-width="2.5"/>
+  <text x="455" y="1516" text-anchor="start">an agent</text>
+  <rect class="box box-tool" x="618" y="1492" width="40" height="28" fill="#edf0f5" stroke="#101a33" stroke-width="2.5"/>
+  <text x="672" y="1516" text-anchor="start">what you receive</text>
 </svg>

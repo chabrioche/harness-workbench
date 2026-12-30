@@ -31,9 +31,14 @@ It fails, even if it works, when:
 
 ## 3. Flow
 
-Amber: the user decides.
+<div align="center">
 
-![Harness flow: who plans, then who carries out](harness-flow.svg)
+![For each request, the user chooses who writes the plan: the default agent, the Analyzer, or no plan, which leads to direct work by the default agent. The plan is shown to the user, who chooses who carries it out: the default agent, or a delivery loop where the Analyzer reviews every build and every fix of the Builder. The work ends with a report, or the user decides what happens next when a task is blocked.](harness-flow.svg#gh-light-mode-only)
+![For each request, the user chooses who writes the plan: the default agent, the Analyzer, or no plan, which leads to direct work by the default agent. The plan is shown to the user, who chooses who carries it out: the default agent, or a delivery loop where the Analyzer reviews every build and every fix of the Builder. The work ends with a report, or the user decides what happens next when a task is blocked.](harness-flow-dark.svg#gh-dark-mode-only)
+
+**Figure 1.** Who plans, then who carries out. The user decides in the two numbered boxes, and when a task is blocked.
+
+</div>
 
 ## 4. Key rules
 
