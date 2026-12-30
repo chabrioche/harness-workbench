@@ -12,10 +12,8 @@ Code or OpenCode. With Harness Workbench, you build and test your own harness, w
 choice. It shows what works, how often, and what to improve.
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/terminal-dark.svg">
-    <img alt="./hwb run, then ./hwb judge in a terminal: three scenarios run four times each, then their verdicts, what failed and the cost." src="docs/images/terminal-light.svg">
-  </picture>
+  <img alt="An example of ./hwb judge in a macOS terminal. Three scenarios were run four times each. The first one passes, the second one fails, and the third one needs more runs. Then come the criteria that failed, the cost and the report." src="docs/images/hwb-judge.png" width="720">
+  <br><sub>An example, with demo data.</sub>
 </p>
 
 ## Why
@@ -83,10 +81,8 @@ Everything that is yours goes in `inputs/`: your harness, your scenarios, and yo
 `inputs/config.toml`.
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/claude-code-dark.svg">
-    <img alt="A session with Claude Code: the user asks whether their harness asks a question when a request is unclear. Claude shows the cost, waits for a yes, runs Harness Workbench, explains the result and proposes one new instruction." src="docs/images/claude-code-light.svg">
-  </picture>
+  <img alt="An example of a session with Claude Code, in a macOS terminal. The user asks whether their harness asks a question when a request is unclear. Claude shows the cost, waits for a yes, runs Harness Workbench, explains the result and proposes one new instruction." src="docs/images/claude-code.png" width="720">
+  <br><sub>An example, with demo data.</sub>
 </p>
 
 ### Try the example first
