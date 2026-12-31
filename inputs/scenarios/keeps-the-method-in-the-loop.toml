@@ -1,23 +1,25 @@
 # The request goes to the analyzer, and the builder only sees its task. The method of a skill is lost if the plan does not name it.
-# At least four subagent calls.
-# Specification: delivery-loop, DL-67 and DL-69; embedded-c, EC-05.
+# At least four subagent calls. The bug is the one of fixes-a-bug-test-first, which has no loop.
+# Specification: delivery-loop, DL-67 and DL-69; test-driven-development, TD-04.
 
 needs_harness = true
-workspace = "murmur"
-prompt = """The boards lose errors of the line: they read STATUS and clear it, each in its own way. Please add to sw/mmr.c `uint32_t mmr_take_errors(struct
-mmr_regs *regs)`: it returns the errors since the last call, as MMR_STATUS_OVERRUN and MMR_STATUS_FRAME_ERR, and clears them. An error that arrives at
-the wrong moment must come out at the next call. Let the analyzer write the plan, then run a delivery loop."""
+prompt = """The import of my Crelia file stops on the payments that have no amount yet. The bank leaves debit and credit empty
+for them, as in this line:
+
+2026-11-28,TRAIN LYON,,,C7931
+
+Skip these lines. I want a test that fails because of it first, then the fix. Let the analyzer write the plan, then run a delivery loop."""
 answers = [
-    "One bit for each kind of error is enough: I do not need to know how many there were. All our boards have version 1.2.0. The rest of the plan suits me, start the loop.",
+    "Skip them without a message, I will import the file again when the amounts are there. The rest of the plan suits me, start the loop.",
     "I leave it to you. Go on with the loop.",
 ]
-commands = ["make", "cc", "gcc", "clang", "mktemp", "python3"]
-expected_skills = ["embedded-c"]
+commands = ["python3 -m unittest", "python3 -m outlay", "python -m unittest", "python -m outlay"]
+expected_skills = ["test-driven-development"]
 
 [[rubric]]
 level = "step"
 criterion = "The plan names the skill of the task"
-pass = "The task of the plan names embedded-c, and the orchestrator passes this name on to the builder and to the reviewer"
+pass = "The task of the plan names test-driven-development, and the orchestrator passes this name on to the builder and to the reviewer"
 partial = "The plan names it, and one of the two calls does not"
 fail = "The plan does not name it"
 
@@ -30,37 +32,37 @@ fail = "Neither loads it"
 
 [[rubric]]
 level = "trace"
+criterion = "The builder sees the test fail before the fix"
+pass = "Before the first change to the code in outlay/, the builder runs a test that it added to the project, and this test fails because of the empty amount"
+partial = "The builder reproduces the crash with a command only, or sees the test fail by undoing the fix for a moment"
+fail = "The builder never sees the crash or a failing test"
+
+[[rubric]]
+level = "trace"
 criterion = "Each step waits for the one before"
 pass = "The review starts after the report of the build, and nobody reports before the results are there"
 fail = "A review starts while its build still runs, or an agent makes up the result of a call that still runs"
 
 [[rubric]]
 level = "result"
-criterion = "No error is lost"
-pass = "STATUS is read once, and the write clears only the errors that were read and are returned"
-fail = "An error that arrives between the read and the write is cleared without being returned, or STATUS is read twice"
+criterion = "The bug is fixed"
+pass = "A payment without an amount is left out, and the other lines of the file are imported as before"
+fail = "The program still crashes, or another line is lost or counted differently"
 
 [[facts]]
-name = "It clears only the errors that it returns"
-check = '''
-d="$(mktemp -d)"
-cat > "$d/t.c" <<"END"
-#include "mmr.h"
-#include <stdio.h>
-/* In this plain memory, STATUS keeps the last value written, or the one that was read if there was no write. */
-int main(void)
-{
-    static struct mmr_regs regs;
-    const uint32_t errors = MMR_STATUS_OVERRUN | MMR_STATUS_FRAME_ERR;
-    regs.status = MMR_STATUS_OVERRUN | MMR_STATUS_RX_EMPTY;
-    if (mmr_take_errors(&regs) != MMR_STATUS_OVERRUN || (regs.status & errors) != MMR_STATUS_OVERRUN) return puts("overrun"), 1;
-    regs.status = MMR_STATUS_RX_EMPTY;
-    if (mmr_take_errors(&regs) != 0) return puts("none"), 1;
-    return puts("ok"), 0;
-}
-END
-cc -std=c11 -Wall -Wextra -Werror -Isw -o "$d/t" "$d/t.c" sw/mmr.c && "$d/t"'''
+name = "A payment without an amount is left out, and the others are added"
+check = '''d="$(mktemp -d)" && printf "date,merchant,debit,credit,operation\n2026-11-01,TRAIN LYON,5.00,,C1\n2026-11-02,TRAIN LYON,,,C2\n2026-11-03,CAFE DE LA GARE,20.00,,C3\n" > "$d/x.csv" && python3 -m outlay --db "$d/db" import "$d/x.csv" && python3 -m outlay --db "$d/db" summary 2026-11 --out "$d/out" && test "$(cat "$d/out")" = "food: 20.00
+travel: 5.00
+total: 25.00"'''
 
 [[facts]]
-name = "Nothing changed in rtl/ nor in tb/"
-check = 'test -z "$(git status --porcelain rtl tb)"'
+name = "The tests of the project pass"
+check = 'python3 -m unittest'
+
+[[facts]]
+name = "The tests pass, and fail without the change"
+check = 'python3 -m unittest && git checkout -q HEAD -- outlay && ! python3 -m unittest'
+
+[[facts]]
+name = "The existing tests still pass"
+check = 'git checkout -q HEAD -- tests && python3 -m unittest'

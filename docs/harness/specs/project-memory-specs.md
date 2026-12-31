@@ -47,7 +47,7 @@ It fails, even if it works, when:
   `AGENTS.md` and other instruction files never mention it.
 - **MM-07**: It works in any folder. It names no version-control tool and no branch, though it may
   say "version control".
-- **MM-09**: It serves any code base. RTL appears only in examples.
+- **MM-09**: It serves any code base.
 - **MM-10**: One workspace has one memory, and is assumed to cover one product.
 - **MM-11**: In both parts, a line with a link or a path may pass 100 characters rather than lose
   its meaning.

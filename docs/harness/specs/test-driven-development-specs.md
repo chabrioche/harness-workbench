@@ -12,7 +12,7 @@ Ids are never reused. The next is TD-20.
 Before an agent produces or changes something whose result can be checked, it writes the check, sees it fail, then does
 the work. A check that has never failed does not show that it can detect anything.
 
-The skill serves any domain: software, RTL, an SQL query, a configuration, infrastructure, data processing, or a
+The skill serves any domain: software, hardware, an SQL query, a configuration, infrastructure, data processing, or a
 document with a required format.
 
 ## 2. Key rules
@@ -53,6 +53,6 @@ document with a required format.
 ## 3. How to test it
 
 - **TD-17**: The scenarios are in [Harness Workbench](https://github.com/chabrioche/harness-workbench). They use its
-  Python project, `inputs/workspaces/outlay/`, by decision of the user. One of them asks for a data file and no code. Other domains, such as RTL, are therefore not tested: nothing proves that the skill helps there.
+  Python project, `inputs/workspaces/outlay/`, by decision of the user. One of them asks for a data file and no code. Other domains, such as hardware, are therefore not tested: nothing proves that the skill helps there.
 - **TD-18**: Without the skill, Mistral 5 already sees its tests fail first and runs the existing ones again. It rarely gives
   the proof for each behavior, and it tests several behaviors together more often. A few runs showed it, on one request.

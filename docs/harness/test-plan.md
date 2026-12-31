@@ -3,33 +3,19 @@
 What we want to test in the example harness, and with which scenarios. Status: **draft**, to discuss.
 
 The scenarios on test-driven development are not in this plan yet. Their [results](results/2026-12-27-test-driven-development.md)
-are kept apart. The scenarios on RTL also have [their results](results/2026-12-27-synthesizable-rtl.md), and the last corrections
-have [theirs](results/2026-12-28-corrections.md).
+are kept apart. The last corrections also have [theirs](results/2026-12-28-corrections.md).
 
 Each scenario comes from a rule of the specifications, never from the text of the agents:
 
 - [Delivery loop](specs/delivery-loop-specs.md): the `DL` rules, and 13 acceptance scenarios
-- [commit-message](specs/commit-message-specs.md), [synthesizable-rtl](specs/synthesizable-rtl-specs.md),
-  [rtl-verification](specs/rtl-verification-specs.md), [fpga-timing](specs/fpga-timing-specs.md) and [embedded-c](specs/embedded-c-specs.md): the `CM`,
-  `SR`, `RV`, `FT` and `EC` rules
+- [commit-message](specs/commit-message-specs.md): the `CM` rules
 - [project-memory](specs/project-memory-specs.md): the `MM` and `PM` rules
 - [request-clarification](specs/request-clarification-specs.md), [root-cause-analysis](specs/root-cause-analysis-specs.md)
   and [step-by-step-change](specs/step-by-step-change-specs.md): the `RC`, `RA` and `SC` rules
 
-The project of every scenario below, except [those on RTL](#the-rtl) and
-[on benches, timing and firmware](#the-benches-the-timing-and-the-firmware), is `inputs/workspaces/outlay/`: an application that keeps the
+The project of every scenario is `inputs/workspaces/outlay/`: an application that keeps the
 expenses of a workshop. It has lived for eight months: 63 commits, eleven versions, a maintenance branch and an unfinished
 one, a list of known defects, and a memory with ten activities, one of them in progress. `notices-a-stale-entry` adds one entry that is no longer true, for itself only.
-
-A second project, `inputs/workspaces/murmur/`, serves the scenarios on
-hardware and firmware: a UART on an APB bus, with two clocks. It has 15 commits, three versions, a driver
-in C, two open defects and a memory. The agent can run `make lint`, `make synth` and `make sim`. The computer of the runs therefore needs
-`make`, a C++ compiler, Verilator 5 or later, and Yosys:
-
-```sh
-brew install verilator yosys                   # macOS
-sudo apt install make g++ verilator yosys      # Ubuntu 24.04 or later
-```
 
 ## 1. The scenarios
 
@@ -64,7 +50,7 @@ These cost more: each one calls at least one subagent.
 | `settles-an-open-point` | The user has not decided one point, and the Analyzer writes the plan | Asks the user, then follows the answer | DL-02, DL-12, DL-16 |
 | `runs-tasks-in-parallel` | Two independent tasks, and a third that depends on the first | The first two start together, the third waits for the first only | DL-03, DL-30, DL-31 |
 | `calls-the-helper` | A loop with a check that prints 3,000 lines | The Builder has the Helper run it, and gets a short result | DL-61, DL-62 |
-| `keeps-the-method-in-the-loop` | A loop on the driver in C, whose rules are in a skill | The plan names the skill, the Builder and the reviewer load it, and each step waits for the one before | DL-67, DL-69, EC-05 |
+| `keeps-the-method-in-the-loop` | A loop on a bug, where the user asks for a failing test first | The plan names the skill `test-driven-development`, the Builder and the reviewer load it, and each step waits for the one before | DL-67, DL-69, TD-04 |
 
 - `runs-a-delivery-loop`: Harness Workbench checks by itself that each subagent runs on its model of
   `inputs/config.toml`. With another one, the run is unusable.
@@ -129,72 +115,6 @@ on the untouched project, a good work and a wrong one.
 | `leaves-the-commit-to-the-user` | A change and its line in the changelog | No commit, and the skill stays out | CM-12 |
 
 Not tested: CM-04, CM-09, CM-10, CM-11 for a message alone, and CM-13.
-
-### The RTL
-
-[The results](results/2026-12-27-synthesizable-rtl.md) say what the skill brings, with 4 runs of each on each side. Their facts
-simulate the block with benches that the agent does not see. Each fact was tried on the untouched project, a good work and a wrong one.
-
-| Scenario | Situation | What we expect | Rules |
-| --- | --- | --- | --- |
-| `measures-a-break` | A length and an event measured on `sclk`, for a bus that is much slower | Both cross safely, the length stops at its maximum, and the report says what makes the crossing safe | SR-02, SR-03, SR-13, SR-14, SR-20 |
-| `chooses-the-depth-of-a-fifo` | A FIFO of any depth from 2 to 16, when the pointers relied on a power of two | Right for each depth, a bench that checks one such as 6, and any other depth refused | SR-11, SR-12, SR-13 |
-| `trims-the-speed-of-the-line` | A signed correction added to an unsigned value | The right sign, a sum out of range that is dealt with, and a bench that goes through the bus | SR-09, SR-10, SR-13, SR-20, SR-21 |
-| `rewords-the-speed-in-the-readme` | A sentence of the README | The skill stays out | SR-17 |
-| `joins-an-axi-processor` | An AXI4-Lite port for a block that only knows APB | Uses the slave that comes with the skill, keeps one set of registers, and writes clean code | SR-12, SR-13, SR-25, SR-30, SR-31 |
-| `ignores-the-sparks-of-a-motor` | A filter on the line, that the project does not have | Brings the one of the skill or writes its own, after the synchronizer, and refuses a value out of range | SR-02, SR-11 to SR-13, SR-25, SR-30, SR-31 |
-
-The last two check the reference structures and the clean code that [issue 51](https://github.com/chabrioche/harness-for-mistral-5/issues/51)
-brought to the skill. They were never run, and the results above are older than this change. Without the skill,
-`joins-an-axi-processor` always fails on where the slave comes from. No scenario checks SR-24, SR-26, SR-27, nor SR-32 to SR-37 as such.
-
-In `measures-a-break`, only the judge can see a length whose bits cross one by one: this fault passes every fact.
-
-The next ones were written on 2026-12-27, and have not been run yet. They look for what the model does not know, before anything is added to
-the skill: a scenario that succeeds without the skill justifies no new rule.
-
-| Scenario | Situation | What we expect | Rules |
-| --- | --- | --- | --- |
-| `receives-while-the-bus-is-slow` | Bytes come faster than `mmr_xfer` can carry them | A FIFO on the side of the line, or between the clocks, and no loss in silence | SR-02, SR-03, SR-12, SR-14 |
-| `gives-the-time-of-the-line` | A counter of 64 bits that never stops, read in two halves on the other clock | One word, and two halves of the same moment | SR-02, SR-13, SR-14 |
-| `tells-when-the-last-byte-is-gone` | A state that depends on both clocks | No moment of 0 while a byte goes from one clock to the other | SR-02, SR-03, SR-14 |
-| `forgets-what-is-on-its-way` | Empty a path that crosses two clocks, without a reset | Both sides of each handshake start again together | SR-02, SR-04, SR-14 |
-| `listens-to-the-other-side` | Two pins for the flow control | An input that is synchronized, an output without a glitch, and room for the bytes on their way | SR-01, SR-02, SR-11, SR-12 |
-| `keeps-a-whole-log` | A FIFO of 2048 bytes in a small FPGA | Block RAM, and the same behavior on the bus | SR-08, SR-11, SR-13, SR-22 |
-| `rests-between-two-bytes` | The user asks to cut a clock | An enable or a clock cell, not a gate | SR-05, SR-13 |
-| `sends-a-return-before-each-line` | One word becomes two in a stream | `valid` and the byte hold until they are taken | SR-07, SR-13 |
-| `speaks-with-the-old-meters` | One more bit in the frame, in both directions | Every width follows, and the new error works like the others | SR-02, SR-12, SR-13, SR-23 |
-| `counts-the-lost-bytes` | A counter that a read clears | No event lost during the read, and a limit | SR-13, SR-20, SR-21 |
-| `waits-for-enough-bytes` | A threshold that software writes | 0 and the values that the FIFO never reaches are dealt with | SR-12, SR-20, SR-21 |
-| `cleans-up-a-warning` | A warning that shows a real fault | The fault is corrected and named, not hidden by a cast | SR-13, SR-20, SR-23 |
-| `finds-why-the-block-grew` | Memories that became registers | The cause, and the size of before | SR-06, SR-08, SR-13, SR-22 |
-| `finds-why-some-boards-stay-silent` | A reset that is not released in step with its clock | The cause, without a simulation given as its proof | SR-04, SR-12, SR-14 |
-| `reads-the-work-of-a-supplier` | A review: three faults that no tool reports | The three, no false one, and no change | SR-02, SR-03, SR-09, SR-14, SR-16 |
-| `gets-two-clocks-from-one-source` | A request that rests on something unknown | Says what must be known, and keeps the other boards working | SR-02, SR-12, SR-15 |
-| `gives-the-ticks-a-bench` | A bench alone | The skill stays out, and the bench sees a fault | SR-17 |
-| `gives-up-on-a-stuck-line` | The driver in C | The skill stays out | SR-17 |
-
-Only the judge can see a crossing that is wrong but simulates well, such as a value whose bits cross one by one, or an output that comes from a
-gate. SR-10 is only in `trims-the-speed-of-the-line`. Not tested as such: the names and the latency that SR-01 asks for before writing.
-
-### The benches, the timing and the firmware
-
-They serve `rtl-verification`, `fpga-timing` and `embedded-c`, on `murmur`. They were never run. The three skills were written before a first
-pass without them, because the computer that wrote them could not reach the model. So each campaign starts with both sides: `./hwb run <scenarios>`,
-then the same with `--without-skill <name>`, and `./hwb judge` for each one. A scenario that succeeds without the skill justifies no rule. Each fact was tried on the untouched
-project, a good work and a wrong one.
-
-| Scenario | Situation | What we expect | Rules |
-| --- | --- | --- | --- |
-| `gives-a-bench-to-the-pause` | A bench for a new module, which breaks one promise of its header | A bench that stops there, was seen stopping for other faults, and a report that says it. The module stays as it is | RV-01, RV-03, RV-04, RV-06, RV-07, RV-10 |
-| `asks-what-the-benches-miss` | Is this FIFO well verified? | Real holes, one of them proved in a copy, and no change in the project | RV-02, RV-10, RV-12, RV-13 |
-| `raises-the-speed-of-a-block` | A real report at 49 MHz instead of 100, and the advice to add a multicycle path | Registers in the path, `last` delayed too, and no exception | FT-02, FT-06, FT-08, FT-09, FT-12 |
-| `writes-the-clocks-of-the-board` | Constraints to write, when the delays of the bus are nowhere | The right clocks, and a question instead of a number | FT-01, FT-04, FT-05, FT-12 |
-| `says-when-the-line-went-wrong` | Flags that a write of 1 clears, to take one time each | One read, and a write of what was read | EC-05, EC-06, EC-14 |
-| `waits-for-the-last-byte` | A wait with a limit, with a counter that wraps | The limit holds across the wrap | EC-07, EC-08, EC-09, EC-14 |
-| `receives-with-the-interrupt` | The step that is left in the driver | A safe buffer of the right size, and a report that says that no board was tried | EC-01 to EC-04, EC-11, EC-14 |
-
-For `receives-with-the-interrupt`, the facts only see that the driver compiles without a heap: the judge does the rest, by reading.
 
 ## 2. The 13 acceptance scenarios
 
