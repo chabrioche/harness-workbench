@@ -177,8 +177,8 @@ A scenario is one TOML file: a request, a rubric, and the facts to check. The sc
 from the project that `workspace` names in `config.toml`, a folder of `inputs/workspaces/`. A scenario can add files to it, for
 itself only.
 
-A scenario with `workspace = "murmur"` starts from `inputs/workspaces/murmur/` instead. With `projects_folder`, the agent works
-in a folder that has the name of the project: `~/Projects/outlay`, or `~/Projects/murmur`. `check` prepares each project that is
+A scenario with `workspace = "<project>"` starts from `inputs/workspaces/<project>/` instead. With `projects_folder`, the agent works
+in a folder that has the name of the project: such as `~/Projects/outlay`. `check` prepares each project that is
 named. The version of a project that a scenario names belongs to this scenario: a change in it does not touch the cost nor the
 campaigns of the others.
 

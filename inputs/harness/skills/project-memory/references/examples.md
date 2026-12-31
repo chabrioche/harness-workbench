@@ -1,9 +1,9 @@
 # Example: a memory after a few sessions
 
 This file shows the **shape** of a filled memory, nothing more. Its content is made up: never copy
-any of it into a real memory. The example domain is a DMA controller IP integrated into an MCU
-(AHB master on `hclk`, APB registers on `pclk`, a FIFO between them). Hint comments are left out
-here for readability; in real files they stay.
+any of it into a real memory. The example domain is a service that sends webhooks for a web shop
+(an HTTP API, a queue, workers that send the events). Hint comments are left out here for
+readability; in real files they stay.
 
 ## memory/knowledge/INDEX.md
 
@@ -14,19 +14,19 @@ Read first, every session: [CORE](CORE.md), then [activities](../activities/INDE
 
 ## architecture/
 
-- [registers](architecture/registers.md) — read when touching the APB register block
+- [api](architecture/api.md) — read when touching the routes of the public API
 
 ## conventions/
 
-- [naming](conventions/naming.md) — read before naming any module or file
+- [naming](conventions/naming.md) — read before naming any table or migration
 
 ## pitfalls/
 
-- [datapath](pitfalls/datapath.md) — read when touching the AHB master or FIFO flow control
+- [delivery](pitfalls/delivery.md) — read when touching the sender or the queue
 
 ## decisions/
 
-- [datapath](decisions/datapath.md) — read when touching the FIFO depth or clock crossings
+- [delivery](decisions/delivery.md) — read when touching the batch size or the outbox
 ```
 
 ## memory/knowledge/CORE.md
@@ -34,21 +34,21 @@ Read first, every session: [CORE](CORE.md), then [activities](../activities/INDE
 ```
 # Core
 
-- pclk→hclk: rtl/dmac_cdc_sync.sv (see [datapath](decisions/datapath.md#toggle-sync-on-ch_en))
-- FIFO depth is tied to INCR16 (see [datapath](decisions/datapath.md#fifo-depth-is-16-words))
-- Register map is frozen (see [registers](architecture/registers.md#register-map-frozen-at-rev-12))
-- Names start with dmac_ (see [naming](conventions/naming.md#names-start-with-dmac_))
+- API→workers: hooks/outbox.py (see [delivery](decisions/delivery.md#events-go-through-the-outbox))
+- Batch size is tied to the queue (see [delivery](decisions/delivery.md#a-batch-is-10-events))
+- Public API is frozen (see [api](architecture/api.md#public-api-frozen-at-version-12))
+- Tables start with hook_ (see [naming](conventions/naming.md#tables-start-with-hook_))
 ```
 
-## memory/knowledge/architecture/registers.md
+## memory/knowledge/architecture/api.md
 
 ```
-# registers
+# api
 
-### Register map frozen at rev 1.2
-The APB register map follows rev 1.2 of the integration spec and no longer changes.
+### Public API frozen at version 1.2
+The public API follows version 1.2 of the partner contract and no longer changes.
 Why: stated by the user
-Files: rtl/dmac_apb_regs.sv
+Files: hooks/api/routes.py
 Since: 2026-11-12
 ```
 
@@ -57,50 +57,50 @@ Since: 2026-11-12
 ```
 # naming
 
-### Names start with dmac_
-Every module, package and RTL file name starts with `dmac_`.
-Why: the MCU compiles all IPs into one library, where a generic name collides
+### Tables start with hook_
+Every table, index and migration name starts with `hook_`.
+Why: the service shares one database with the shop, where a generic name collides
 Files: ./
 Since: 2026-11-04
 ```
 
-## memory/knowledge/pitfalls/datapath.md
+## memory/knowledge/pitfalls/delivery.md
 
 ```
-# datapath
+# delivery
 
-### Waiting for FIFO full overflows by one beat
-The master must stop issuing beats at almost_full, not full: on pipelined AHB the next address
-phase is already on the bus when full would rise.
-Why: one beat lost on back-to-back bursts in sim; fixed and confirmed on 200 random seeds
-Files: rtl/dmac_fifo.sv, rtl/dmac_ahb_master.sv
+### Acknowledging before the answer loses an event
+The sender must acknowledge an event after the partner's answer, not when it takes it: the queue
+forgets an acknowledged event, even if the worker stops before sending it.
+Why: one event lost when a worker restarts in staging; fixed and confirmed on 200 restarts
+Files: hooks/queue.py, hooks/sender.py
 Since: 2026-11-18
 
-### HPROT tied to 0011 by the MCU
-The MCU ties HPROT to 0011 at the bus matrix, whatever the DMA drives on it.
-Why: found when a privileged-only SRAM region accepted DMA writes; confirmed in MCU netlist
-Files: rtl/dmac_ahb_master.sv
+### Requests cut at 30 s by the proxy
+The outgoing proxy closes a request after 30 s, whatever timeout the sender sets.
+Why: found when a slow partner got each event twice; confirmed in the proxy configuration
+Files: hooks/sender.py
 Since: 2026-12-02
 ```
 
-## memory/knowledge/decisions/datapath.md
+## memory/knowledge/decisions/delivery.md
 
 ```
-# datapath
+# delivery
 
-### FIFO depth is 16 words
-The FIFO between the AHB master and the peripheral side holds 16 × 32-bit words.
-Why: one full INCR16 burst fits while the peripheral side stalls
-Files: rtl/dmac_fifo.sv, rtl/dmac_pkg.sv
+### A batch is 10 events
+A worker takes up to 10 events from the queue in one call.
+Why: 10 is the most that the queue gives in one call, and each call is billed
+Files: hooks/queue.py, hooks/settings.py
 Since: 2026-11-04
-Rejected: depth 8 (splits each INCR16 into two bursts, halves bus efficiency)
+Rejected: one event per call (ten times more calls for the same events)
 
-### Toggle sync on CH_EN
-A CH_EN write is a one-cycle pclk pulse, carried to hclk as a toggle, then edge-detected.
-Why: a 2-flop sync misses a pulse shorter than an hclk period when hclk is the slower clock
-Files: rtl/dmac_cdc_sync.sv, rtl/dmac_apb_regs.sv
+### Events go through the outbox
+The API writes an event to the outbox table with the order, then a worker moves it to the queue.
+Why: a direct publish loses the event when the API stops between the commit and the publish
+Files: hooks/outbox.py, hooks/api/routes.py
 Since: 2026-11-10
-Rejected: 2-flop level sync (needs CH_EN held by software, breaks the driver's write-1 model)
+Rejected: publish before the commit (sends events for orders that are rolled back)
 ```
 
 ## memory/activities/INDEX.md
@@ -110,107 +110,107 @@ Rejected: 2-flop level sync (needs CH_EN held by software, breaks the driver's w
 
 | Activity | Status | Last activity |
 |----------|--------|---------------|
-| [scatter-gather](scatter-gather/MEMORY.md) | active | 2026-12-20 |
-| [burst-error-abort](burst-error-abort/MEMORY.md) | done | 2026-12-02 |
+| [retry-schedule](retry-schedule/MEMORY.md) | active | 2026-12-20 |
+| [signed-payloads](signed-payloads/MEMORY.md) | done | 2026-12-02 |
 ```
 
-## memory/activities/scatter-gather/MEMORY.md
+## memory/activities/retry-schedule/MEMORY.md
 
 ```
-# Scatter-gather
+# Retry schedule
 
 ## Where we are
 
-Step 2 (descriptor FIFO) in progress.
+Step 2 (growing delays) in progress.
 Blocker: none.
-Next: end-of-list flag in rtl/dmac_desc_fetch.sv.
+Next: the last attempt in hooks/retry.py.
 
 ## Brief
 
-Channels fetch linked-list descriptors over AHB and chain transfers without the CPU.
-Out of scope: 2D transfers, descriptor prefetch.
+Failed deliveries are sent again later, with growing delays, without anyone's help.
+Out of scope: a button to send again, delays chosen by the partner.
 
 ## Definition of done
 
-- [x] A channel runs a 3-descriptor list in sim
-- [ ] End of list raises the channel's done interrupt
-- [ ] Formal check of the descriptor FSM
+- [x] An event refused twice, then accepted, is delivered in staging
+- [ ] The last failed attempt sends an alert
+- [ ] Load test of the retries
 
 ## Context
 
-- The firmware team writes the driver in parallel; they need the descriptor layout by January.
+- The support team writes its help page in parallel; they need the list of delays by January.
 
 ## Findings
 
-- Descriptor reads share the channel's AHB slot: no new master port (rtl/dmac_ahb_master.sv).
+- Retries can share the main queue: it accepts a delay per event (hooks/queue.py).
 
 ## Docs
 
-- [ahb-spec-excerpt.pdf](docs/ahb-spec-excerpt.pdf) — AHB burst rules; read for 1 KB limits.
-- [descriptor-layout.md](docs/descriptor-layout.md) — firmware team's draft layout.
+- [queue-limits.pdf](docs/queue-limits.pdf) — limits of the queue; read for the longest delay.
+- [help-page.md](docs/help-page.md) — support team's draft page.
 ```
 
-## memory/activities/scatter-gather/PLAN.md
+## memory/activities/retry-schedule/PLAN.md
 
 ```
-# Plan — Scatter-gather
+# Plan — Retry schedule
 
 ## Steps
 
-- [x] 1. Descriptor fetch FSM · status: done · files: rtl/dmac_desc_fetch.sv
-- [ ] 2. Descriptor FIFO · status: doing · files: rtl/dmac_desc_fetch.sv, rtl/dmac_fifo.sv
-- [ ] ~~3. Separate AHB master for descriptors~~ · status: dropped · files: —
-- [ ] 4. End-of-list flag and interrupt · status: todo · files: rtl/dmac_desc_fetch.sv
-- [ ] 5. Formal check of the descriptor FSM · status: todo · files: formal/dmac_desc.sby
+- [x] 1. Retry of a failed delivery · status: done · files: hooks/retry.py
+- [ ] 2. Growing delays · status: doing · files: hooks/retry.py, hooks/queue.py
+- [ ] ~~3. Separate queue for the retries~~ · status: dropped · files: —
+- [ ] 4. Last attempt and alert · status: todo · files: hooks/retry.py
+- [ ] 5. Load test of the retries · status: todo · files: load/retry.py
 
 ## Step details
 
-### 2. Descriptor FIFO
-- Description: hold the next descriptor, so that a channel chains transfers without waiting.
+### 2. Growing delays
+- Description: double the delay after each failure, so that a partner in trouble is not flooded.
 - Depends on: 1
-- Acceptance criteria: the next descriptor is ready before the current transfer ends.
-- Verification: run the back-to-back descriptor test in sim; it passes.
+- Acceptance criteria: the attempts of one event are 1, 2, 4 and 8 minutes apart.
+- Verification: run tests/test_retry_delays.py; it passes.
 
-### 4. End-of-list flag and interrupt
-- Description: stop fetching when bit 0 of the next pointer is set, then raise the done interrupt.
+### 4. Last attempt and alert
+- Description: stop after the fifth attempt, mark the event as failed, then send an alert.
 - Depends on: 2
-- Acceptance criteria: a 3-descriptor list raises exactly one interrupt, after the last beat.
-- Verification: run the descriptor-list test in sim; it passes.
+- Acceptance criteria: an event that is always refused sends exactly one alert, after attempt 5.
+- Verification: run tests/test_retry_end.py; it passes.
 
-### 5. Formal check of the descriptor FSM
-- Description: prove that the FSM never deadlocks and never fetches past the end of the list.
+### 5. Load test of the retries
+- Description: show that many failed events do not slow down the new ones.
 - Depends on: 4
-- Acceptance criteria: both properties are proven, with no assumption on the list length.
-- Verification: run formal/dmac_desc.sby; every property passes.
+- Acceptance criteria: with 10,000 events to retry, a new one still leaves in less than 5 s.
+- Verification: run load/retry.py; it reports no late event.
 ```
 
 Steps 1 and 3 have no detail any more: one is done, the other dropped.
 
-## memory/activities/scatter-gather/DECISIONS.md
+## memory/activities/retry-schedule/DECISIONS.md
 
 ```
-# Decisions — Scatter-gather
+# Decisions — Retry schedule
 
-### 2026-12-18 — End of list is bit 0 of the next pointer
-Why: descriptors are word-aligned, so bit 0 is free; keeps the descriptor at 4 words
-Rejected: a separate control word (5-word descriptor, one more AHB beat per fetch)
+### 2026-12-18 — The attempt number travels with the event
+Why: the queue keeps attributes next to an event, so no read of the database is needed
+Rejected: a counter in the database (one more query for each attempt)
 ```
 
-## memory/activities/scatter-gather/QUESTIONS.md
+## memory/activities/retry-schedule/QUESTIONS.md
 
 ```
-# Open questions — Scatter-gather
+# Open questions — Retry schedule
 
-- [question] Can a list loop back on itself, or must the last descriptor end it? — since 2026-12-19
-- [assumption] Descriptors are always in SRAM, never in flash — since 2026-12-18
+- [question] Must a partner that was removed still get its pending events? — since 2026-12-19
+- [assumption] Partners ignore an event that they get twice — since 2026-12-18
 ```
 
-## memory/activities/scatter-gather/LOG.md
+## memory/activities/retry-schedule/LOG.md
 
 ```
-# Log — Scatter-gather
+# Log — Retry schedule
 
-- 2026-12-17 — Tried a separate AHB master for descriptors; dropped, bus matrix has no free port
+- 2026-12-17 — Tried a separate queue for the retries; dropped, the main queue has delays
 ```
 
 ## Right and wrong knowledge entries
@@ -220,51 +220,51 @@ Each pair: ✗ what an agent tends to write, ✓ what to write instead.
 **Paraphrasing code.** ✗
 
 ```
-### FIFO write enable
-wr_en is high when hready is high and the FIFO is not full.
-Files: rtl/dmac_fifo.sv
+### Taking events
+take_events returns an empty list when the queue is empty.
+Files: hooks/queue.py
 ```
 
-The code already says that. ✓ say what it does not show: the FIFO-full entry above.
+The code already says that. ✓ say what it does not show: the entry on acknowledging above.
 
 **No `Files:`.** ✗
 
 ```
-### Toggle sync on CH_EN
-CH_EN is carried as a toggle because a 2-flop sync misses the pulse.
+### Events go through the outbox
+Events are written to a table because a direct publish can lose them.
 Since: 2026-11-10
 ```
 
 Without `Files:`, the guard-rail cannot find the entry when the file changes. ✓ add the paths.
 
-**Wrong folder.** ✗ In `architecture/datapath.md`:
+**Wrong folder.** ✗ In `architecture/delivery.md`:
 
 ```
-### FIFO depth is 16 words
-The FIFO between the AHB master and the peripheral side holds 16 × 32-bit words.
-Why: one full INCR16 burst fits while the peripheral side stalls
-Files: rtl/dmac_fifo.sv, rtl/dmac_pkg.sv
+### A batch is 10 events
+A worker takes up to 10 events from the queue in one call.
+Why: 10 is the most that the queue gives in one call, and each call is billed
+Files: hooks/queue.py, hooks/settings.py
 Since: 2026-11-04
-Rejected: depth 8 (splits each INCR16 into two bursts, halves bus efficiency)
+Rejected: one event per call (ten times more calls for the same events)
 ```
 
-A choice with a rejected alternative is not filed as architecture. ✓ `decisions/datapath.md`.
+A choice with a rejected alternative is not filed as architecture. ✓ `decisions/delivery.md`.
 
 **Activity progress in knowledge.** ✗
 
 ```
-### Scatter-gather status
-Step 2 in progress, next is the end-of-list flag.
-Files: rtl/dmac_desc_fetch.sv
+### Retry schedule status
+Step 2 in progress, next is the last attempt.
+Files: hooks/retry.py
 ```
 
 That belongs in the activity's `## Where we are`. Knowledge holds only what outlives it.
 
-**A guess.** ✗ `The FIFO is probably deep enough for INCR16 too.` Not established, so not kept.
+**A guess.** ✗ `The queue probably keeps the order of the events too.` Not established, so not kept.
 Put it in the activity's `QUESTIONS.md` as an assumption.
 
-**Two entries for one fact.** ✗ A new `### CH_EN uses a level sync` next to the old toggle
-entry. ✓ the correction replaces the old entry.
+**Two entries for one fact.** ✗ A new `### Events are published directly` next to the old
+outbox entry. ✓ the correction replaces the old entry.
 
 **A correction that says too much.** In another made-up project, the entry says `The web app and the
 mobile app call API v1.` The web app has just moved to v2. ✗
@@ -289,4 +289,4 @@ Since: 2026-12-10
 heading; the story, if needed, stays in the activity's `LOG.md`.
 
 **A decision with no alternative.** ✗ `Rejected:` on a choice nobody weighed ("use
-SystemVerilog"). ✓ add `Rejected:` only when there was a real alternative.
+Python"). ✓ add `Rejected:` only when there was a real alternative.

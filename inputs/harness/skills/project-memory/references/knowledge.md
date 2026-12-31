@@ -8,7 +8,7 @@ the user before it happens.
 
 - `memory/knowledge/INDEX.md`: one line per knowledge file, under the heading of its folder,
   `- [topic](architecture/topic.md) — when to read it`. The line of a `conventions/` file says which
-  work it applies to (`read before writing any RTL`). The line at its top links to `CORE.md` and to
+  work it applies to (`read before writing any migration`). The line at its top links to `CORE.md` and to
   the activities index: keep it, since a file the index does not mention gets skipped.
 - `memory/knowledge/CORE.md`: the few lines every session needs.
 - `memory/knowledge/<folder>/<topic>.md`: one file per topic, holding several short entries.
